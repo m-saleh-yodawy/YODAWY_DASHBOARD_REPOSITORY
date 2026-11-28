@@ -109,6 +109,7 @@
 
     const callKw = async (model, method, args, kwargs = {}) => {
         const userContext = window.odoo?.session_info?.user_context || {};
+        const context = { ...userContext, ...(kwargs.context || {}) };
         const response = await fetch('/web/dataset/call_kw/' + model + '/' + method, {
             method: 'POST',
             credentials: 'same-origin',
@@ -116,13 +117,13 @@
             body: JSON.stringify({
                 jsonrpc: '2.0',
                 method: 'call',
-                params: { model, method, args, kwargs: { ...kwargs, context: { ...userContext } } },
+                params: { model, method, args, kwargs: { ...kwargs, context } },
                 id: Date.now()
             })
         });
         const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload) throw new Error('Odoo could not read the Quotation data.');
-        if (payload.error) throw new Error(payload.error.data?.message || payload.error.message || 'Odoo data request failed.');
+        if (!response.ok || !payload) throw new Error('Odoo request failed for ' + model + '.' + method + '.');
+        if (payload.error) throw new Error(payload.error.data?.message || payload.error.message || 'Odoo request failed for ' + model + '.' + method + '.');
         return payload.result;
     };
 
@@ -148,27 +149,172 @@
         return month && year ? { name: month[0] + ' ' + year, year: Number(year) } : null;
     };
 
+    const normalizeReference = value => String(value || '')
+        .normalize('NFKC')
+        .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 1776))
+        .replace(/[\s‐‑‒–—-]+/g, '')
+        .toUpperCase();
+
+    const normalizeContactName = value => String(value || '')
+        .normalize('NFKC')
+        .replace(/[ـ\u064B-\u065F\u0670]/g, '')
+        .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLocaleLowerCase();
+
+    const extractContactName = subject => {
+        const match = String(subject || '').trim().match(/^\s*\(?\s*(.*?)\s+-\s+(.*?)\s*\)?\s*$/);
+        if (!match) return null;
+        const name = match[2].replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '').replace(/[^\p{L}\p{M}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
+        return name ? { subjectReference: normalizeReference(match[1]), name } : null;
+    };
+
+    const resolveQuotationSource = async () => {
+        const results = await callKw('ticket.source', 'name_search', [], {
+            name: 'Quotation',
+            args: [],
+            operator: 'ilike',
+            limit: 2
+        });
+        const exact = (Array.isArray(results) ? results : []).filter(item => normalizeContactName(item?.[1]) === 'quotation' && Number(item?.[0]) > 0);
+        return exact.length === 1 ? Number(exact[0][0]) : 0;
+    };
+
+    const resolveContact = async (customerName, quotationReference, defaults) => {
+        const cleanName = String(customerName || '').trim();
+        const expectedReference = normalizeReference(quotationReference);
+        if (!cleanName || !expectedReference) return { message: 'Contact was not selected: the Quotation name or Reference is missing.' };
+
+        const searchResults = await callKw('res.partner', 'name_search', [], {
+            name: cleanName,
+            args: [],
+            operator: 'ilike',
+            limit: 50
+        });
+        if (!Array.isArray(searchResults) || !searchResults.length) return { message: 'No Contact results were found for the Quotation customer name.' };
+        if (searchResults.length >= 50) return { message: 'Contact search returned too many results. Contact was left unselected for safety.' };
+
+        const partnerIds = [...new Set(searchResults.map(item => Number(item?.[0])).filter(id => Number.isSafeInteger(id) && id > 0))];
+        if (!partnerIds.length) return { message: 'Contact search did not return valid records.' };
+
+        const partners = await callKw('res.partner', 'read', [partnerIds], { fields: ['name'] });
+        const expectedName = normalizeContactName(cleanName);
+        const exactNameMatches = (Array.isArray(partners) ? partners : []).filter(partner =>
+            Number(partner?.id) > 0 && normalizeContactName(partner?.name) === expectedName
+        );
+        if (!exactNameMatches.length) return { message: 'No Contact matched the complete Quotation customer name. Contact was left unselected.' };
+
+        const context = getActionContext(defaults);
+        const fieldValues = {
+            name: defaults.default_name || '',
+            team_id: TEAM_ID,
+            cycle_id: defaults.default_cycle_id || false,
+            ticket_source: defaults.default_ticket_source || false,
+            partner_id: false,
+            partner_card_id: false,
+            user_ref: false,
+            mobile: false,
+            partner_name: '',
+            commercial_partner_id: false
+        };
+        const fieldSpec = {
+            name: '',
+            team_id: 1,
+            cycle_id: 1,
+            ticket_source: 1,
+            partner_id: 1,
+            partner_card_id: 1,
+            user_ref: '',
+            mobile: '',
+            partner_name: '',
+            commercial_partner_id: 1
+        };
+        const verified = [];
+
+        for (const partner of exactNameMatches) {
+            const partnerId = Number(partner.id);
+            const values = { ...fieldValues, partner_id: partnerId };
+            const result = await callKw('helpdesk.ticket', 'onchange', [[], values, 'partner_id', fieldSpec], { context });
+            const changed = result?.value || {};
+            const candidateReference = normalizeReference(changed.user_ref);
+            if (candidateReference && candidateReference === expectedReference) {
+                verified.push({
+                    id: partnerId,
+                    name: String(partner.name || cleanName),
+                    reference: String(changed.user_ref),
+                    mobile: String(changed.mobile || '')
+                });
+            }
+        }
+
+        if (verified.length !== 1) {
+            return {
+                message: verified.length > 1
+                    ? 'Multiple Contacts matched the same complete Reference. Contact was left unselected.'
+                    : 'No Contact matched both the complete customer name and complete Reference. Contact was left unselected.'
+            };
+        }
+
+        const match = verified[0];
+        return {
+            defaults: {
+                default_partner_id: match.id,
+                default_user_ref: match.reference,
+                default_mobile: match.mobile
+            },
+            message: ''
+        };
+    };
+
     const loadQuotationDefaults = async () => {
         const id = ticketId();
         if (!id || !isQuotationTicket()) throw new Error('The current Quotation ticket could not be identified.');
-        const records = await callKw('helpdesk.ticket', 'read', [[id], ['name', 'cycle_id']]);
+        const records = await callKw('helpdesk.ticket', 'read', [[id], ['name', 'cycle_id', 'user_ref']]);
         const record = Array.isArray(records) ? records[0] : null;
         if (!record) throw new Error('Quotation ticket data was not found.');
+
         const defaults = {};
+        const messages = [];
         const name = typeof record.name === 'string' ? record.name : '';
+        const quotationReference = String(record.user_ref || '');
         if (name.trim()) defaults.default_name = name;
-        let cycleMessage = '';
+
         const sourceCycleId = Number(Array.isArray(record.cycle_id) ? record.cycle_id[0] : 0);
         const sourceCycleLabel = Array.isArray(record.cycle_id) ? record.cycle_id[1] : '';
-        const sourceCycle = parseCycle(sourceCycleLabel);
-        if (sourceCycleId && sourceCycle) {
+        if (sourceCycleId && parseCycle(sourceCycleLabel)) {
             defaults.default_cycle_id = sourceCycleId;
         } else {
-            cycleMessage = sourceCycleLabel
+            messages.push(sourceCycleLabel
                 ? 'Quotation Cycle must contain a valid month and year. OM Cycle was left blank.'
-                : 'The Quotation has no Cycle selected. OM Cycle was left blank.';
+                : 'The Quotation has no Cycle selected. OM Cycle was left blank.');
         }
-        return { defaults, cycleMessage };
+
+        try {
+            const sourceId = await resolveQuotationSource();
+            if (sourceId) defaults.default_ticket_source = sourceId;
+            else messages.push('The exact Quotation Source was not found. Please select Source manually.');
+        } catch {
+            messages.push('Quotation Source could not be verified. Please select Source manually.');
+        }
+
+        const contact = extractContactName(name);
+        if (!contact) {
+            messages.push('Contact was left unselected because the Quotation Subject could not be split into card Reference and customer name.');
+        } else if (normalizeReference(contact.subjectReference) !== normalizeReference(quotationReference)) {
+            messages.push('Contact was left unselected because the Subject card number does not match the Quotation Reference.');
+        } else {
+            try {
+                const match = await resolveContact(contact.name, quotationReference, defaults);
+                Object.assign(defaults, match.defaults || {});
+                if (match.message) messages.push(match.message);
+            } catch {
+                messages.push('Contact could not be verified against the complete Quotation Reference. Contact was left unselected.');
+            }
+        }
+
+        return { defaults, messages };
     };
 
     const getActionContext = (defaults = {}) => {
@@ -247,7 +393,7 @@
                 if (state.dialog === dialog) state.dialog = null;
             });
             dialog.open();
-            if (quotation.cycleMessage) notify(quotation.cycleMessage);
+            if (quotation.messages.length) notify(quotation.messages.join(' '));
         } catch (error) {
             notify(error?.message || 'Could not open the OM form.');
         } finally {
