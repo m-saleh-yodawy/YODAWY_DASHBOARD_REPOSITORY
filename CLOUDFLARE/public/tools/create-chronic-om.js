@@ -364,7 +364,7 @@
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
-        style.textContent = '.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
+        style.textContent = '.yd-create-om-wide .modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important;box-sizing:border-box}.yd-create-om-wide .modal-dialog{max-width:calc(100vw - 32px)!important;box-sizing:border-box}.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
         (document.head || document.documentElement).appendChild(style);
     };
 
@@ -390,6 +390,8 @@
                 }
             });
             state.dialog = dialog;
+            const modalElement = dialog.$modal?.[0] || dialog.el;
+            modalElement?.classList?.add('yd-create-om-wide');
             dialog.on('closed', state, () => {
                 if (state.dialog === dialog) state.dialog = null;
             });

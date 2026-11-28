@@ -149,9 +149,9 @@
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
       "icon": "fa-solid fa-file-circle-plus",
-      "description": "Copy Quotation subject and exact Cycle, resolve Contact by full name and full Reference, and set Source to Quotation in the native Chronic OM form.",
+      "description": "Copy Quotation data into the native Chronic OM form with a widened Odoo dialog.",
       "enabled": true,
-      "sha256": "22191e211ac87a4bbecfe645651ce06b46a15217c03a7bd3567c83aa2c3ef0e9",
+      "sha256": "fb0000062c0194e481ffa68be59613d6c16962c5f7557886ee027dd2e36bea65",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
