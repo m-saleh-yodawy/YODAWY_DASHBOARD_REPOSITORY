@@ -149,11 +149,11 @@
         return month && year ? { name: month[0] + ' ' + year, year: Number(year) } : null;
     };
 
-    const normalizeReference = value => String(value || '')
+    const normalizeReference = value => String(value ?? '')
         .normalize('NFKC')
         .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))
         .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 1776))
-        .replace(/[\s‐‑‒–—-]+/g, '')
+        .replace(/\s+/g, '')
         .toUpperCase();
 
     const normalizeContactName = value => String(value || '')
@@ -205,6 +205,7 @@
             Number(partner?.id) > 0 && normalizeContactName(partner?.name) === expectedName
         );
         if (!exactNameMatches.length) return { message: 'No Contact matched the complete Quotation customer name. Contact was left unselected.' };
+        if (exactNameMatches.length > 20) return { message: 'Too many Contacts have the same full name. Contact was left unselected for safety.' };
 
         const context = getActionContext(defaults);
         const fieldValues = {
