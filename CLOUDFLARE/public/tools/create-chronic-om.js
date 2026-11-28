@@ -364,7 +364,7 @@
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
-        style.textContent = '.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}.modal.yd-create-om-wide>.modal-dialog>.modal-content{width:100%;min-width:0;box-sizing:border-box}.modal.yd-create-om-wide>.modal-dialog>.modal-content>.modal-body{min-width:0;max-width:100%;box-sizing:border-box}.modal.yd-create-om-wide .o_form_view .oe_title{display:block!important;float:none!important;width:100%!important;max-width:100%!important;min-width:0!important;flex:0 0 100%!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view .oe_title>h1{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view .oe_title>h1 input[name="name"],.modal.yd-create-om-wide .o_form_view .oe_title>h1 .field_name{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}@media screen and (min-width:1332px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important}}@media screen and (min-width:768px) and (max-width:1331.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 32px)!important;max-width:calc(100vw - 32px)!important}}@media screen and (max-width:767.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;margin:8px auto!important}}.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
+        style.textContent = '.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}.modal.yd-create-om-wide>.modal-dialog>.modal-content{width:100%;min-width:0;box-sizing:border-box}.modal.yd-create-om-wide>.modal-dialog>.modal-content>.modal-body{min-width:0;max-width:100%;box-sizing:border-box}.modal.yd-create-om-wide .o_form_view .oe_title{display:block!important;float:none!important;width:max-content!important;max-width:100%!important;min-width:0!important;flex:0 1 auto!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view .oe_title>h1{display:block!important;width:max-content!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view .oe_title>h1 input[name="name"]{display:inline-block!important;width:auto!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;vertical-align:baseline!important}@media screen and (min-width:1332px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important}}@media screen and (min-width:768px) and (max-width:1331.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 32px)!important;max-width:calc(100vw - 32px)!important}}@media screen and (max-width:767.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;margin:8px auto!important}}.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
         (document.head || document.documentElement).appendChild(style);
     };
 
@@ -396,7 +396,52 @@
                     this.$modal?.addClass('yd-create-om-wide');
                 });
             };
+            const modal = dialog.$modal?.[0];
+            let subjectObserver = null;
+            let subjectFrame = 0;
+            let fitSubjectWidth = () => {
+                const input = modal?.querySelector('.o_form_view .oe_title input[name="name"]');
+                if (!input) return;
+                const value = String(input.value || '');
+                if (!value) return;
+                const styles = getComputedStyle(input);
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                if (!context) return;
+                context.font = styles.font;
+                context.direction = styles.direction;
+                const extra = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+                    .reduce((total, key) => total + (parseFloat(styles[key]) || 0), 0) + 12;
+                const measured = Math.ceil(context.measureText(value).width + extra);
+                const heading = input.closest('h1');
+                const title = input.closest('.oe_title');
+                const available = Math.max(120, (heading?.parentElement?.clientWidth || modal?.querySelector('.o_form_sheet')?.clientWidth || modal?.clientWidth || measured));
+                input.style.setProperty('width', Math.min(measured, available) + 'px', 'important');
+                heading?.style.setProperty('width', 'max-content', 'important');
+                title?.style.setProperty('width', 'max-content', 'important');
+            };
+            const scheduleSubjectWidth = () => {
+                if (subjectFrame) cancelAnimationFrame(subjectFrame);
+                subjectFrame = requestAnimationFrame(() => {
+                    subjectFrame = 0;
+                    fitSubjectWidth();
+                });
+            };
+            const onSubjectInput = event => {
+                if (event.target?.matches?.('.o_form_view .oe_title input[name="name"]')) scheduleSubjectWidth();
+            };
+            modal?.addEventListener('input', onSubjectInput);
+            modal?.addEventListener('change', onSubjectInput);
+            subjectObserver = modal ? new MutationObserver(scheduleSubjectWidth) : null;
+            subjectObserver?.observe(modal, { childList: true, subtree: true });
+            scheduleSubjectWidth();
             dialog.on('closed', state, () => {
+                subjectObserver?.disconnect();
+                subjectObserver = null;
+                if (subjectFrame) cancelAnimationFrame(subjectFrame);
+                subjectFrame = 0;
+                modal?.removeEventListener('input', onSubjectInput);
+                modal?.removeEventListener('change', onSubjectInput);
                 if (state.dialog === dialog) state.dialog = null;
             });
             dialog.open();
