@@ -149,9 +149,9 @@
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
       "icon": "fa-solid fa-file-circle-plus",
-      "description": "Open the OM create form in Odoo's native Contact-style FormViewDialog from Quotation Station.",
+      "description": "Copy Quotation subject and correctly year-matched Cycle into the native Chronic OM creation form.",
       "enabled": true,
-      "sha256": "eaa8e1a3018f171d3da423dd2d08026f76d5b88549cb406c67b3096520f55db9",
+      "sha256": "4cf243f2a2a29d3cbc1aa640d80b04333c54a4010b0d3d8994d13e790864eedc",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

@@ -107,7 +107,88 @@
         });
     };
 
-    const getActionContext = () => {
+    const callKw = async (model, method, args, kwargs = {}) => {
+        const userContext = window.odoo?.session_info?.user_context || {};
+        const response = await fetch('/web/dataset/call_kw/' + model + '/' + method, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                method: 'call',
+                params: { model, method, args, kwargs: { ...kwargs, context: { ...userContext } } },
+                id: Date.now()
+            })
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload) throw new Error('Odoo could not read the Quotation data.');
+        if (payload.error) throw new Error(payload.error.data?.message || payload.error.message || 'Odoo data request failed.');
+        return payload.result;
+    };
+
+    const MONTHS = [
+        ['January', ['january', 'jan', 'يناير']],
+        ['February', ['february', 'feb', 'فبراير']],
+        ['March', ['march', 'mar', 'مارس']],
+        ['April', ['april', 'apr', 'إبريل', 'ابريل']],
+        ['May', ['may', 'مايو']],
+        ['June', ['june', 'jun', 'يونيو']],
+        ['July', ['july', 'jul', 'يوليو']],
+        ['August', ['august', 'aug', 'أغسطس', 'اغسطس']],
+        ['September', ['september', 'sept', 'sep', 'سبتمبر']],
+        ['October', ['october', 'oct', 'أكتوبر', 'اكتوبر']],
+        ['November', ['november', 'nov', 'نوفمبر']],
+        ['December', ['december', 'dec', 'ديسمبر']]
+    ];
+
+    const resolveCycleName = sourceLabel => {
+        const label = String(sourceLabel || '').trim().toLowerCase();
+        const monthIndex = MONTHS.findIndex(([, aliases]) => aliases.some(alias => label.includes(alias)));
+        if (monthIndex < 0) return '';
+        const dateParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric' }).formatToParts(new Date());
+        const currentYear = Number(dateParts.find(part => part.type === 'year')?.value);
+        const currentMonth = Number(dateParts.find(part => part.type === 'month')?.value);
+        const monthDifference = monthIndex + 1 - currentMonth;
+        const targetYear = currentYear + (monthDifference < -6 ? 1 : monthDifference > 6 ? -1 : 0);
+        return MONTHS[monthIndex][0] + ' ' + targetYear;
+    };
+
+    const loadQuotationDefaults = async () => {
+        const id = ticketId();
+        if (!id || !isQuotationTicket()) throw new Error('The current Quotation ticket could not be identified.');
+        const records = await callKw('helpdesk.ticket', 'read', [[id], ['name', 'cycle_id']]);
+        const record = Array.isArray(records) ? records[0] : null;
+        if (!record) throw new Error('Quotation ticket data was not found.');
+        const defaults = {};
+        const name = typeof record.name === 'string' ? record.name : '';
+        if (name.trim()) defaults.default_name = name;
+        let cycleMessage = '';
+        const sourceCycleLabel = Array.isArray(record.cycle_id) ? record.cycle_id[1] : '';
+        if (sourceCycleLabel) {
+            const targetCycleName = resolveCycleName(sourceCycleLabel);
+            if (!targetCycleName) {
+                cycleMessage = 'The Quotation Cycle could not be recognized. OM Cycle was left blank.';
+            } else {
+                const cycles = await callKw('yodawy.cycle', 'search_read', [[['name', '=', targetCycleName]]], {
+                    fields: ['id', 'name'],
+                    limit: 2
+                });
+                const matches = Array.isArray(cycles) ? cycles.filter(cycle => cycle.name === targetCycleName) : [];
+                if (matches.length === 1 && Number(matches[0].id) > 0) {
+                    defaults.default_cycle_id = Number(matches[0].id);
+                } else {
+                    cycleMessage = matches.length > 1
+                        ? 'More than one Odoo Cycle matches ' + targetCycleName + '. OM Cycle was left blank.'
+                        : 'Odoo Cycle ' + targetCycleName + ' was not found. OM Cycle was left blank.';
+                }
+            }
+        } else {
+            cycleMessage = 'The Quotation has no Cycle selected. OM Cycle was left blank.';
+        }
+        return { defaults, cycleMessage };
+    };
+
+    const getActionContext = (defaults = {}) => {
         const userContext = window.odoo?.session_info?.user_context || {};
         const cids = Number(routeValue('cids')) || 2;
         return {
@@ -117,16 +198,17 @@
             active_id: TEAM_ID,
             active_ids: [TEAM_ID],
             default_team_id: TEAM_ID,
+            ...defaults,
             params: { action: ACTION_ID, active_id: TEAM_ID, cids, id: false, menu_id: MENU_ID, model: 'helpdesk.ticket', view_type: 'form' }
         };
     };
 
-    const loadCreateFormView = async () => {
+    const loadCreateFormView = async defaults => {
         const response = await fetch('/web/action/load', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { action_id: ACTION_ID, additional_context: getActionContext() }, id: Date.now() })
+            body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { action_id: ACTION_ID, additional_context: getActionContext(defaults) }, id: Date.now() })
         });
         const payload = await response.json().catch(() => null);
         if (!response.ok || !payload) throw new Error('Odoo could not load the Chronic OM action.');
@@ -135,7 +217,7 @@
         if (!action || action.type !== 'ir.actions.act_window' || action.res_model !== 'helpdesk.ticket') throw new Error('Action 548 did not return a Helpdesk Ticket action.');
         const form = Array.isArray(action.views) ? action.views.find(view => Array.isArray(view) && view[1] === 'form') : null;
         const actionContext = action.context && typeof action.context === 'object' ? action.context : {};
-        return { viewId: Number.isInteger(form?.[0]) ? form[0] : false, context: { ...actionContext, ...getActionContext() } };
+        return { viewId: Number.isInteger(form?.[0]) ? form[0] : false, context: { ...actionContext, ...getActionContext(defaults) } };
     };
 
     const notify = message => {
@@ -161,7 +243,8 @@
         if (state.dialog && !state.dialog.isDestroyed?.()) return;
         state.opening = true;
         try {
-            const [{ FormViewDialog, parentWidget }, { viewId, context }] = await Promise.all([getOdooDialogContext(), loadCreateFormView()]);
+            const [{ FormViewDialog, parentWidget }, quotation] = await Promise.all([getOdooDialogContext(), loadQuotationDefaults()]);
+            const { viewId, context } = await loadCreateFormView(quotation.defaults);
             if (state.destroyed || state.suspended) return;
             const dialog = new FormViewDialog(parentWidget, {
                 res_model: 'helpdesk.ticket',
@@ -181,6 +264,7 @@
                 if (state.dialog === dialog) state.dialog = null;
             });
             dialog.open();
+            if (quotation.cycleMessage) notify(quotation.cycleMessage);
         } catch (error) {
             notify(error?.message || 'Could not open the OM form.');
         } finally {
