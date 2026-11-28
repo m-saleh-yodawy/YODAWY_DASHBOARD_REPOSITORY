@@ -148,9 +148,9 @@
       "id": "TOOL-020",
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
-      "description": "Open Chronic Order Management ticket creation inside a modal from Quotation Station.",
+      "description": "Open the OM create form in Odoo's native Contact-style FormViewDialog from Quotation Station.",
       "enabled": true,
-      "sha256": "2cb30eade41d0e930bfca06104889c8ec5eb93b1e54d8b12176caf33a9ad43d2",
+      "sha256": "2eaf98dd43222477e16a0b2acf0dbc4f9c564f2d090485096a2f62b287124eb4",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

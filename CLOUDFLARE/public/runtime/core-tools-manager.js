@@ -41,10 +41,11 @@
         const params = getOdooHashParams();
         const ticketId = Number(params.get('id') || 0);
         const renderedIds = [...page.document.querySelectorAll('.o_form_view[data-res-id],.o_form_renderer[data-res-id],[data-oe-model="helpdesk.ticket"][data-oe-id]')]
+            .filter(node => !node.closest('.modal,.o_dialog'))
             .map(node => Number(node.getAttribute('data-res-id') || node.getAttribute('data-oe-id') || 0))
             .filter(Number.isSafeInteger);
         if (ticketId && renderedIds.length && !renderedIds.includes(ticketId)) return 0;
-        const nodes = page.document.querySelectorAll('[name="team_id"]');
+        const nodes = [...page.document.querySelectorAll('[name="team_id"]')].filter(node => !node.closest('.modal,.o_dialog'));
         for (const node of nodes) {
             const values = [
                 node.getAttribute('raw-value'),
