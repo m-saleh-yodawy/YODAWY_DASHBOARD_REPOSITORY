@@ -149,9 +149,9 @@
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
       "icon": "fa-solid fa-file-circle-plus",
-      "description": "Copy Quotation subject and correctly year-matched Cycle into the native Chronic OM creation form.",
+      "description": "Copy the exact Quotation subject and selected month-year Cycle relation into the native Chronic OM creation form.",
       "enabled": true,
-      "sha256": "4cf243f2a2a29d3cbc1aa640d80b04333c54a4010b0d3d8994d13e790864eedc",
+      "sha256": "b308510d30a2702e111c0e48ac0bd6893be5fa80007a7df4d9c03ae6a4b3de32",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

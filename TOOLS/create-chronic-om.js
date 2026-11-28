@@ -141,16 +141,11 @@
         ['December', ['december', 'dec', 'ديسمبر']]
     ];
 
-    const resolveCycleName = sourceLabel => {
-        const label = String(sourceLabel || '').trim().toLowerCase();
-        const monthIndex = MONTHS.findIndex(([, aliases]) => aliases.some(alias => label.includes(alias)));
-        if (monthIndex < 0) return '';
-        const dateParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric' }).formatToParts(new Date());
-        const currentYear = Number(dateParts.find(part => part.type === 'year')?.value);
-        const currentMonth = Number(dateParts.find(part => part.type === 'month')?.value);
-        const monthDifference = monthIndex + 1 - currentMonth;
-        const targetYear = currentYear + (monthDifference < -6 ? 1 : monthDifference > 6 ? -1 : 0);
-        return MONTHS[monthIndex][0] + ' ' + targetYear;
+    const parseCycle = value => {
+        const label = String(value || '').trim().toLowerCase().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+        const month = MONTHS.find(([name, aliases]) => aliases.some(alias => label.includes(alias)));
+        const year = label.match(/(?:^|\D)(20\d{2})(?!\d)/)?.[1];
+        return month && year ? { name: month[0] + ' ' + year, year: Number(year) } : null;
     };
 
     const loadQuotationDefaults = async () => {
@@ -163,27 +158,15 @@
         const name = typeof record.name === 'string' ? record.name : '';
         if (name.trim()) defaults.default_name = name;
         let cycleMessage = '';
+        const sourceCycleId = Number(Array.isArray(record.cycle_id) ? record.cycle_id[0] : 0);
         const sourceCycleLabel = Array.isArray(record.cycle_id) ? record.cycle_id[1] : '';
-        if (sourceCycleLabel) {
-            const targetCycleName = resolveCycleName(sourceCycleLabel);
-            if (!targetCycleName) {
-                cycleMessage = 'The Quotation Cycle could not be recognized. OM Cycle was left blank.';
-            } else {
-                const cycles = await callKw('yodawy.cycle', 'search_read', [[['name', '=', targetCycleName]]], {
-                    fields: ['id', 'name'],
-                    limit: 2
-                });
-                const matches = Array.isArray(cycles) ? cycles.filter(cycle => cycle.name === targetCycleName) : [];
-                if (matches.length === 1 && Number(matches[0].id) > 0) {
-                    defaults.default_cycle_id = Number(matches[0].id);
-                } else {
-                    cycleMessage = matches.length > 1
-                        ? 'More than one Odoo Cycle matches ' + targetCycleName + '. OM Cycle was left blank.'
-                        : 'Odoo Cycle ' + targetCycleName + ' was not found. OM Cycle was left blank.';
-                }
-            }
+        const sourceCycle = parseCycle(sourceCycleLabel);
+        if (sourceCycleId && sourceCycle) {
+            defaults.default_cycle_id = sourceCycleId;
         } else {
-            cycleMessage = 'The Quotation has no Cycle selected. OM Cycle was left blank.';
+            cycleMessage = sourceCycleLabel
+                ? 'Quotation Cycle must contain a valid month and year. OM Cycle was left blank.'
+                : 'The Quotation has no Cycle selected. OM Cycle was left blank.';
         }
         return { defaults, cycleMessage };
     };
