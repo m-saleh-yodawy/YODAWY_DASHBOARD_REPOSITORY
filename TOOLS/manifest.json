@@ -149,9 +149,9 @@
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
       "icon": "fa-solid fa-file-circle-plus",
-      "description": "Copy Quotation data into the native Chronic OM form with a widened Odoo dialog.",
+      "description": "Open Chronic OM in an Odoo native dialog widened to 1300px with responsive Bootstrap parent sizing.",
       "enabled": true,
-      "sha256": "fb0000062c0194e481ffa68be59613d6c16962c5f7557886ee027dd2e36bea65",
+      "sha256": "ef5dace850b8ecc6a5649c0a99697620b136591f3a54bbed3b0f908aa03bf298",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
