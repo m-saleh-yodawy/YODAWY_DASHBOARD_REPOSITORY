@@ -149,9 +149,9 @@
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
       "icon": "fa-solid fa-file-circle-plus",
-      "description": "Open Chronic OM in a wide responsive Odoo native dialog with a content-sized Subject field.",
+      "description": "Open Chronic OM in a wide responsive Odoo native dialog with a DOM-measured content-sized Subject field.",
       "enabled": true,
-      "sha256": "f0825dabb2a6d8f0b73659d0cd68b277c57379a9154ac7c8098c673ef9253abb",
+      "sha256": "a9f13b0dbf874e040576d1a2d61fe5fa536705bee911fcece30eb3614dcb160c",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

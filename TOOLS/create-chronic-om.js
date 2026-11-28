@@ -401,30 +401,42 @@
             let subjectFrame = 0;
             let fitSubjectWidth = () => {
                 const input = modal?.querySelector('.o_form_view .oe_title input[name="name"]');
-                if (!input) return;
+                if (!input) return false;
                 const value = String(input.value || '');
-                if (!value) return;
+                if (!value) return false;
                 const styles = getComputedStyle(input);
-                const canvas = document.createElement('canvas');
-                const context = canvas.getContext('2d');
-                if (!context) return;
-                context.font = styles.font;
-                context.direction = styles.direction;
-                const extra = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
-                    .reduce((total, key) => total + (parseFloat(styles[key]) || 0), 0) + 12;
-                const measured = Math.ceil(context.measureText(value).width + extra);
+                const measure = document.createElement('span');
+                measure.textContent = value;
+                measure.style.cssText = 'position:fixed;left:-100000px;top:0;display:inline-block;width:max-content;max-width:none;min-width:0;white-space:pre;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0';
+                for (const key of ['fontFamily','fontSize','fontStyle','fontWeight','fontStretch','fontVariant','fontKerning','fontFeatureSettings','fontVariationSettings','letterSpacing','wordSpacing','textTransform','direction','unicodeBidi']) {
+                    measure.style[key] = styles[key];
+                }
+                modal.appendChild(measure);
+                const textWidth = measure.getBoundingClientRect().width;
+                measure.remove();
+                if (!Number.isFinite(textWidth) || !textWidth) return false;
+                const extra = ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth']
+                    .reduce((total,key) => total + (parseFloat(styles[key]) || 0),0) + 14;
+                const sheet = input.closest('.o_form_sheet');
+                const form = input.closest('.o_form_view');
+                const available = Math.max(120,(sheet?.clientWidth || form?.clientWidth || modal?.clientWidth || textWidth) - 8);
+                const measured = Math.ceil(textWidth + extra);
+                const width = Math.min(measured,available);
                 const heading = input.closest('h1');
                 const title = input.closest('.oe_title');
-                const available = Math.max(120, (heading?.parentElement?.clientWidth || modal?.querySelector('.o_form_sheet')?.clientWidth || modal?.clientWidth || measured));
-                input.style.setProperty('width', Math.min(measured, available) + 'px', 'important');
-                heading?.style.setProperty('width', 'max-content', 'important');
-                title?.style.setProperty('width', 'max-content', 'important');
+                input.style.setProperty('width',width + 'px','important');
+                heading?.style.setProperty('width','max-content','important');
+                title?.style.setProperty('width','max-content','important');
+                return width >= Math.min(measured,available);
             };
+            let subjectRetries = 0;
             const scheduleSubjectWidth = () => {
                 if (subjectFrame) cancelAnimationFrame(subjectFrame);
                 subjectFrame = requestAnimationFrame(() => {
                     subjectFrame = 0;
-                    fitSubjectWidth();
+                    const fitted = fitSubjectWidth();
+                    if (!fitted && subjectRetries++ < 12) scheduleSubjectWidth();
+                    else if (fitted) subjectRetries = 0;
                 });
             };
             const onSubjectInput = event => {
@@ -435,6 +447,9 @@
             subjectObserver = modal ? new MutationObserver(scheduleSubjectWidth) : null;
             subjectObserver?.observe(modal, { childList: true, subtree: true });
             scheduleSubjectWidth();
+            for (const delay of [80,180,360,650]) setTimeout(() => {
+                if (state.dialog === dialog && !dialog.isDestroyed?.()) scheduleSubjectWidth();
+            },delay);
             dialog.on('closed', state, () => {
                 subjectObserver?.disconnect();
                 subjectObserver = null;
