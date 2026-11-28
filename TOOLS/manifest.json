@@ -148,9 +148,10 @@
       "id": "TOOL-020",
       "file": "create-chronic-om.js",
       "name": "Create Chronic OM",
+      "icon": "fa-solid fa-file-circle-plus",
       "description": "Open the OM create form in Odoo's native Contact-style FormViewDialog from Quotation Station.",
       "enabled": true,
-      "sha256": "2eaf98dd43222477e16a0b2acf0dbc4f9c564f2d090485096a2f62b287124eb4",
+      "sha256": "eaa8e1a3018f171d3da423dd2d08026f76d5b88549cb406c67b3096520f55db9",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

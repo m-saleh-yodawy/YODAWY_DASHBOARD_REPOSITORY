@@ -13,31 +13,37 @@
     'use strict';
 
     const TOOL_ID = 'TOOL-020';
-    const ROW_ID = 'ydCreateChronicOmRow';
-    const INPUT_ID = 'ydCreateChronicOmInput';
-    const BUTTON_ID = 'ydCreateChronicOmExternalButton';
     const STYLE_ID = 'ydCreateChronicOmStyle';
-    const API_KEY = '__YODAWY_CHRONIC_OM_FORM_DIALOG__';
-    const PROMISE_KEY = '__YODAWY_CHRONIC_OM_FORM_DIALOG_PROMISE__';
     const ACTION_ID = 548;
     const TEAM_ID = 42;
+    const MENU_ID = 366;
     const registry = window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
     if (registry[TOOL_ID] || location.hostname !== 'odoo.yodawy.com') return;
 
     document.getElementById('ydCreateChronicOmButton')?.remove();
+    document.getElementById('ydCreateChronicOmRow')?.remove();
 
-    const state = { destroyed: false, suspended: false, opening: false, observer: null, frame: 0, dialog: null, createdRecord: null };
+    const state = { destroyed: false, suspended: false, opening: false, dialog: null };
     const params = () => new URLSearchParams(location.hash.replace(/^#/, ''));
     const routeValue = name => params().get(name) || new URLSearchParams(location.search).get(name) || '';
     const ticketId = () => /^\d+$/.test(routeValue('id')) ? Number(routeValue('id')) : 0;
 
     const ticketTeamId = () => {
         const id = ticketId();
-        const renderedIds = [...document.querySelectorAll('.o_form_view[data-res-id],.o_form_renderer[data-res-id],[data-oe-model="helpdesk.ticket"][data-oe-id]')].filter(node => !node.closest('.modal,.o_dialog')).map(node => Number(node.getAttribute('data-res-id') || node.getAttribute('data-oe-id') || 0)).filter(Number.isSafeInteger);
+        const renderedIds = [...document.querySelectorAll('.o_form_view[data-res-id],.o_form_renderer[data-res-id],[data-oe-model="helpdesk.ticket"][data-oe-id]')]
+            .filter(node => !node.closest('.modal,.o_dialog'))
+            .map(node => Number(node.getAttribute('data-res-id') || node.getAttribute('data-oe-id') || 0))
+            .filter(Number.isSafeInteger);
         if (id && renderedIds.length && !renderedIds.includes(id)) return 0;
         const nodes = [...document.querySelectorAll('[name="team_id"]')].filter(node => !node.closest('.modal,.o_dialog'));
         for (const node of nodes) {
-            const values = [node.getAttribute('raw-value'),node.getAttribute('data-id'),node.getAttribute('data-value'),node.querySelector('[raw-value]')?.getAttribute('raw-value'),node.querySelector('[data-id]')?.getAttribute('data-id')];
+            const values = [
+                node.getAttribute('raw-value'),
+                node.getAttribute('data-id'),
+                node.getAttribute('data-value'),
+                node.querySelector('[raw-value]')?.getAttribute('raw-value'),
+                node.querySelector('[data-id]')?.getAttribute('data-id')
+            ];
             for (const value of values) {
                 const text = String(value || '').trim();
                 const numeric = text.match(/^\s*\[?\s*(\d+)(?=\s*[,;}\]])/) || text.match(/^\s*(\d+)\s*$/);
@@ -60,31 +66,45 @@
         return contactRoute && ticketTeamId() === 69;
     };
 
-    const getFormViewDialog = async () => {
-        if (window[API_KEY]) return window[API_KEY];
-        if (window[PROMISE_KEY]) return window[PROMISE_KEY];
+    const resolveLiveParent = webClient => {
+        const currentController = webClient?.action_manager?.getCurrentController?.();
+        const candidates = [currentController?.widget, webClient?.action_manager, webClient];
+        return candidates.find(widget => widget && typeof widget.trigger_up === 'function' && !widget.isDestroyed?.()) || null;
+    };
+
+    const getOdooDialogContext = async () => {
+        const services = window.odoo?.__DEBUG__?.services;
+        const cachedDialog = services?.['web.view_dialogs']?.FormViewDialog;
+        const cachedClient = services?.['web.web_client'] || services?.['root.widget'];
+        if (typeof cachedDialog === 'function') {
+            const parentWidget = resolveLiveParent(cachedClient);
+            if (parentWidget) return { FormViewDialog: cachedDialog, parentWidget };
+        }
         if (typeof window.odoo?.define !== 'function') throw new Error('Odoo Dialog modules are unavailable. Refresh the Odoo page.');
-        const promise = new Promise((resolve, reject) => {
+        return new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error('Odoo FormViewDialog module did not finish loading.')), 12000);
             try {
-                window.odoo.define('yodawy.create_chronic_om.dialog.' + Date.now(), ['web.view_dialogs','web.Widget'], require => {
-                    const FormViewDialog = require('web.view_dialogs')?.FormViewDialog;
-                    const Widget = require('web.Widget');
-                    if (typeof FormViewDialog !== 'function' || typeof Widget !== 'function') throw new Error('Odoo FormViewDialog is unavailable.');
-                    const api = { FormViewDialog, owner: new Widget() };
-                    window[API_KEY] = api;
+                window.odoo.define('yodawy.create_chronic_om.dialog.' + Date.now(), ['web.view_dialogs', 'web.web_client'], require => {
                     clearTimeout(timer);
-                    resolve(api);
-                    return api;
+                    try {
+                        const FormViewDialog = require('web.view_dialogs')?.FormViewDialog;
+                        const webClient = require('web.web_client');
+                        const parentWidget = resolveLiveParent(webClient);
+                        if (typeof FormViewDialog !== 'function') throw new Error('Odoo FormViewDialog is unavailable.');
+                        if (!parentWidget) throw new Error('Odoo WebClient parent widget is unavailable. Refresh the Odoo page.');
+                        const result = { FormViewDialog, parentWidget };
+                        resolve(result);
+                        return result;
+                    } catch (error) {
+                        reject(error);
+                        return null;
+                    }
                 });
             } catch (error) {
                 clearTimeout(timer);
                 reject(error);
             }
         });
-        window[PROMISE_KEY] = promise;
-        promise.catch(() => { if (window[PROMISE_KEY] === promise) delete window[PROMISE_KEY]; });
-        return promise;
     };
 
     const getActionContext = () => {
@@ -97,7 +117,7 @@
             active_id: TEAM_ID,
             active_ids: [TEAM_ID],
             default_team_id: TEAM_ID,
-            params: { action: ACTION_ID,active_id: TEAM_ID,cids,id: false,menu_id: 366,model: 'helpdesk.ticket',view_type: 'form' }
+            params: { action: ACTION_ID, active_id: TEAM_ID, cids, id: false, menu_id: MENU_ID, model: 'helpdesk.ticket', view_type: 'form' }
         };
     };
 
@@ -106,7 +126,7 @@
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0',method: 'call',params: { action_id: ACTION_ID,additional_context: getActionContext() },id: Date.now() })
+            body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { action_id: ACTION_ID, additional_context: getActionContext() }, id: Date.now() })
         });
         const payload = await response.json().catch(() => null);
         if (!response.ok || !payload) throw new Error('Odoo could not load the Chronic OM action.');
@@ -114,127 +134,113 @@
         const action = payload.result;
         if (!action || action.type !== 'ir.actions.act_window' || action.res_model !== 'helpdesk.ticket') throw new Error('Action 548 did not return a Helpdesk Ticket action.');
         const form = Array.isArray(action.views) ? action.views.find(view => Array.isArray(view) && view[1] === 'form') : null;
-        const context = action.context && typeof action.context === 'object' ? action.context : {};
-        return { viewId: Number.isInteger(form?.[0]) ? form[0] : false, context: { ...context,...getActionContext() } };
-    };
-
-    const updateFieldValue = record => {
-        const input = document.getElementById(INPUT_ID);
-        const id = Number(record?.id || record?.res_id || 0);
-        const name = String(record?.data?.display_name || record?.data?.name || '');
-        if (!input || !id) return;
-        state.createdRecord = { id,name };
-        input.value = name || 'OM #' + id;
-        input.dataset.recordId = String(id);
-        input.title = 'Open OM Ticket #' + id;
+        const actionContext = action.context && typeof action.context === 'object' ? action.context : {};
+        return { viewId: Number.isInteger(form?.[0]) ? form[0] : false, context: { ...actionContext, ...getActionContext() } };
     };
 
     const notify = message => {
         document.querySelector('.yd-com-toast')?.remove();
         const toast = document.createElement('div');
         toast.className = 'yd-com-toast';
+        toast.setAttribute('data-yd-screenshot-exclude', 'true');
         toast.textContent = message;
         document.body.appendChild(toast);
-        setTimeout(() => toast.remove(),5000);
-    };
-
-    const openNativeDialog = async () => {
-        if (state.destroyed || state.suspended || state.opening) return;
-        if (state.dialog && !state.dialog.isDestroyed?.()) return;
-        state.opening = true;
-        const button = document.getElementById(BUTTON_ID);
-        if (button) { button.disabled = true; button.dataset.loading = '1'; }
-        try {
-            const [{ FormViewDialog,owner },{ viewId,context }] = await Promise.all([getFormViewDialog(),loadCreateFormView()]);
-            const existing = state.createdRecord;
-            const dialog = new FormViewDialog(owner,{
-                res_model: 'helpdesk.ticket',
-                res_id: existing?.id || false,
-                context,
-                view_id: viewId,
-                title: existing ? 'Open: OM' : 'Create: OM',
-                readonly: false,
-                disable_multiple_selection: true,
-                on_saved: record => updateFieldValue(record)
-            });
-            state.dialog = dialog;
-            dialog.on('closed',state,() => { if (state.dialog === dialog) state.dialog = null; });
-            dialog.open();
-        } catch (error) {
-            notify(error?.message || 'Could not open the OM form.');
-        } finally {
-            state.opening = false;
-            if (button?.isConnected) { button.disabled = false; delete button.dataset.loading; }
-        }
-    };
-
-    const createFieldRow = () => {
-        const form = [...document.querySelectorAll('.o_form_view')].find(node => !node.closest('.modal,.o_dialog') && node.querySelector('[name="partner_id"]'));
-        const partner = form?.querySelector('[name="partner_id"]');
-        const partnerRow = partner?.closest('tr');
-        if (!partnerRow || !partnerRow.parentElement || document.getElementById(ROW_ID)) return false;
-        const row = document.createElement('tr');
-        row.id = ROW_ID;
-        row.innerHTML = '<td class="o_td_label"><label class="o_form_label" for="' + INPUT_ID + '">OM</label></td><td style="width:100%"><div class="o_field_widget o_field_many2one o_with_button" aria-atomic="true" name="om_ticket_id"><div class="o_input_dropdown"><input type="text" class="o_input ui-autocomplete-input" autocomplete="off" id="' + INPUT_ID + '" placeholder="Create OM Ticket" readonly><a role="button" class="o_dropdown_button" draggable="false" aria-disabled="true"></a></div><button type="button" id="' + BUTTON_ID + '" class="fa fa-external-link btn btn-secondary o_external_button" tabindex="-1" draggable="false" aria-label="Open OM Ticket" title="Create OM Ticket"></button></div></td>';
-        partnerRow.insertAdjacentElement('afterend',row);
-        const open = event => { event.preventDefault();event.stopPropagation();openNativeDialog(); };
-        row.querySelector('#' + BUTTON_ID).addEventListener('click',open);
-        row.querySelector('#' + INPUT_ID).addEventListener('click',open);
-        return true;
+        setTimeout(() => toast.remove(), 5000);
     };
 
     const addStyle = () => {
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
-        style.textContent =
-            '#' + ROW_ID + ' .o_dropdown_button{pointer-events:none!important}' +
-            '#' + ROW_ID + ' input{cursor:pointer!important;background:#fff!important}' +
-            '#' + BUTTON_ID + '{cursor:pointer!important}' +
-            '#' + BUTTON_ID + ':hover{background:#eee7ed!important;color:#68465f!important}' +
-            '#' + BUTTON_ID + '[data-loading="1"]{opacity:.55;pointer-events:none}' +
-            '.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
-        document.head.appendChild(style);
+        style.textContent = '.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
+        (document.head || document.documentElement).appendChild(style);
     };
 
-    const removeFieldRow = () => document.getElementById(ROW_ID)?.remove();
-
-    const render = () => {
-        if (state.destroyed || state.suspended) return;
-        if (!isQuotationTicket()) { removeFieldRow();return; }
-        createFieldRow();
+    const openNativeDialog = async () => {
+        if (state.destroyed || state.suspended || state.opening || !isQuotationTicket()) return;
+        if (state.dialog && !state.dialog.isDestroyed?.()) return;
+        state.opening = true;
+        try {
+            const [{ FormViewDialog, parentWidget }, { viewId, context }] = await Promise.all([getOdooDialogContext(), loadCreateFormView()]);
+            if (state.destroyed || state.suspended) return;
+            const dialog = new FormViewDialog(parentWidget, {
+                res_model: 'helpdesk.ticket',
+                res_id: false,
+                context,
+                view_id: viewId,
+                title: 'Create: OM',
+                readonly: false,
+                disable_multiple_selection: true,
+                on_saved: record => {
+                    const createdId = Number(record?.id || record?.res_id || 0);
+                    notify(createdId ? 'Created OM Ticket #' + createdId : 'OM Ticket saved.');
+                }
+            });
+            state.dialog = dialog;
+            dialog.on('closed', state, () => {
+                if (state.dialog === dialog) state.dialog = null;
+            });
+            dialog.open();
+        } catch (error) {
+            notify(error?.message || 'Could not open the OM form.');
+        } finally {
+            state.opening = false;
+        }
     };
 
-    const scheduleRender = () => {
-        if (state.destroyed || state.suspended || state.frame) return;
-        state.frame = requestAnimationFrame(() => { state.frame = 0;render(); });
+    const syncLauncher = () => {
+        const menu = window.YODAWY_TOOLS_MANAGER?.systrayMenu;
+        if (!menu) return;
+        if (!state.destroyed && !state.suspended && isQuotationTicket()) {
+            menu.register?.(TOOL_ID, { launch: openNativeDialog });
+        } else {
+            menu.unregister?.(TOOL_ID);
+        }
     };
 
-    const observe = () => {
-        if (state.destroyed || state.suspended || state.observer || !document.body) return;
-        state.observer = new MutationObserver(scheduleRender);
-        state.observer.observe(document.body,{childList:true,subtree:true});
-    };
+    const onHashChange = () => syncLauncher();
 
     const instance = Object.freeze({
         id: TOOL_ID,
         path: 'TOOLS/create-chronic-om.js',
+        icon: 'fa-solid fa-file-circle-plus',
         screenshotBehavior: 'hide-only',
         supportsPause: true,
-        init() { if (state.destroyed || state.suspended) return false;addStyle();observe();render();return true; },
-        pause() { if (state.destroyed) return true;state.suspended = true;if (state.frame) cancelAnimationFrame(state.frame);state.frame = 0;state.observer?.disconnect();state.observer = null;removeFieldRow();return true; },
+        init() {
+            if (state.destroyed || state.suspended) return false;
+            addStyle();
+            window.addEventListener('hashchange', onHashChange);
+            syncLauncher();
+            return true;
+        },
+        pause() {
+            if (state.destroyed) return true;
+            state.suspended = true;
+            window.YODAWY_TOOLS_MANAGER?.systrayMenu?.unregister?.(TOOL_ID);
+            return true;
+        },
         suspend() { return this.pause(); },
-        resume() { if (state.destroyed) return false;state.suspended = false;observe();render();return true; },
-        refresh() { if (state.destroyed || state.suspended) return false;render();return true; },
+        resume() {
+            if (state.destroyed) return false;
+            state.suspended = false;
+            addStyle();
+            syncLauncher();
+            return true;
+        },
+        refresh() {
+            if (state.destroyed || state.suspended) return false;
+            addStyle();
+            syncLauncher();
+            return true;
+        },
         destroy() {
             if (state.destroyed) return true;
             state.destroyed = true;
-            if (state.frame) cancelAnimationFrame(state.frame);
-            state.observer?.disconnect();
-            state.observer = null;
-            state.dialog?.close();
+            state.suspended = true;
+            window.removeEventListener('hashchange', onHashChange);
+            window.YODAWY_TOOLS_MANAGER?.systrayMenu?.unregister?.(TOOL_ID);
+            try { state.dialog?.close?.(); } catch {}
             state.dialog = null;
-            removeFieldRow();
             document.getElementById(STYLE_ID)?.remove();
             document.querySelectorAll('.yd-com-toast').forEach(node => node.remove());
             if (registry[TOOL_ID] === instance) delete registry[TOOL_ID];

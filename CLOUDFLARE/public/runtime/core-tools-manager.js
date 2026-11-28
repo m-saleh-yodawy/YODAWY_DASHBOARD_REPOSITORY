@@ -1082,12 +1082,13 @@
     };
 
     // Unified Systray Burger Menu implementation
-    // Groups ORDERED (1st), NO ITEMS (2nd), and SCREENSHOT (3rd) into a single dropdown
+    // Groups ORDERED (1st), NO ITEMS (2nd), SCREENSHOT (3rd), and CREATE OM (4th) into a single dropdown
     const registeredLaunchers = new Map();
     const MENU_ENTRIES = Object.freeze([
         Object.freeze({ toolId: 'TOOL-012', action: 'ordered', label: 'ORDERED BY WH', icon: 'fa-solid fa-cart-shopping', badgeId: 'yd-badge-ordered' }),
         Object.freeze({ toolId: 'TOOL-008', action: 'noitems', label: 'NO ITEM NEED TO CHECK', icon: 'fa-solid fa-clipboard-check', badgeId: 'yd-badge-noitems' }),
-        Object.freeze({ toolId: 'TOOL-019', action: 'screenshot', label: 'SCREENSHOT', icon: 'fa-solid fa-camera' })
+        Object.freeze({ toolId: 'TOOL-019', action: 'screenshot', label: 'SCREENSHOT', icon: 'fa-solid fa-camera' }),
+        Object.freeze({ toolId: 'TOOL-020', action: 'create-om', label: 'CREATE OM', icon: 'fa-solid fa-file-circle-plus' })
     ]);
     let updateSystrayBadgesFn = () => {};
 

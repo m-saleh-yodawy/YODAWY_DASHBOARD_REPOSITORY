@@ -774,7 +774,8 @@ const dashboardRoutes = async (request, env, path) => {
         "TOOL-019": "fa-solid fa-camera",
         "TOOL-008": "fa-solid fa-clipboard-check",
         "TOOL-012": "fa-solid fa-cart-shopping",
-        "TOOL-014": "fa-solid fa-cubes"
+        "TOOL-014": "fa-solid fa-cubes",
+        "TOOL-020": "fa-solid fa-file-circle-plus"
       };
       const seenIds = new Set();
       const seenPaths = new Set();
