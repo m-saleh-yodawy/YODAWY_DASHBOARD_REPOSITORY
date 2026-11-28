@@ -222,15 +222,15 @@
         };
         const fieldSpec = {
             name: '',
-            team_id: 1,
-            cycle_id: 1,
-            ticket_source: 1,
-            partner_id: 1,
-            partner_card_id: 1,
+            team_id: '1',
+            cycle_id: '1',
+            ticket_source: '1',
+            partner_id: '1',
+            partner_card_id: '1',
             user_ref: '',
             mobile: '',
             partner_name: '',
-            commercial_partner_id: 1
+            commercial_partner_id: '1'
         };
         const verified = [];
 

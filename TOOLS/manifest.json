@@ -151,7 +151,7 @@
       "icon": "fa-solid fa-file-circle-plus",
       "description": "Copy Quotation subject and exact Cycle, resolve Contact by full name and full Reference, and set Source to Quotation in the native Chronic OM form.",
       "enabled": true,
-      "sha256": "462654b0fe44addb04b3132707886bcdfb0576f0fbcdd40040678a8f262fd62d",
+      "sha256": "22191e211ac87a4bbecfe645651ce06b46a15217c03a7bd3567c83aa2c3ef0e9",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
