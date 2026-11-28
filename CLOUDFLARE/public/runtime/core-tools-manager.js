@@ -49,11 +49,19 @@
             const values = [
                 node.getAttribute('raw-value'),
                 node.getAttribute('data-id'),
+                node.getAttribute('data-value'),
                 node.querySelector('[raw-value]')?.getAttribute('raw-value'),
                 node.querySelector('[data-id]')?.getAttribute('data-id')
             ];
-            for (const value of values) if (/^\d+$/.test(String(value || '').trim())) return Number(value);
-            const match = String(node.textContent || '').trim().match(/^(\d+)\s*-/);
+            for (const value of values) {
+                const text = String(value || '').trim();
+                const numeric = text.match(/^\s*\[?\s*(\d+)(?=\s*[,;\]])/) || text.match(/^\s*(\d+)\s*$/);
+                if (numeric) return Number(numeric[1]);
+                if (text.toLowerCase() === 'quotation station') return 69;
+            }
+            const label = String(node.querySelector('.o_field_many2one_selection')?.textContent || node.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (label === 'quotation station') return 69;
+            const match = label.match(/^(\d+)\s*-/);
             if (match) return Number(match[1]);
         }
         return 0;
@@ -99,8 +107,9 @@
         quotationTicketObserver.observe(page.document.body || page.document.documentElement, {
             childList: true,
             subtree: true,
+            characterData: true,
             attributes: true,
-            attributeFilter: ['raw-value', 'data-id', 'data-oe-id', 'data-res-id']
+            attributeFilter: ['raw-value', 'data-id', 'data-value', 'data-oe-id', 'data-res-id']
         });
     };
 
