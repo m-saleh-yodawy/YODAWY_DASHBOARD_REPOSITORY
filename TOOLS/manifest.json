@@ -150,7 +150,7 @@
       "name": "Create Chronic OM",
       "description": "Open Chronic Order Management ticket creation inside a modal from Quotation Station.",
       "enabled": true,
-      "sha256": "4ee1758f6796c316e8da4562c911917a152e12d8148a9da12056ecf3fb1f8269",
+      "sha256": "d47c20626f75f31242fa0332e622fcca0ddf2a937ccf94c52e020a06969fb4ec",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
