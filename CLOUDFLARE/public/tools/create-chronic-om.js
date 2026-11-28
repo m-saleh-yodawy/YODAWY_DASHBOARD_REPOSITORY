@@ -56,8 +56,41 @@
     const getActionService = () => {
         const services = window.odoo?.__DEBUG__?.services || {};
         const root = window.odoo?.__WOWL_DEBUG__?.root;
-        const candidates = [services.action,services['web.ActionManager'],root?.env?.services?.action,root?.component?.env?.services?.action,document.querySelector('.o_web_client')?.__owl__?.component?.env?.services?.action];
-        return candidates.find(service => typeof service?.doAction === 'function') || null;
+        const direct = [services.action,services['web.ActionManager'],root?.env?.services?.action,root?.component?.env?.services?.action];
+        const isActionService = value => {
+            try { return typeof value?.doAction === 'function' ? value : null; } catch { return null; }
+        };
+        for (const value of direct) {
+            const service = isActionService(value);
+            if (service) return service;
+        }
+        const visited = new WeakSet();
+        const queue = [root,root?.component];
+        for (const element of document.querySelectorAll('.o_web_client,.o_web_client *')) {
+            try {
+                const owl = element.__owl__;
+                if (owl) queue.push(owl.component,owl.parent,owl);
+            } catch {}
+        }
+        const keys = ['env','component','parent','__parentedChildren','children','__owl__','root','app','controller','currentController','activeController'];
+        let count = 0;
+        while (queue.length && count++ < 2500) {
+            const value = queue.shift();
+            if (!value || typeof value !== 'object' || visited.has(value)) continue;
+            visited.add(value);
+            const service = isActionService(value.env?.services?.action || value.services?.action);
+            if (service) return service;
+            for (const key of keys) {
+                try {
+                    const child = value[key];
+                    if (!child || typeof child !== 'object') continue;
+                    if (Array.isArray(child)) queue.push(...child);
+                    else if (child instanceof Map || child instanceof Set) queue.push(...child.values());
+                    else queue.push(child);
+                } catch {}
+            }
+        }
+        return null;
     };
 
     const getActionContext = () => {
