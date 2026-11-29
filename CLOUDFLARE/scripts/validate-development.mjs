@@ -106,8 +106,8 @@ if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || 
 const toolsManager = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
 if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 14px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
 
-const stockIcon = toolManifest.find(tool => tool.id === "TOOL-014")?.icon;
-const orderedIcon = toolManifest.find(tool => tool.id === "TOOL-012")?.icon;
+const stockIcon = manifest.tools.find(tool => tool.id === "TOOL-014")?.icon;
+const orderedIcon = manifest.tools.find(tool => tool.id === "TOOL-012")?.icon;
 if (stockIcon !== "fa-solid fa-cubes") failures.push("Stock Checker must use fa-solid fa-cubes.");
 if (orderedIcon !== "fa-solid fa-cart-shopping") failures.push("Ordered By Warehouse must use fa-solid fa-cart-shopping.");
 if (!toolIconEngine.includes("'fa-cubes':") || !toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse SVG definitions are missing.");
