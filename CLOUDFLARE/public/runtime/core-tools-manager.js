@@ -1160,15 +1160,15 @@
 
                 #${MENU_ITEM_ID} {
                     position: relative !important;
-                    display: flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
-                    width: 42px !important;
+                    position: relative !important;
+                    display: block !important;
+                    float: left !important;
+                    width: auto !important;
+                    min-width: 0 !important;
                     height: 46px !important;
                     padding: 0 !important;
                     margin: 0 !important;
-                    flex: 0 0 42px !important;
-                    order: -990 !important;
+                    flex: 0 0 auto !important;
                 }
 
                 #${BUTTON_ID} {
@@ -1176,12 +1176,15 @@
                     display: flex !important;
                     align-items: center !important;
                     justify-content: center !important;
-                    width: 42px !important;
+                    width: auto !important;
+                    min-width: 34px !important;
                     height: 46px !important;
-                    padding: 0 !important;
+                    padding: 0 10px !important;
                     margin: 0 !important;
                     border: 0 !important;
                     border-radius: 0 !important;
+                    box-sizing: border-box !important;
+                    line-height: 46px !important;
                     background: transparent !important;
                     color: rgba(255, 255, 255, 0.9) !important;
                     cursor: pointer !important;
@@ -1227,10 +1230,10 @@
                     font-weight: 900 !important;
                     font-style: normal !important;
                     font-variant: normal !important;
-                    font-size: 19px !important;
+                    font-size: 14px !important;
                     line-height: 1 !important;
-                    width: 20px !important;
-                    height: 20px !important;
+                    width: 14px !important;
+                    height: 14px !important;
                     text-align: center !important;
                     color: inherit !important;
                     visibility: visible !important;

@@ -46,8 +46,118 @@
         const classAttribute = normalizeClass(wrapperClass);
         return '<span' + (classAttribute ? ' class="' + classAttribute + '"' : '') + '>' + renderSvgById(toolId, size) + '</span>';
     };
+    const applyOdooSystrayStyle = item => {
+        try {
+            if (!(item instanceof HTMLElement) || !item.matches('ul.o_menu_systray > li')) return false;
+            const button = item.querySelector(':scope > button');
+            const svg = button?.querySelector('svg.yd-tool-icon-svg');
+            if (!button || !svg || getComputedStyle(item).display === 'none') return false;
+            const set = (element, properties) => Object.entries(properties).forEach(([key, value]) => element.style.setProperty(key, value, 'important'));
+            set(item, {
+                position: 'relative',
+                display: 'block',
+                float: 'left',
+                width: 'auto',
+                minWidth: '0',
+                height: '46px',
+                padding: '0',
+                margin: '0',
+                flex: '0 0 auto',
+                boxSizing: 'border-box'
+            });
+            set(button, {
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 'auto',
+                minWidth: '34px',
+                height: '46px',
+                padding: '0 10px',
+                margin: '0',
+                border: '0',
+                borderRadius: '0',
+                background: 'transparent',
+                color: 'rgba(255,255,255,.9)',
+                cursor: 'pointer',
+                lineHeight: '46px',
+                boxSizing: 'border-box',
+                textDecoration: 'none'
+            });
+            let icon = svg.parentElement;
+            if (!icon.matches('i.yd-tool-systray-icon')) {
+                const wrapper = document.createElement('i');
+                wrapper.className = 'fa yd-tool-systray-icon';
+                svg.replaceWith(wrapper);
+                wrapper.appendChild(svg);
+                icon = wrapper;
+            }
+            set(icon, {
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '14px',
+                minWidth: '14px',
+                height: '14px',
+                margin: '0',
+                padding: '0',
+                font: 'normal normal normal 14px/1 FontAwesome',
+                fontStyle: 'normal',
+                lineHeight: '1',
+                verticalAlign: 'middle',
+                color: 'inherit',
+                flex: '0 0 14px'
+            });
+            set(svg, {
+                display: 'inline-block',
+                position: 'static',
+                width: '14px',
+                minWidth: '14px',
+                maxWidth: '14px',
+                height: '14px',
+                minHeight: '14px',
+                maxHeight: '14px',
+                margin: '0',
+                padding: '0',
+                flex: '0 0 14px',
+                lineHeight: '1',
+                verticalAlign: 'middle',
+                transform: 'none',
+                overflow: 'visible',
+                color: 'inherit',
+                stroke: 'currentColor'
+            });
+            return true;
+        } catch { return false; }
+    };
+    const initOdooSystrayStyles = () => {
+        const bind = () => {
+            const nav = document.querySelector('ul.o_menu_systray');
+            if (!nav) return null;
+            const apply = () => [...nav.children].forEach(applyOdooSystrayStyle);
+            apply();
+            const observer = new MutationObserver(apply);
+            observer.observe(nav, { childList: true, subtree: true });
+            return observer;
+        };
+        if (page.YODAWY_TOOL_ICONS_SYSTRAY_OBSERVER) return;
+        const observer = bind();
+        if (observer) {
+            page.YODAWY_TOOL_ICONS_SYSTRAY_OBSERVER = observer;
+            return;
+        }
+        const rootObserver = new MutationObserver(() => {
+            const observer = bind();
+            if (observer) {
+                page.YODAWY_TOOL_ICONS_SYSTRAY_OBSERVER = observer;
+                rootObserver.disconnect();
+            }
+        });
+        rootObserver.observe(document.documentElement, { childList: true, subtree: true });
+    };
     Object.defineProperty(page, 'YODAWY_TOOL_ICONS', {
-        value: Object.freeze({ getToolById, getIconClassById, renderSvg, renderSvgById, renderMarkupById }),
+        value: Object.freeze({ getToolById, getIconClassById, renderSvg, renderSvgById, renderMarkupById, applyOdooSystrayStyle, initOdooSystrayStyles }),
         configurable: true
     });
+    initOdooSystrayStyles();
 })();

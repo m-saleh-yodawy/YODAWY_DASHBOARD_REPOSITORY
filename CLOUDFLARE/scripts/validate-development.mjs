@@ -101,6 +101,11 @@ for (const [file, content] of [["tool-icons-engine.js", iconEngine], ["screensho
   if (/aria-hidden\\s*=\\s*["']true["']/i.test(content)) failures.push(file + ": aria-hidden=true is not allowed on icons.");
 }
 
+const iconEngine = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js"), "utf8");
+if (!iconEngine.includes("const applyOdooSystrayStyle = item =>") || !iconEngine.includes("font: 'normal normal normal 14px/1 FontAwesome'")) failures.push("Shared Odoo systray icon styling is missing.");
+const toolsManager = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
+if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 14px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
