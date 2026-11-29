@@ -14,6 +14,7 @@
         'fa-cubes': '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12 4 7.5M12 12v9M16 5.3l-8 4.5v7.4"/>',
         'fa-file-medical': '<path d="M6 3h8l4 4v14H6zM14 3v5h4"/><path d="M12 11v6m-3-3h6"/>',
         'fa-scissors': '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 8 12 12M8 16 20 4M14 10l-3 3"/>',
+        'fa-arrows-split-up-and-left': '<path d="M342.6-22.6c-12.5-12.5-32.8-12.5-45.3 0l-96 96c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0l41.4-41.4 0 195.9c-18.8-10.9-40.7-17.1-64-17.1l-114.7 0 41.4-41.4c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-96 96c-12.5 12.5-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 320 224 320c35.3 0 64 28.7 64 64 0 70.7 57.3 128 128 128l32 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-32 0c-35.3 0-64-28.7-64-64l0-306.7 41.4 41.4c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3l-96-96z"/>',
         'fa-camera': '<path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
         'fa-file-circle-plus': '<path d="M5 3h8l4 4v4M13 3v5h5M5 3v18h8"/><circle cx="18" cy="17" r="4"/><path d="M18 15v4m-2-2h4"/>',
         'fa-puzzle-piece': '<path d="M8 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v7H8v-4a2 2 0 1 0-4 0v-5h4z"/>'
@@ -34,7 +35,11 @@
         const paths = ICONS[name] || ICONS['fa-puzzle-piece'];
         const classAttribute = normalizeClass(className);
         const dimension = normalizeSize(size);
-        return '<svg' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' viewBox="0 0 24 24" width="' + dimension + '" height="' + dimension + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0">' + paths + '</svg>';
+        const solid = name === 'fa-arrows-split-up-and-left';
+        const viewBox = solid ? '0 0 512 512' : '0 0 24 24';
+        const paint = solid ? 'fill="currentColor" stroke="none"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+        const label = String(tool?.name || 'Tool icon').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+        return '<svg' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' viewBox="' + viewBox + '" width="' + dimension + '" height="' + dimension + '" ' + paint + ' role="img" aria-label="' + label + '" style="display:inline-block;vertical-align:middle;flex-shrink:0">' + paths + '</svg>';
     };
     const renderSvgById = (toolId, size = 16, className = 'yd-tool-icon-svg') => renderSvg(getToolById(toolId), size, className);
     const renderMarkupById = (toolId, wrapperClass = 'yd-tool-inline-icon', size = 16) => {

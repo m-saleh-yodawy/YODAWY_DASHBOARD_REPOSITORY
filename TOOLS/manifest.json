@@ -139,7 +139,7 @@
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
-      "icon": "fa-solid fa-scissors"
+      "icon": "fa-solid fa-arrows-split-up-and-left"
     },
     {
       "id": "TOOL-019",
