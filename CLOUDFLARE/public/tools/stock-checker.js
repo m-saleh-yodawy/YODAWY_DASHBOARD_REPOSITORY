@@ -570,8 +570,7 @@ function createUI(){
 .ms-stock-result-price{margin-left:auto!important;padding-left:15px!important;color:#875A7B!important;font-size:13px!important;font-weight:700!important;white-space:nowrap!important}
 .ms-stock-group{margin-bottom:8px!important}
 .ms-stock-group:last-child{margin-bottom:0!important}
-.ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:0 2px!important;margin-bottom:4px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.4px!important;color:#68465f!important}
-.ms-stock-group-note{font-size:9px!important;font-weight:600!important;color:#888!important;letter-spacing:0!important}
+.ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:flex-start!important;padding:0 2px!important;margin-bottom:4px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.4px!important;color:#68465f!important}
 .ms-stock-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;min-height:42px!important;padding:6px 12px!important;margin-bottom:4px!important;border:1px solid #e2e2e2!important;border-radius:4px!important;background:#fff!important}
 .ms-stock-row.combined{min-height:46px!important}
 .ms-stock-row:last-child{margin-bottom:0!important}
@@ -580,8 +579,6 @@ function createUI(){
 .ms-stock-row-badge.platinum{background:#1c1c1c!important}
 .ms-stock-row-badge.gold{background:#d4a72c!important}
 .ms-stock-row-badge.silver{background:#8c969f!important}
-.ms-stock-row-group{display:inline-block!important;padding:2px 6px!important;border-radius:3px!important;background:#f3edf2!important;color:#68465f!important;font-size:10px!important;font-weight:700!important;white-space:nowrap!important}
-.ms-stock-row-location{color:#666!important;font-size:11px!important;font-weight:600!important;white-space:nowrap!important}
 .ms-stock-row-right{display:flex!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;min-width:0!important;text-align:right!important}
 .ms-stock-row-qty{display:flex!important;align-items:baseline!important;justify-content:flex-end!important;gap:5px!important;color:#875A7B!important;font-size:14px!important;font-weight:700!important;white-space:nowrap!important}
 .ms-stock-row-qty.oos{color:#888!important}
@@ -715,8 +712,6 @@ function createUI(){
             <div class="ms-stock-row${stock.mode==='combined'?' combined':''}">
                 <div class="ms-stock-row-left">
                     <span class="ms-stock-row-badge ${stock.type.toLowerCase()}">${escapeHTML(stock.type.toUpperCase())}</span>
-                    <span class="ms-stock-row-group">${escapeHTML(stock.group)}</span>
-                    <span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>
                 </div>
                 <div class="ms-stock-row-right">
                     <div class="ms-stock-row-qty${stock.quantity<=0?' oos':''}">${escapeHTML(qtyStr)}${uomHTML}${oosHTML}</div>
@@ -741,14 +736,12 @@ function createUI(){
             <div class="ms-stock-group">
                 <div class="ms-stock-group-header">
                     <span>ABU RAWASH</span>
-                    <span class="ms-stock-group-note">Independent warehouse stock</span>
                 </div>
                 ${abuRawashRows.map(renderRowHTML).join('')}
             </div>
             <div class="ms-stock-group">
                 <div class="ms-stock-group-header">
                     <span>ENGY</span>
-                    <span class="ms-stock-group-note">Fetch combined availability (Engy + paired Abu Rawash)</span>
                 </div>
                 ${engyRows.map(renderRowHTML).join('')}
             </div>
