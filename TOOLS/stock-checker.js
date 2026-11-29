@@ -70,7 +70,7 @@ function floatRound(value,precisionRounding){
 
 function formatFetchQty(value){
     const num=cleanFloat(value);
-    return Number.isInteger(num)?num.toFixed(1):String(num);
+    return String(num);
 }
 
 function formatComponentQty(value){
