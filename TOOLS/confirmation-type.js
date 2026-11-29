@@ -290,6 +290,11 @@
             style.textContent = `
                 @media screen {
                     .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow:hidden!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_stat_info,.o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_field_widget{min-width:0!important;max-width:100%!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_stat_text{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_stat_value{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
                     .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>#${C.I}{display:flex;flex:1 1 0%;min-width:0;min-height:44px;align-items:center;justify-content:center;flex-wrap:nowrap;gap:clamp(3px,.5vw,10px);padding:0 clamp(4px,.7vw,10px);box-sizing:border-box}
                     .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>#${C.I} .tm-confirm-btn{display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;width:auto;min-width:0;max-width:68px;height:30px;margin:0;padding:0 clamp(2px,.35vw,6px);border:0;border-radius:4px;background:${C.COLOR};color:#fff;font-size:clamp(9.5px,.72vw,11px);font-weight:700;cursor:pointer;line-height:1;text-align:center;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s,transform .1s,box-shadow .15s}
                 }
