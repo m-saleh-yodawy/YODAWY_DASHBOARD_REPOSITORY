@@ -103,7 +103,7 @@
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "f734b4671472af6ba75af7441bf6195f6f78564712658c446bd6367aa5e1aa0f",
+      "sha256": "8548c4a637b7522e42dc95dfc0ac1333befd61b0974c67d0906f75a860c1d402",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
