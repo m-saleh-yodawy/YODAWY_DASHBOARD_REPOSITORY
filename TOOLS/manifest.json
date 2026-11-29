@@ -85,7 +85,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "480bca32b8f7ca0902ad1b3e06a6ed82532ee51ede62285b7a073c1aaeaac4a4",
+      "sha256": "3ed4460d29d2c1be2530fff40b5c6998dc933078d54e735dcb54c4b5dc8f37ad",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -97,7 +97,7 @@
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "175912a6d4898dc4e0a3cb6a971ed36b7d8c882e4e2b4039eaed42f337fd40c0",
+      "sha256": "8e65b05c4c26cc65cdbd0c2a18a1425c23f78c65144b03d4871d9e23a2135ebe",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -135,23 +135,23 @@
     {
       "id": "TOOL-019",
       "file": "screenshot.js",
-      "name": "SCREENSHOT",
+      "name": "Screenshot",
       "icon": "fa-solid fa-camera",
       "description": "Capture and copy a clean screenshot with all active tools temporarily suspended.",
       "enabled": true,
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
-      "sha256": "3086304d88a1f67529549a59c317154c0ff9b4b73d4fd580236f1b25cd3f76ff"
+      "sha256": "7c83f5ae2d1377b06eef2fe22327c984dceaff59f1491b6482bfb7a7a4c91eab"
     },
     {
       "id": "TOOL-020",
       "file": "create-chronic-om.js",
-      "name": "Create Chronic OM",
+      "name": "Create OM",
       "icon": "fa-solid fa-file-circle-plus",
-      "description": "Open Chronic OM in a wide responsive Odoo native dialog with an exact content-sized Subject field.",
+      "description": "Create an OM ticket in the native Odoo dialog from Quotation Station.",
       "enabled": true,
-      "sha256": "31b29e1d2aff6f706d24e8fb00d9e2853ff5539dc8cf6beb5fd0ab5d86e5ef0e",
+      "sha256": "18efe6e3ca7b1ad1f1154b8b1689ea2d7fb3819ed98d324deb254362734292a8",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

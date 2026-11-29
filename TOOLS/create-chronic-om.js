@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Create Chronic OM
+// @name         Create OM
 // @namespace    https://odoo.yodawy.com/
 // @version      1
-// @description  Open Chronic OM creation in the native Odoo FormViewDialog from Quotation Station.
+// @description  Create an OM ticket in the native Odoo FormViewDialog from Quotation Station.
 // @author       Mohamed Saleh
 // @match        https://odoo.yodawy.com/web*
 // @run-at       document-idle

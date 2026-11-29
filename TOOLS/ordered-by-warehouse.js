@@ -1321,8 +1321,8 @@
                     <div id="ordered-logo">O</div>
 
                     <div id="ordered-name">
-                        <strong>ORDERED AUTOMATION</strong>
-                        <span>Ordered By WH</span>
+                        <strong>Ordered By Warehouse</strong>
+                        
                     </div>
                 </div>
 
@@ -1499,7 +1499,7 @@
             </div>
 
             <div id="ordered-footer">
-                YODAWY • ORDERED BY WH
+                YODAWY • ORDERED BY WAREHOUSE
             </div>
         `;
 
@@ -1650,13 +1650,13 @@
                     id="ordered-systray-button"
                     href="#"
                     role="button"
-                    title="Ordered By WH"
-                    aria-label="Ordered By WH"
+                    title="Ordered By Warehouse"
+                    aria-label="Ordered By Warehouse"
                 >
                     <i
                         class="yd-custom-icon fa fa-shopping-cart"
                         role="img"
-                        aria-label="Ordered By WH"
+                        aria-label="Ordered By Warehouse"
                     ></i>
 
                     <span id="ordered-counter">

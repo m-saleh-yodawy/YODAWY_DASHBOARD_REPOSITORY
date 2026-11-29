@@ -940,8 +940,8 @@ function createUI(){
     window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(systrayItem,{toolId:TOOL_ID});
     systrayItem.setAttribute('role','menuitem');
     systrayItem.innerHTML=`
-        <button id="ms-stock-hzb-systray-button" type="button" title="Stock HZB" aria-label="Stock HZB">
-            <i class="yd-custom-icon yd-fa-icon fa-solid fa-cubes" role="img" aria-label="Stock HZB"></i>
+        <button id="ms-stock-hzb-systray-button" type="button" title="Stock Checker" aria-label="Stock Checker">
+            <i class="yd-custom-icon yd-fa-icon fa-solid fa-cubes" role="img" aria-label="Stock Checker"></i>
         </button>`;
 
     const systrayButton=systrayItem.firstElementChild;
