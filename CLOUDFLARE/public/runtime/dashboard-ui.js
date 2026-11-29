@@ -338,11 +338,7 @@
         } catch { return []; }
     };
 
-    const renderToolIcon = tool => {
-        const renderSvg = page.YODAWY_TOOL_ICONS?.renderSvg;
-        const svg = typeof renderSvg === 'function' ? renderSvg(tool) : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v7H8v-4a2 2 0 1 0-4 0v-5h4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-        return '<span class="yd-tool-inline-icon" aria-hidden="true">' + svg + '</span>';
-    };
+    const renderToolIcon = tool => page.YODAWY_TOOL_ICONS?.renderMarkupById?.(tool?.id) || '';
 
     const getPendingStorageKey = () => 'yd-dashboard-pending-v1:' + String(context?.userId || context?.user?.id || context?.user?.userId || 'UNKNOWN').trim().toUpperCase();
     const getPendingAnnouncementsStorageKey = () => 'yd-dashboard-pending-announcements-v1:' + String(context?.userId || context?.user?.id || context?.user?.userId || 'UNKNOWN').trim().toUpperCase();

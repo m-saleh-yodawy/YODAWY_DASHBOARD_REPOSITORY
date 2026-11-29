@@ -1653,11 +1653,7 @@
                     title="Ordered By Warehouse"
                     aria-label="Ordered By Warehouse"
                 >
-                    <i
-                        class="yd-custom-icon fa fa-shopping-cart"
-                        role="img"
-                        aria-label="Ordered By Warehouse"
-                    ></i>
+                    ${window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')}
 
                     <span id="ordered-counter">
                         0

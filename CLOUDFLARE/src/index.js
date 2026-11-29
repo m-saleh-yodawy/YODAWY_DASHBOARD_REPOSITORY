@@ -770,29 +770,13 @@ const dashboardRoutes = async (request, env, path) => {
       const result = role === "ADMIN"
         ? await env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
         : await env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all();
-      const TOOL_ICON_FALLBACKS = {
-        "TOOL-001": "fa-solid fa-clipboard-check",
-        "TOOL-004": "fa-solid fa-table-list",
-        "TOOL-006": "fa-solid fa-triangle-exclamation",
-        "TOOL-007": "fa-solid fa-id-card",
-        "TOOL-008": "fa-solid fa-list-check",
-        "TOOL-010": "fa-solid fa-note-sticky",
-        "TOOL-011": "fa-solid fa-arrows-left-right",
-        "TOOL-012": "fa-solid fa-warehouse",
-        "TOOL-014": "fa-solid fa-cubes",
-        "TOOL-015": "fa-solid fa-file-medical",
-        "TOOL-016": "fa-solid fa-arrows-left-right",
-        "TOOL-018": "fa-solid fa-scissors",
-        "TOOL-019": "fa-solid fa-camera",
-        "TOOL-020": "fa-solid fa-file-circle-plus"
-      };
       const seenIds = new Set();
       const seenPaths = new Set();
       const resolved = await Promise.all((result.results || []).map(async tool => {
         const id = String(tool.id || "").trim();
         const name = String(tool.name || "").trim();
         const path = String(tool.path || "").trim();
-        const icon = String(tool.icon || TOOL_ICON_FALLBACKS[id] || "").trim();
+        const icon = String(tool.icon || "").trim();
         const filename = path.split("/").pop();
         const unavailable = reason => ({ unavailable: { id: id || tool.id, name: name || tool.name, path: path || tool.path, reason } });
         try {

@@ -512,7 +512,7 @@
     const instance = Object.freeze({
         id: TOOL_ID,
         path: 'TOOLS/create-chronic-om.js',
-        icon: 'fa-solid fa-file-circle-plus',
+        icon: window.YODAWY_TOOL_ICONS.getIconClassById(TOOL_ID),
         screenshotBehavior: 'hide-only',
         supportsPause: true,
         init() {

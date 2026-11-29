@@ -415,7 +415,7 @@ const item=document.createElement('li');
 item.id=ITEM_ID;
 item.setAttribute('data-yd-screenshotshot-exclude','true');
 item.setAttribute('role','menuitem');
-item.innerHTML='<button id="'+BUTTON_ID+'" type="button" title="Screenshot" aria-label="Screenshot"><i class="yd-custom-icon yd-fa-icon fa-solid fa-camera" aria-hidden="true"></i></button>';
+item.innerHTML='<button id="'+BUTTON_ID+'" type="button" title="Screenshot" aria-label="Screenshot">'+window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')+'</button>';
 state.item=item;
 state.button=item.querySelector('button');
 state.button.addEventListener('click',handleClick,{signal:state.controller.signal});
@@ -424,7 +424,7 @@ const unregisterExclusion=window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?
 const instance={
     id:TOOL_ID,
     path:'TOOLS/screenshot.js',
-    icon:'fa-solid fa-camera',
+    icon:window.YODAWY_TOOL_ICONS.getIconClassById(TOOL_ID),
     screenshotBehavior:'hide-only',
     supportsPause:false,
     suspend(){

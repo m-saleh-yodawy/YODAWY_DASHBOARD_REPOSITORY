@@ -75,6 +75,23 @@ for (const tool of activeTools) {
   if (!icon || !toolIconEngine.includes("'" + icon + "':")) failures.push(tool.id + ": shared SVG icon mapping is missing.");
 }
 
+const iconEnginePath = path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js");
+const iconEngine = await fs.readFile(iconEnginePath, "utf8").catch(() => "");
+if (!iconEngine.includes("getIconClassById") || !iconEngine.includes("renderSvgById") || !iconEngine.includes("renderMarkupById")) failures.push("Shared tool icon engine is missing required manifest-based renderers.");
+for (const [toolId, file, marker] of [
+  ["TOOL-008", "no-items-automation.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-012", "ordered-by-warehouse.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-014", "stock-checker.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-018", "split-prescription.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-019", "screenshot.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-020", "create-chronic-om.js", "getIconClassById(TOOL_ID"]
+]) {
+  const source = await fs.readFile(path.join(toolsRoot, file), "utf8").catch(() => "");
+  if (!source.includes(marker)) failures.push(toolId + ": tool icon is not sourced from the shared manifest renderer.");
+}
+const workerSource = await fs.readFile(path.join(cloudflareRoot, "src", "index.js"), "utf8");
+if (workerSource.includes("TOOL_ICON_FALLBACKS")) failures.push("Worker contains a duplicate tool icon map.");
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

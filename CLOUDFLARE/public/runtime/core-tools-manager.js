@@ -1348,10 +1348,9 @@
                 const launcher = registeredLaunchers.get(entry.toolId);
                 return typeof launcher?.launch === 'function';
             });
-            const signature = entries.map(entry => {
-                const tool = manifest.find(item => item.id === entry.toolId);
-                return entry.toolId + ':' + (String(tool?.icon || '').trim() || 'fa-solid fa-puzzle-piece');
-            }).join('|');
+            const signature = entries.map(entry =>
+                entry.toolId + ':' + page.YODAWY_TOOL_ICONS.getIconClassById(entry.toolId)
+            ).join('|');
 
             if (dropdown.dataset.itemsSignature !== signature) {
                 const fragment = document.createDocumentFragment();
@@ -1364,10 +1363,9 @@
                     button.setAttribute('role', 'menuitem');
                     button.setAttribute('aria-label', entry.label);
 
-                    const tool = manifest.find(item => item.id === entry.toolId);
                     const icon = document.createElement('span');
                     icon.className = 'yd-tools-menu-icon';
-                    icon.innerHTML = page.YODAWY_TOOL_ICONS.renderSvg(tool);
+                    icon.innerHTML = page.YODAWY_TOOL_ICONS.renderSvgById(entry.toolId, 14);
                     button.appendChild(icon);
 
                     const name = document.createElement('span');

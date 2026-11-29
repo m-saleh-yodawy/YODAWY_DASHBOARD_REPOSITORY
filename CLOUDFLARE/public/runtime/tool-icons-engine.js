@@ -1,7 +1,7 @@
 (() => {
     'use strict';
     const page = window;
-    if (page.YODAWY_TOOL_ICONS?.renderSvg) return;
+    if (page.YODAWY_TOOL_ICONS?.renderSvgById) return;
     const ICONS = Object.freeze({
         'fa-clipboard-check': '<rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 11h3M8.5 15l2 2 5-5"/>',
         'fa-table-list': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M13 13h4M13 16h4"/>',
@@ -18,11 +18,31 @@
         'fa-file-circle-plus': '<path d="M5 3h8l4 4v4M13 3v5h5M5 3v18h8"/><circle cx="18" cy="17" r="4"/><path d="M18 15v4m-2-2h4"/>',
         'fa-puzzle-piece': '<path d="M8 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v7H8v-4a2 2 0 1 0-4 0v-5h4z"/>'
     });
-    const renderSvg = tool => {
+    const getToolById = toolId => {
+        try {
+            const id = String(toolId || '').trim();
+            const tools = page.YODAWY_TOOLS_MANAGER?.getManifest?.();
+            return id && Array.isArray(tools) ? tools.find(tool => String(tool?.id || '').trim() === id) || null : null;
+        } catch { return null; }
+    };
+    const getIconClassById = toolId => String(getToolById(toolId)?.icon || '').trim();
+    const normalizeSize = value => Math.round(Math.min(64, Math.max(8, Number(value) || 16)));
+    const normalizeClass = value => String(value || '').trim().split(/\s+/).filter(item => /^[a-z0-9_-]+$/i.test(item)).join(' ');
+    const renderSvg = (tool, size = 16, className = '') => {
         const classes = String(tool?.icon || '').trim().split(/\s+/);
         const name = classes.find(value => value.startsWith('fa-') && !['fa-solid', 'fa-regular', 'fa-brands'].includes(value));
         const paths = ICONS[name] || ICONS['fa-puzzle-piece'];
-        return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+        const classAttribute = normalizeClass(className);
+        const dimension = normalizeSize(size);
+        return '<svg' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' viewBox="0 0 24 24" width="' + dimension + '" height="' + dimension + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0">' + paths + '</svg>';
     };
-    Object.defineProperty(page, 'YODAWY_TOOL_ICONS', { value: Object.freeze({ renderSvg }), configurable: true });
+    const renderSvgById = (toolId, size = 16, className = 'yd-tool-icon-svg') => renderSvg(getToolById(toolId), size, className);
+    const renderMarkupById = (toolId, wrapperClass = 'yd-tool-inline-icon', size = 16) => {
+        const classAttribute = normalizeClass(wrapperClass);
+        return '<span' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' aria-hidden="true">' + renderSvgById(toolId, size) + '</span>';
+    };
+    Object.defineProperty(page, 'YODAWY_TOOL_ICONS', {
+        value: Object.freeze({ getToolById, getIconClassById, renderSvg, renderSvgById, renderMarkupById }),
+        configurable: true
+    });
 })();
