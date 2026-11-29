@@ -1732,19 +1732,6 @@ body > .yd-modal-backdrop .yd-danger:hover, #yd-dashboard-root .yd-danger:hover 
 #yd-dashboard-root .yd-tool-accordion-copy strong { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; }
 #yd-dashboard-root .yd-tool-accordion-copy strong > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #yd-dashboard-root .yd-tool-accordion-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#yd-dashboard-root .yd-accordion-index {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    flex: 0 0 28px;
-    border: 1px solid var(--brand);
-    border-radius: 8px;
-    background: var(--brand);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 700 !important;
-}
 #yd-dashboard-root .yd-tool-accordion-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 #yd-dashboard-root .yd-tool-accordion-copy strong { overflow: hidden; color: var(--ink); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 #yd-dashboard-root .yd-tool-accordion-copy small { color: var(--muted); font-size: 9.5px; }
@@ -3016,7 +3003,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"],
         const allUsers = getUsers();
         const isSuperAdmin = context.userRole === 'SUPER_ADMIN';
         const users = allUsers.filter(user => isSuperAdmin ? ['ADMIN', 'USER'].includes(String(user.role || '').toUpperCase()) : String(user.role || '').toUpperCase() === 'USER');
-        const tools = getRoleEngine()?.getTools?.() || [];
+        const tools = getTools();
         const permissions = getRoleEngine()?.getPermissions?.() || {};
         const items = users.map(user => {
             const userId = String(user.id || '').trim().toUpperCase();

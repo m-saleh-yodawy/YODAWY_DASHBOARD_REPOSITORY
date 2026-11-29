@@ -768,13 +768,22 @@ const dashboardRoutes = async (request, env, path) => {
     if (!env.ASSETS?.fetch) return respond(request, env, { success: false, error: "TOOL_ASSETS_UNAVAILABLE" }, 503);
     try {
       const result = role === "ADMIN"
-        ? await env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CASE t.tool_id WHEN 'TOOL-004' THEN 0 WHEN 'TOOL-018' THEN 1 WHEN 'TOOL-001' THEN 2 ELSE 3 END, t.name").bind(actor.user_id).all()
-        : await env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CASE tool_id WHEN 'TOOL-004' THEN 0 WHEN 'TOOL-018' THEN 1 WHEN 'TOOL-001' THEN 2 ELSE 3 END, name").all();
+        ? await env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
+        : await env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all();
       const TOOL_ICON_FALLBACKS = {
-        "TOOL-019": "fa-solid fa-camera",
-        "TOOL-008": "fa-solid fa-clipboard-check",
-        "TOOL-012": "fa-solid fa-cart-shopping",
+        "TOOL-001": "fa-solid fa-clipboard-check",
+        "TOOL-004": "fa-solid fa-table-list",
+        "TOOL-006": "fa-solid fa-triangle-exclamation",
+        "TOOL-007": "fa-solid fa-id-card",
+        "TOOL-008": "fa-solid fa-list-check",
+        "TOOL-010": "fa-solid fa-note-sticky",
+        "TOOL-011": "fa-solid fa-arrows-left-right",
+        "TOOL-012": "fa-solid fa-warehouse",
         "TOOL-014": "fa-solid fa-cubes",
+        "TOOL-015": "fa-solid fa-file-medical",
+        "TOOL-016": "fa-solid fa-arrows-left-right",
+        "TOOL-018": "fa-solid fa-scissors",
+        "TOOL-019": "fa-solid fa-camera",
         "TOOL-020": "fa-solid fa-file-circle-plus"
       };
       const seenIds = new Set();
@@ -821,8 +830,8 @@ const dashboardRoutes = async (request, env, path) => {
     const [users, tools, permissions, visibility, visibleUsers, settings, userSettings, announcements, transactions, activity] = await Promise.all([
       isAdmin ? env.DB.prepare("SELECT user_id AS id, name, role, status, personal_repository AS repository, strftime('%Y-%m-%dT%H:%M:%fZ', created_at) AS createdAt FROM users ORDER BY user_id").all() : Promise.resolve({ results: [] }),
       role === "ADMIN"
-        ? env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.sha256, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CASE t.tool_id WHEN 'TOOL-004' THEN 0 WHEN 'TOOL-018' THEN 1 WHEN 'TOOL-001' THEN 2 ELSE 3 END, t.name").bind(actor.user_id).all()
-        : env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, sha256, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CASE tool_id WHEN 'TOOL-004' THEN 0 WHEN 'TOOL-018' THEN 1 WHEN 'TOOL-001' THEN 2 ELSE 3 END, name").all(),
+        ? env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.sha256, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
+        : env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, sha256, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all(),
       isAdmin ? env.DB.prepare("SELECT user_id, tool_id, can_use, forced_state, permission_type FROM tool_permissions").all() : env.DB.prepare("SELECT user_id, tool_id, can_use, forced_state, permission_type FROM tool_permissions WHERE user_id = ?").bind(actor.user_id).all(),
       env.DB.prepare("SELECT tool_id, mode FROM tool_visibility").all(),
       isAdmin ? env.DB.prepare("SELECT v.tool_id, v.user_id FROM tool_visibility_users v INNER JOIN users u ON u.user_id = v.user_id WHERE u.role IN ('USER', 'ADMIN')").all() : env.DB.prepare("SELECT v.tool_id, v.user_id FROM tool_visibility_users v INNER JOIN users u ON u.user_id = v.user_id WHERE v.user_id = ? AND u.role = 'USER'").bind(actor.user_id).all(),
