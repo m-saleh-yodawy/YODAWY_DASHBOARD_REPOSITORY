@@ -1085,10 +1085,10 @@
     // Groups ORDERED (1st), NO ITEMS (2nd), SCREENSHOT (3rd), and CREATE OM (4th) into a single dropdown
     const registeredLaunchers = new Map();
     const MENU_ENTRIES = Object.freeze([
-        Object.freeze({ toolId: 'TOOL-012', action: 'ordered', label: 'ORDERED BY WH', icon: 'fa-solid fa-cart-shopping', badgeId: 'yd-badge-ordered' }),
-        Object.freeze({ toolId: 'TOOL-008', action: 'noitems', label: 'NO ITEM NEED TO CHECK', icon: 'fa-solid fa-clipboard-check', badgeId: 'yd-badge-noitems' }),
-        Object.freeze({ toolId: 'TOOL-019', action: 'screenshot', label: 'SCREENSHOT', icon: 'fa-solid fa-camera' }),
-        Object.freeze({ toolId: 'TOOL-020', action: 'create-om', label: 'CREATE OM', icon: 'fa-solid fa-file-circle-plus' })
+        Object.freeze({ toolId: 'TOOL-012', action: 'ordered', label: 'ORDERED BY WH', badgeId: 'yd-badge-ordered' }),
+        Object.freeze({ toolId: 'TOOL-008', action: 'noitems', label: 'NO ITEM NEED TO CHECK', badgeId: 'yd-badge-noitems' }),
+        Object.freeze({ toolId: 'TOOL-019', action: 'screenshot', label: 'SCREENSHOT' }),
+        Object.freeze({ toolId: 'TOOL-020', action: 'create-om', label: 'CREATE OM' })
     ]);
     let updateSystrayBadgesFn = () => {};
 
@@ -1350,7 +1350,10 @@
                 const launcher = registeredLaunchers.get(entry.toolId);
                 return typeof launcher?.launch === 'function';
             });
-            const signature = entries.map(entry => entry.toolId).join('|');
+            const signature = entries.map(entry => {
+                const tool = manifest.find(item => item.id === entry.toolId);
+                return entry.toolId + ':' + (String(tool?.icon || '').trim() || 'fa-solid fa-puzzle-piece');
+            }).join('|');
 
             if (dropdown.dataset.itemsSignature !== signature) {
                 const fragment = document.createDocumentFragment();
@@ -1364,7 +1367,8 @@
                     button.setAttribute('aria-label', entry.label);
 
                     const icon = document.createElement('i');
-                    icon.className = 'yd-fa-icon ' + entry.icon;
+                    const tool = manifest.find(item => item.id === entry.toolId);
+                    icon.className = 'yd-fa-icon ' + (String(tool?.icon || '').trim() || 'fa-solid fa-puzzle-piece');
                     button.appendChild(icon);
 
                     const name = document.createElement('span');
