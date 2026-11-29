@@ -13,14 +13,71 @@
 const TOOL_ID='TOOL-014';
 const registry=window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
 if(registry[TOOL_ID])return;
-const LOCATIONS={Gold:'GW/Stock',Silver:'SIW/Stock',Platinum:'AR-PP/Stock'};
+const STOCK_LOCATIONS=[
+    'AR-PP/Stock',
+    'GW/Stock',
+    'SIW/Stock',
+    'ep/Stock',
+    'egw/Stock',
+    'esiw/Stock'
+];
+const WAREHOUSE_ROWS=[
+    {key:'AR_PLATINUM',group:'Abu Rawash',type:'Platinum',location:'AR-PP/Stock',mode:'independent'},
+    {key:'AR_GOLD',group:'Abu Rawash',type:'Gold',location:'GW/Stock',mode:'independent'},
+    {key:'AR_SILVER',group:'Abu Rawash',type:'Silver',location:'SIW/Stock',mode:'independent'},
+    {key:'ENGY_PLATINUM',group:'Engy',type:'Platinum',location:'ep/Stock',mode:'combined',pairedLocation:'AR-PP/Stock'},
+    {key:'ENGY_GOLD',group:'Engy',type:'Gold',location:'egw/Stock',mode:'combined',pairedLocation:'GW/Stock'},
+    {key:'ENGY_SILVER',group:'Engy',type:'Silver',location:'esiw/Stock',mode:'combined',pairedLocation:'SIW/Stock'}
+];
+const PRODUCT_FIELDS=['id','name','display_name','default_code','barcode','hb_id','lst_price','uom_id'];
 const ID='ms-stock-hzb-checker';
 let locationsCache=null;
+let locationsPromise=null;
+const uomCache=new Map();
 let destroyed=false;
 let requestController=new AbortController();
 let uiCleanup=null;
 
-async function rpc(model,method,kwargs){
+function createScopedAbort(){
+    const controller=new AbortController();
+    if(requestController.signal.aborted){
+        controller.abort();
+        return {controller,cleanup:()=>{}};
+    }
+    const onAbort=()=>controller.abort();
+    requestController.signal.addEventListener('abort',onAbort,{once:true});
+    return {
+        controller,
+        cleanup:()=>requestController.signal.removeEventListener('abort',onAbort)
+    };
+}
+
+function cleanFloat(value){
+    const num=Number(value);
+    if(!Number.isFinite(num))return 0;
+    const cleaned=Math.round(num*1e6)/1e6;
+    return Object.is(cleaned,-0)?0:cleaned;
+}
+
+function floatRound(value,precisionRounding){
+    const clean=cleanFloat(value);
+    const prec=Number(precisionRounding||0);
+    if(!(prec>0)||prec>=1)return clean;
+    const inv=1/prec;
+    if(Number.isFinite(inv))return cleanFloat(Math.round(clean*inv)/inv);
+    return cleanFloat(Math.round(clean/prec)*prec);
+}
+
+function formatFetchQty(value){
+    const num=cleanFloat(value);
+    return Number.isInteger(num)?num.toFixed(1):String(num);
+}
+
+function formatComponentQty(value){
+    return String(cleanFloat(value));
+}
+
+async function rpc(model,method,kwargs={},signal=requestController.signal,args=[]){
     const r=await fetch(`/web/dataset/call_kw/${model}/${method}`,{
         method:'POST',
         credentials:'same-origin',
@@ -28,33 +85,147 @@ async function rpc(model,method,kwargs){
         body:JSON.stringify({
             jsonrpc:'2.0',
             method:'call',
-            params:{model,method,args:[],kwargs},
+            params:{model,method,args,kwargs},
             id:Date.now()+Math.random()
         }),
-        signal:requestController.signal
+        signal
     });
-    const d=await r.json();
+    if(!r.ok)throw Error(`HTTP ${r.status} during ${model}.${method}`);
+    const d=await r.json().catch(()=>null);
+    if(!d)throw Error(`Invalid response from ${model}.${method}`);
     if(d.error)throw Error(d.error.data?.message||d.error.message||'RPC Error');
     return d.result;
 }
 
 async function getLocations(){
     if(locationsCache)return locationsCache;
+    if(locationsPromise)return locationsPromise;
 
-    const entries=await Promise.all(Object.entries(LOCATIONS).map(async([type,name])=>{
-        const rows=await rpc('stock.location','search_read',{
-            domain:['|',['complete_name','=',name],['name','=',name]],
-            fields:['id','name','complete_name'],
-            limit:20
-        });
-        const location=rows?.find(x=>x.complete_name===name)||rows?.[0];
-        return {type,name,id:location?.id||null};
-    }));
+    locationsPromise=(async()=>{
+        const domain=[];
+        for(let i=0;i<STOCK_LOCATIONS.length-1;i++)domain.push('|');
+        for(const name of STOCK_LOCATIONS)domain.push(['complete_name','=ilike',name]);
 
-    if(entries.some(x=>!x.id))throw Error('Stock locations not found');
+        const rootCandidates=await rpc('stock.location','search_read',{
+            domain,
+            fields:['id','name','complete_name','location_id','parent_path','usage'],
+            limit:100
+        },requestController.signal);
 
-    locationsCache=entries;
-    return entries;
+        const byKey=new Map();
+        for(const target of STOCK_LOCATIONS){
+            const lower=target.toLowerCase();
+            const matches=(rootCandidates||[]).filter(loc=>String(loc?.complete_name||'').trim().toLowerCase()===lower);
+            const exact=matches.find(loc=>String(loc.complete_name).trim()===target);
+            const chosen=exact||matches[0]||null;
+            if(chosen?.id)byKey.set(target,chosen);
+        }
+
+        const missing=STOCK_LOCATIONS.filter(name=>!byKey.has(name));
+        if(missing.length)throw Error(`Stock locations not found: ${missing.join(', ')}`);
+
+        const rootIds=[];
+        const rootById=new Map();
+        for(const [key,loc] of byKey.entries()){
+            rootIds.push(loc.id);
+            rootById.set(loc.id,{key,prefix:`${String(loc.complete_name||key).trim().toLowerCase()}/`});
+        }
+
+        const hierarchyRows=await rpc('stock.location','search_read',{
+            domain:[['id','child_of',rootIds],['usage','=','internal']],
+            fields:['id','name','complete_name','location_id','parent_path','usage'],
+            limit:1000
+        },requestController.signal);
+
+        const descendantIdsByKey=new Map(STOCK_LOCATIONS.map(key=>[key,new Set([byKey.get(key).id])]));
+        const rowById=new Map((hierarchyRows||[]).filter(r=>r?.id).map(r=>[r.id,r]));
+
+        for(const row of hierarchyRows||[]){
+            if(!row?.id||rootById.has(row.id))continue;
+            const pathSegments=String(row.parent_path||'').split('/').filter(Boolean);
+            const fullLower=String(row.complete_name||'').trim().toLowerCase();
+
+            for(const [rootId,info] of rootById.entries()){
+                const inParentPath=pathSegments.includes(String(rootId));
+                let inParentChain=false;
+                let cur=row;
+                const visited=new Set();
+                while(cur?.location_id?.[0]&&!visited.has(cur.id)){
+                    visited.add(cur.id);
+                    if(cur.location_id[0]===rootId){
+                        inParentChain=true;
+                        break;
+                    }
+                    cur=rowById.get(cur.location_id[0]);
+                }
+                if((inParentPath||inParentChain)&&fullLower.startsWith(info.prefix)){
+                    descendantIdsByKey.get(info.key).add(row.id);
+                    break;
+                }
+            }
+        }
+
+        const locationToKey=new Map();
+        const allLocationIds=[];
+        for(const key of STOCK_LOCATIONS){
+            for(const id of descendantIdsByKey.get(key)){
+                if(!locationToKey.has(id)){
+                    locationToKey.set(id,key);
+                    allLocationIds.push(id);
+                }
+            }
+        }
+
+        const actualNames=new Map([...byKey.entries()].map(([key,loc])=>[key,String(loc.complete_name||key).trim()]));
+        locationsCache={byKey,descendantIdsByKey,locationToKey,allLocationIds,actualNames};
+        return locationsCache;
+    })().finally(()=>{
+        locationsPromise=null;
+    });
+
+    return locationsPromise;
+}
+
+async function getUoms(ids,signal){
+    const uniqueIds=[...new Set((ids||[]).map(Number).filter(id=>Number.isInteger(id)&&id>0))];
+    const missing=uniqueIds.filter(id=>!uomCache.has(id));
+    if(missing.length){
+        const rows=await rpc('uom.uom','search_read',{
+            domain:[['id','in',missing]],
+            fields:['id','name','category_id','uom_type','factor','factor_inv','rounding'],
+            limit:missing.length
+        },signal);
+        for(const row of rows||[]){
+            if(row?.id)uomCache.set(row.id,row);
+        }
+    }
+    const result=new Map();
+    for(const id of uniqueIds){
+        if(uomCache.has(id))result.set(id,uomCache.get(id));
+    }
+    return result;
+}
+
+function convertUomQty(qty,fromUom,toUom){
+    const num=Number(qty||0);
+    if(!fromUom||!toUom||fromUom.id===toUom.id)return cleanFloat(num);
+    const fromCat=fromUom.category_id?.[0];
+    const toCat=toUom.category_id?.[0];
+    if(!fromCat||!toCat||fromCat!==toCat){
+        throw Error(`Incompatible UOM categories: ${fromUom.name||fromUom.id} vs ${toUom.name||toUom.id}`);
+    }
+    const fromFactor=Number(fromUom.factor||0);
+    const toFactor=Number(toUom.factor||0);
+    if(!(fromFactor>0)||!(toFactor>0)){
+        throw Error(`Invalid UOM conversion factor: ${fromUom.name||fromUom.id} -> ${toUom.name||toUom.id}`);
+    }
+    const inRef=fromUom.uom_type==='bigger'&&Number(fromUom.factor_inv)>0
+        ?num*Number(fromUom.factor_inv)
+        :num/fromFactor;
+    const converted=toUom.uom_type==='bigger'&&Number(toUom.factor_inv)>0
+        ?inRef/Number(toUom.factor_inv)
+        :inRef*toFactor;
+    return floatRound(converted,toUom.rounding);
 }
 
 function productData(p){
@@ -64,26 +235,59 @@ function productData(p){
         default_code:p.default_code||'',
         barcode:p.barcode||'',
         hb_id:p.hb_id||'',
-        lst_price:Number(p.lst_price||0)
+        lst_price:Number(p.lst_price||0),
+        uom_id:Array.isArray(p.uom_id)?p.uom_id:null
     };
 }
 
-async function searchStockProducts(value){
+async function searchStockProducts(value,signal){
     const text=value.trim();
     if(!text)return[];
 
     const locations=await getLocations();
-    const locationIds=locations.map(x=>x.id);
+    const locationIds=locations.allLocationIds;
 
-    const quantRows=await rpc('stock.quant','search_read',{
-        domain:['&',['location_id','in',locationIds],['product_id','ilike',text]],
-        fields:['product_id','location_id'],
-        limit:1000
-    });
+    const [quantRows,directRows]=await Promise.all([
+        rpc('stock.quant','search_read',{
+            domain:['&',['location_id','in',locationIds],['product_id','ilike',text]],
+            fields:['product_id','location_id'],
+            limit:2000
+        },signal),
+        rpc('product.product','search_read',{
+            domain:[
+                '|','|','|',
+                ['hb_id','=',text],
+                ['hb_id','ilike',text],
+                ['default_code','ilike',text],
+                ['barcode','ilike',text]
+            ],
+            fields:PRODUCT_FIELDS,
+            limit:100
+        },signal)
+    ]);
 
-    const productIds=[...new Set(quantRows.map(x=>x.product_id?.[0]).filter(Boolean))];
+    const byId=new Map();
+    for(const row of directRows||[]){
+        if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+    }
 
-    if(!productIds.length){
+    const missingQuantIds=[...new Set(
+        (quantRows||[]).map(x=>x.product_id?.[0]).filter(id=>id&&!byId.has(id))
+    )];
+
+    if(missingQuantIds.length){
+        const rows=await rpc('product.product','search_read',{
+            domain:[['id','in',missingQuantIds]],
+            fields:PRODUCT_FIELDS,
+            limit:1000,
+            order:'name asc'
+        },signal);
+        for(const row of rows||[]){
+            if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+        }
+    }
+
+    if(!byId.size){
         const rows=await rpc('product.product','search_read',{
             domain:[
                 '|','|','|',
@@ -92,48 +296,120 @@ async function searchStockProducts(value){
                 ['name','ilike',text],
                 ['hb_id','ilike',text]
             ],
-            fields:['id','name','display_name','default_code','barcode','hb_id','lst_price'],
+            fields:PRODUCT_FIELDS,
             limit:100
-        });
-        return rows.map(productData);
+        },signal);
+        for(const row of rows||[]){
+            if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+        }
     }
 
-    const rows=await rpc('product.product','search_read',{
-        domain:[['id','in',productIds]],
-        fields:['id','name','display_name','default_code','barcode','hb_id','lst_price'],
-        limit:1000,
-        order:'name asc'
+    const lower=text.toLowerCase();
+    return [...byId.values()].sort((a,b)=>{
+        const aExactHzb=String(a.hb_id||'').trim().toLowerCase()===lower?0:1;
+        const bExactHzb=String(b.hb_id||'').trim().toLowerCase()===lower?0:1;
+        if(aExactHzb!==bExactHzb)return aExactHzb-bExactHzb;
+        return a.display_name.localeCompare(b.display_name,undefined,{numeric:true,sensitivity:'base'});
     });
-
-    return rows.map(productData).sort((a,b)=>a.display_name.localeCompare(b.display_name,undefined,{numeric:true,sensitivity:'base'}));
 }
 
-async function stocksForProduct(productId){
+async function stocksForProduct(product,signal){
+    const productId=typeof product==='object'?product.id:product;
     const locations=await getLocations();
 
-    const rows=await rpc('stock.quant','search_read',{
-        domain:[
-            ['location_id','in',locations.map(x=>x.id)],
-            ['product_id','=',productId]
-        ],
-        fields:['product_id','quantity','reserved_quantity','location_id'],
-        limit:5000
+    const [rows,productRows]=await Promise.all([
+        rpc('stock.quant','search_read',{
+            domain:[
+                ['location_id','in',locations.allLocationIds],
+                ['product_id','=',productId]
+            ],
+            fields:['product_id','quantity','reserved_quantity','location_id','product_uom_id'],
+            limit:5000
+        },signal),
+        typeof product==='object'&&product.uom_id?.[0]
+            ?Promise.resolve(null)
+            :rpc('product.product','read',{fields:['uom_id']},signal,[[productId]])
+    ]);
+
+    const resolvedProductUom=typeof product==='object'&&product.uom_id?.[0]
+        ?product.uom_id
+        :(Array.isArray(productRows?.[0]?.uom_id)?productRows[0].uom_id:null);
+
+    let targetUomId=resolvedProductUom?.[0]||null;
+    let targetUomName=resolvedProductUom?.[1]||'';
+
+    if(!targetUomId){
+        const quantUom=(rows||[]).find(r=>Array.isArray(r.product_uom_id)&&r.product_uom_id[0])?.product_uom_id;
+        if(quantUom){
+            targetUomId=quantUom[0];
+            targetUomName=quantUom[1]||'';
+        }
+    }
+
+    const neededUomIds=new Set();
+    if(targetUomId)neededUomIds.add(targetUomId);
+    for(const row of rows||[]){
+        if(row.product_uom_id?.[0])neededUomIds.add(row.product_uom_id[0]);
+    }
+
+    const uoms=neededUomIds.size?await getUoms([...neededUomIds],signal):new Map();
+    if(targetUomId&&!uoms.has(targetUomId))throw Error(`Product UOM record (${targetUomId}) not found`);
+
+    const targetUom=targetUomId?uoms.get(targetUomId):null;
+    if(targetUom?.name)targetUomName=targetUom.name;
+
+    const perLocation=new Map(STOCK_LOCATIONS.map(key=>[key,0]));
+
+    for(const row of rows||[]){
+        const key=locations.locationToKey.get(row.location_id?.[0]);
+        if(!key)continue;
+        const available=Number(row.quantity||0)-Number(row.reserved_quantity||0);
+        const quantUomId=row.product_uom_id?.[0]||targetUomId;
+        if(quantUomId&&targetUomId&&quantUomId!==targetUomId&&!uoms.has(quantUomId)){
+            throw Error(`Quant UOM record (${quantUomId}) not found`);
+        }
+        const fromUom=quantUomId?uoms.get(quantUomId):targetUom;
+        const converted=convertUomQty(available,fromUom,targetUom);
+        perLocation.set(key,cleanFloat((perLocation.get(key)||0)+converted));
+    }
+
+    const warehouseRows=WAREHOUSE_ROWS.map(spec=>{
+        const locationName=locations.actualNames.get(spec.location)||spec.location;
+        const ownQuantity=cleanFloat(perLocation.get(spec.location)||0);
+
+        if(spec.mode==='combined'){
+            const pairedLocationName=locations.actualNames.get(spec.pairedLocation)||spec.pairedLocation;
+            const pairedQuantity=cleanFloat(perLocation.get(spec.pairedLocation)||0);
+            const quantity=cleanFloat(ownQuantity+pairedQuantity);
+            return {
+                ...spec,
+                locationName,
+                pairedLocationName,
+                ownQuantity,
+                pairedQuantity,
+                quantity,
+                uomName:targetUomName,
+                uom:targetUom
+            };
+        }
+
+        return {
+            ...spec,
+            locationName,
+            pairedLocationName:null,
+            ownQuantity,
+            pairedQuantity:null,
+            quantity:ownQuantity,
+            uomName:targetUomName,
+            uom:targetUom
+        };
     });
 
-    const result={};
-    locations.forEach(x=>{
-        result[x.type]={quantity:0,location:x.name};
-    });
-
-    const map=new Map(locations.map(x=>[x.id,x.type]));
-
-    rows.forEach(row=>{
-        const type=map.get(row.location_id?.[0]);
-        if(!type)return;
-        result[type].quantity+=Number(row.quantity||0)-Number(row.reserved_quantity||0);
-    });
-
-    return result;
+    return {
+        uomId:targetUomId,
+        uomName:targetUomName,
+        rows:warehouseRows
+    };
 }
 
 function escapeHTML(value){
@@ -242,27 +518,30 @@ function createUI(){
     if(destroyed||uiCleanup)return;
     if(requestController.signal.aborted)requestController=new AbortController();
 
+    const root=document.body||document.documentElement;
+    if(!root)return;
+
     const host=document.createElement('div');
     host.id=ID;
     host.setAttribute('data-yd-screenshot-exclude','true');
     window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(host,{toolId:TOOL_ID});
-    host.style.cssText='all:initial!important;position:fixed!important;right:20px!important;bottom:20px!important;width:860px!important;z-index:2147483647!important;pointer-events:auto!important;display:block!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important';
-    document.body.appendChild(host);
+    host.style.cssText='all:initial!important;position:fixed!important;right:20px!important;bottom:20px!important;width:860px!important;max-width:calc(100vw - 40px)!important;z-index:2147483647!important;pointer-events:auto!important;display:block!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important';
+    root.appendChild(host);
 
     host.innerHTML=`
 <style>
 #ms-stock-panel,#ms-stock-panel *{box-sizing:border-box!important;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif!important}
-#ms-stock-panel{display:none!important;width:860px!important;height:500px!important;background:#fff!important;color:#666!important;border:1px solid #68465f!important;border-radius:6px!important;box-shadow:0 4px 16px rgba(0,0,0,.25)!important;overflow:hidden!important;pointer-events:auto!important}
-#ms-stock-panel.open{display:block!important}
-#ms-stock-header{height:48px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;padding:0 12px!important;background:#875A7B!important;color:#fff!important;border-radius:5px 5px 0 0!important}
+#ms-stock-panel{display:none!important;width:860px!important;max-width:calc(100vw - 40px)!important;height:564px!important;max-height:calc(100vh - 40px)!important;flex-direction:column!important;background:#fff!important;color:#666!important;border:1px solid #68465f!important;border-radius:6px!important;box-shadow:0 4px 16px rgba(0,0,0,.25)!important;overflow:hidden!important;pointer-events:auto!important}
+#ms-stock-panel.open{display:flex!important}
+#ms-stock-header{flex:0 0 48px!important;height:48px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;padding:0 12px!important;background:#875A7B!important;color:#fff!important;border-radius:5px 5px 0 0!important}
 #ms-stock-title{display:flex!important;align-items:center!important;gap:9px!important}
 #ms-stock-logo{width:28px!important;height:28px!important;display:flex!important;align-items:center!important;justify-content:center!important;border-radius:4px!important;background:#68465f!important;color:#fff!important;font-size:13px!important;font-weight:700!important}
 #ms-stock-name{display:flex!important;flex-direction:column!important;line-height:1.2!important}
 #ms-stock-name strong{font-size:13px!important;color:#fff!important}
 #ms-stock-name span{margin-top:2px!important;font-size:10px!important;color:rgba(255,255,255,.75)!important}
 #ms-stock-close{width:28px!important;height:28px!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:4px!important;background:transparent!important;color:#fff!important;cursor:pointer!important;font-size:17px!important;padding:0!important;margin:0!important;outline:0!important}
-#ms-stock-body{height:426px!important;padding:10px!important;background:#fff!important}
-#ms-stock-form{margin:0!important;padding:0!important}
+#ms-stock-body{flex:1 1 auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;padding:10px!important;background:#fff!important}
+#ms-stock-form{flex:0 0 auto!important;margin:0!important;padding:0!important}
 #ms-stock-search-box{position:relative!important;display:flex!important;align-items:center!important;gap:7px!important;height:48px!important;padding:7px 9px!important;margin:0 0 8px!important;border:1px solid #d9d9d9!important;border-radius:4px!important;background:#fff!important}
 #ms-stock-input-wrap{position:relative!important;flex:1 1 auto!important;min-width:0!important}
 #ms-stock-input{display:block!important;width:100%!important;height:30px!important;padding:0 9px!important;margin:0!important;border:1px solid #ccc!important;border-radius:4px!important;outline:0!important;background:#fff!important;color:#111!important;font-size:14px!important;font-weight:700!important;line-height:30px!important;box-shadow:none!important;appearance:none!important;-webkit-appearance:none!important}
@@ -280,22 +559,36 @@ function createUI(){
 .ms-stock-product-hzb{display:block!important;margin-top:2px!important;color:#111!important;font-size:10px!important;font-weight:600!important}
 .ms-stock-product-price{display:block!important;margin-top:3px!important;color:#875A7B!important;font-size:11px!important;font-weight:700!important}
 .ms-stock-dropdown-status{display:block!important;padding:10px!important;color:#999!important;font-size:10px!important;text-align:center!important}
-#ms-stock-result{height:352px!important;max-height:352px!important;overflow:hidden!important;padding:8px!important;border:1px solid #d9d9d9!important;border-radius:4px!important;background:#fff!important}
-.ms-stock-status{display:flex!important;align-items:center!important;gap:7px!important;min-height:44px!important;color:#666!important;font-size:10px!important;font-weight:600!important}
+.ms-stock-dropdown-status.error{color:#b91c1c!important;font-weight:600!important}
+#ms-stock-result{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:8px!important;border:1px solid #d9d9d9!important;border-radius:4px!important;background:#fff!important}
+.ms-stock-status{display:flex!important;align-items:center!important;gap:7px!important;min-height:44px!important;color:#666!important;font-size:11px!important;font-weight:600!important}
+.ms-stock-status.error{color:#b91c1c!important}
 .ms-stock-dot{width:7px!important;height:7px!important;flex:0 0 7px!important;border-radius:50%!important;background:#875A7B!important}
-.ms-stock-result-title{min-height:34px!important;display:flex!important;align-items:center!important;padding:0 8px!important;margin-bottom:8px!important;color:#444!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;border-bottom:1px solid #eee!important}
+.ms-stock-status.error .ms-stock-dot{background:#dc2626!important}
+.ms-stock-result-title{min-height:32px!important;display:flex!important;align-items:center!important;padding:0 6px 6px!important;margin-bottom:6px!important;color:#444!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;border-bottom:1px solid #eee!important}
 .ms-stock-result-hzb{margin-left:8px!important;color:#875A7B!important;font-size:11px!important;font-weight:700!important;white-space:nowrap!important}
 .ms-stock-result-price{margin-left:auto!important;padding-left:15px!important;color:#875A7B!important;font-size:13px!important;font-weight:700!important;white-space:nowrap!important}
-.ms-stock-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:15px!important;height:72px!important;padding:10px 14px!important;margin-bottom:8px!important;border:1px solid #e2e2e2!important;border-radius:4px!important;background:#fff!important}
+.ms-stock-group{margin-bottom:8px!important}
+.ms-stock-group:last-child{margin-bottom:0!important}
+.ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:space-between!important;padding:0 2px!important;margin-bottom:4px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.4px!important;color:#68465f!important}
+.ms-stock-group-note{font-size:9px!important;font-weight:600!important;color:#888!important;letter-spacing:0!important}
+.ms-stock-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;min-height:42px!important;padding:6px 12px!important;margin-bottom:4px!important;border:1px solid #e2e2e2!important;border-radius:4px!important;background:#fff!important}
+.ms-stock-row.combined{min-height:46px!important}
 .ms-stock-row:last-child{margin-bottom:0!important}
-.ms-stock-row-left{display:flex!important;align-items:center!important;gap:14px!important;min-width:0!important}
-.ms-stock-row-badge{width:90px!important;flex:0 0 90px!important;text-align:center!important;padding:7px 4px!important;border-radius:4px!important;color:#fff!important;font-size:10px!important;font-weight:700!important}
+.ms-stock-row-left{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important}
+.ms-stock-row-badge{width:84px!important;flex:0 0 84px!important;text-align:center!important;padding:5px 4px!important;border-radius:4px!important;color:#fff!important;font-size:10px!important;font-weight:700!important}
 .ms-stock-row-badge.platinum{background:#1c1c1c!important}
 .ms-stock-row-badge.gold{background:#d4a72c!important}
 .ms-stock-row-badge.silver{background:#8c969f!important}
-.ms-stock-row-location{color:#999!important;font-size:10px!important;white-space:nowrap!important}
-.ms-stock-row-qty{color:#875A7B!important;font-size:16px!important;font-weight:700!important;white-space:nowrap!important}
-#ms-stock-footer{height:26px!important;display:flex!important;align-items:center!important;justify-content:center!important;border-top:1px solid #e6e6e6!important;background:#fafafa!important;color:#999!important;font-size:9px!important;border-radius:0 0 5px 5px!important}
+.ms-stock-row-group{display:inline-block!important;padding:2px 6px!important;border-radius:3px!important;background:#f3edf2!important;color:#68465f!important;font-size:10px!important;font-weight:700!important;white-space:nowrap!important}
+.ms-stock-row-location{color:#666!important;font-size:11px!important;font-weight:600!important;white-space:nowrap!important}
+.ms-stock-row-right{display:flex!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;min-width:0!important;text-align:right!important}
+.ms-stock-row-qty{display:flex!important;align-items:baseline!important;justify-content:flex-end!important;gap:5px!important;color:#875A7B!important;font-size:14px!important;font-weight:700!important;white-space:nowrap!important}
+.ms-stock-row-qty.oos{color:#888!important}
+.ms-stock-row-uom{font-size:11px!important;font-weight:600!important;color:#666!important}
+.ms-stock-row-oos{padding:1px 5px!important;border-radius:3px!important;background:#fff1f2!important;border:1px solid #fecdd3!important;color:#be123c!important;font-size:9px!important;font-weight:700!important;text-transform:uppercase!important}
+.ms-stock-row-breakdown{display:block!important;margin-top:2px!important;color:#777!important;font-size:10px!important;font-weight:600!important;line-height:1.2!important;white-space:nowrap!important}
+#ms-stock-footer{flex:0 0 26px!important;height:26px!important;display:flex!important;align-items:center!important;justify-content:center!important;border-top:1px solid #e6e6e6!important;background:#fafafa!important;color:#999!important;font-size:9px!important;border-radius:0 0 5px 5px!important}
 #ms-stock-hzb-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important}
 #ms-stock-hzb-systray-button{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;outline:0!important}
 #ms-stock-hzb-systray-button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
@@ -349,12 +642,17 @@ function createUI(){
     let blurTimer=null;
     let observer=null;
     let lookupId=0;
+    let searchId=0;
+    let activeLookupController=null;
+    let activeSearchController=null;
     let products=[];
     let selectedProduct=null;
     let activeIndex=-1;
 
-    const showStatus=text=>{
-        result.innerHTML=`<div class="ms-stock-status"><span class="ms-stock-dot"></span><span>${escapeHTML(text)}</span></div>`;
+    const isAbortError=err=>destroyed||err?.name==='AbortError';
+
+    const showStatus=(text,isError=false)=>{
+        result.innerHTML=`<div class="ms-stock-status${isError?' error':''}"><span class="ms-stock-dot"></span><span>${escapeHTML(text)}</span></div>`;
     };
 
     const closeDropdown=()=>{
@@ -367,6 +665,14 @@ function createUI(){
     const resetSearch=()=>{
         clearTimeout(lookupTimer);
         lookupId++;
+        searchId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+        activeSearchController?.abort();
+        activeSearchController=null;
+        searching=false;
+        button.disabled=false;
+        button.textContent='SEARCH';
         input.value='';
         selectedProduct=null;
         products=[];
@@ -379,7 +685,7 @@ function createUI(){
         activeIndex=-1;
 
         if(!products.length){
-            dropdown.innerHTML='<div class="ms-stock-dropdown-status">No product found in the 3 warehouses</div>';
+            dropdown.innerHTML='<div class="ms-stock-dropdown-status">No product found in the 6 warehouses</div>';
             dropdown.classList.add('open');
             input.setAttribute('aria-expanded','true');
             return;
@@ -397,9 +703,59 @@ function createUI(){
         input.setAttribute('aria-expanded','true');
     };
 
-    const search=async()=>{
-        if(searching)return;
+    const renderRowHTML=stock=>{
+        const qtyStr=formatFetchQty(stock.quantity);
+        const uomHTML=stock.uomName?` <span class="ms-stock-row-uom">${escapeHTML(stock.uomName)}</span>`:'';
+        const oosHTML=stock.quantity<=0?'<span class="ms-stock-row-oos">Out of Stock</span>':'';
+        const breakdownHTML=stock.mode==='combined'
+            ?`<small class="ms-stock-row-breakdown">${escapeHTML(stock.locationName)}: ${escapeHTML(formatComponentQty(stock.ownQuantity))} + ${escapeHTML(stock.pairedLocationName)}: ${escapeHTML(formatComponentQty(stock.pairedQuantity))}</small>`
+            :'';
 
+        return `
+            <div class="ms-stock-row${stock.mode==='combined'?' combined':''}">
+                <div class="ms-stock-row-left">
+                    <span class="ms-stock-row-badge ${stock.type.toLowerCase()}">${escapeHTML(stock.type.toUpperCase())}</span>
+                    <span class="ms-stock-row-group">${escapeHTML(stock.group)}</span>
+                    <span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>
+                </div>
+                <div class="ms-stock-row-right">
+                    <div class="ms-stock-row-qty${stock.quantity<=0?' oos':''}">${escapeHTML(qtyStr)}${uomHTML}${oosHTML}</div>
+                    ${breakdownHTML}
+                </div>
+            </div>
+        `;
+    };
+
+    const renderStockResult=(product,data)=>{
+        const abuRawashRows=data.rows.filter(r=>r.group==='Abu Rawash');
+        const engyRows=data.rows.filter(r=>r.group==='Engy');
+
+        result.innerHTML=`
+            <div class="ms-stock-result-title">
+                <span>
+                    ${escapeHTML(product.display_name)}
+                    ${product.hb_id?`<span class="ms-stock-result-hzb">HZB: ${escapeHTML(product.hb_id)}</span>`:''}
+                </span>
+                <span class="ms-stock-result-price">${priceHTML(product)}</span>
+            </div>
+            <div class="ms-stock-group">
+                <div class="ms-stock-group-header">
+                    <span>ABU RAWASH</span>
+                    <span class="ms-stock-group-note">Independent warehouse stock</span>
+                </div>
+                ${abuRawashRows.map(renderRowHTML).join('')}
+            </div>
+            <div class="ms-stock-group">
+                <div class="ms-stock-group-header">
+                    <span>ENGY</span>
+                    <span class="ms-stock-group-note">Fetch combined availability (Engy + paired Abu Rawash)</span>
+                </div>
+                ${engyRows.map(renderRowHTML).join('')}
+            </div>
+        `;
+    };
+
+    const search=async()=>{
         const value=input.value.trim();
 
         if(!value){
@@ -408,59 +764,67 @@ function createUI(){
             return;
         }
 
-        if(!selectedProduct){
-            const list=await searchStockProducts(value);
+        clearTimeout(lookupTimer);
+        lookupTimer=null;
+        lookupId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
 
-            if(list.length===1)selectedProduct=list[0];
-            else if(list.length>1){
-                renderProducts(list);
-                return;
-            }else{
-                showStatus('No product found in the 3 warehouses');
-                return;
-            }
-        }
+        const id=++searchId;
+        activeSearchController?.abort();
+        const {controller:searchCtrl,cleanup:cleanupSearchSignal}=createScopedAbort();
+        activeSearchController=searchCtrl;
 
         searching=true;
         button.disabled=true;
         button.textContent='...';
         closeDropdown();
-        showStatus('Checking Platinum + Gold + Silver...');
+        showStatus('Checking 6 warehouses (Abu Rawash + Engy)...');
 
         try{
-            const data=await stocksForProduct(selectedProduct.id);
-            if(destroyed)return;
-            const rows=[['Platinum',data.Platinum],['Gold',data.Gold],['Silver',data.Silver]];
+            let targetProduct=selectedProduct;
 
-            result.innerHTML=`
-                <div class="ms-stock-result-title">
-                    <span>
-                        ${escapeHTML(selectedProduct.display_name)}
-                        ${selectedProduct.hb_id?`<span class="ms-stock-result-hzb">HZB: ${escapeHTML(selectedProduct.hb_id)}</span>`:''}
-                    </span>
-                    <span class="ms-stock-result-price">${priceHTML(selectedProduct)}</span>
-                </div>
-                ${rows.map(([type,stock])=>`
-                    <div class="ms-stock-row">
-                        <div class="ms-stock-row-left">
-                            <span class="ms-stock-row-badge ${type.toLowerCase()}">${type.toUpperCase()}</span>
-                            <span class="ms-stock-row-location">${escapeHTML(stock.location)}</span>
-                        </div>
-                        <span class="ms-stock-row-qty">${Number(stock.quantity||0).toLocaleString()}</span>
-                    </div>
-                `).join('')}
-            `;
-        }catch{
-            showStatus('Search error');
+            if(!targetProduct){
+                const list=await searchStockProducts(value,searchCtrl.signal);
+                if(destroyed||id!==searchId)return;
+
+                if(list.length===1){
+                    targetProduct=list[0];
+                    selectedProduct=targetProduct;
+                }else if(list.length>1){
+                    renderProducts(list);
+                    showStatus('Select a matching product from the list');
+                    return;
+                }else{
+                    showStatus('No product found in the 6 warehouses');
+                    return;
+                }
+            }
+
+            const data=await stocksForProduct(targetProduct,searchCtrl.signal);
+            if(destroyed||id!==searchId)return;
+
+            renderStockResult(targetProduct,data);
+        }catch(err){
+            if(isAbortError(err)||id!==searchId)return;
+            showStatus(err?.message||'Stock search error',true);
         }finally{
-            searching=false;
-            button.disabled=false;
-            button.textContent='SEARCH';
+            cleanupSearchSignal();
+            if(activeSearchController===searchCtrl)activeSearchController=null;
+            if(!destroyed&&id===searchId){
+                searching=false;
+                button.disabled=false;
+                button.textContent='SEARCH';
+            }
         }
     };
 
     const selectProduct=product=>{
         if(!product)return;
+        clearTimeout(lookupTimer);
+        lookupId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
         selectedProduct=product;
         input.value=product.display_name||'';
         closeDropdown();
@@ -469,25 +833,33 @@ function createUI(){
 
     const lookup=async value=>{
         const id=++lookupId;
+        activeLookupController?.abort();
 
         if(!value){
+            activeLookupController=null;
             closeDropdown();
             return;
         }
+
+        const {controller:lookupCtrl,cleanup:cleanupLookupSignal}=createScopedAbort();
+        activeLookupController=lookupCtrl;
 
         dropdown.innerHTML='<div class="ms-stock-dropdown-status">Searching products...</div>';
         dropdown.classList.add('open');
         input.setAttribute('aria-expanded','true');
 
         try{
-            const list=await searchStockProducts(value);
+            const list=await searchStockProducts(value,lookupCtrl.signal);
             if(destroyed||id!==lookupId)return;
             renderProducts(list);
-        }catch{
-            if(destroyed||id!==lookupId)return;
-            dropdown.innerHTML='<div class="ms-stock-dropdown-status">Search error</div>';
+        }catch(err){
+            if(isAbortError(err)||id!==lookupId)return;
+            dropdown.innerHTML=`<div class="ms-stock-dropdown-status error">${escapeHTML(err?.message||'Search error')}</div>`;
             dropdown.classList.add('open');
             input.setAttribute('aria-expanded','true');
+        }finally{
+            cleanupLookupSignal();
+            if(activeLookupController===lookupCtrl)activeLookupController=null;
         }
     };
 
@@ -590,12 +962,16 @@ function createUI(){
         if(panel.classList.contains('open'))input.focus();
     });
 
+    let refreshSystray=null;
+
     const insertSystray=()=>{
         const nav=document.querySelector('.o_main_navbar .o_menu_systray');
         if(!nav)return false;
         if(systrayItem.parentElement!==nav)nav.prepend(systrayItem);
         return true;
     };
+
+    refreshSystray=insertSystray;
 
     if(!insertSystray()){
         observer=new MutationObserver(()=>{
@@ -604,7 +980,7 @@ function createUI(){
                 observer=null;
             }
         });
-        observer.observe(document.body,{childList:true,subtree:true});
+        observer.observe(root,{childList:true,subtree:true});
     }
 
     uiCleanup=()=>{
@@ -613,8 +989,14 @@ function createUI(){
         lookupTimer=null;
         blurTimer=null;
         lookupId++;
+        searchId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+        activeSearchController?.abort();
+        activeSearchController=null;
         observer?.disconnect();
         observer=null;
+        refreshSystray=null;
         requestController.abort();
         panel.classList.remove('open');
         host.remove();
@@ -622,7 +1004,11 @@ function createUI(){
         uiCleanup=null;
         return true;
     };
+
+    return {refreshSystray};
 }
+
+let uiHandles=null;
 
 const instance={
     id:TOOL_ID,
@@ -644,24 +1030,29 @@ const instance={
         document.getElementById('ms-stock-hzb-systray-item')?.style.removeProperty('display');
         if(!document.getElementById(ID)){
             requestController=new AbortController();
-            createUI();
+            uiHandles=createUI();
         }
         return true;
     },
     refresh(){
         if(destroyed)return false;
-        if(!document.getElementById(ID))createUI();
+        if(!document.getElementById(ID))uiHandles=createUI();
+        else uiHandles?.refreshSystray?.();
         return true;
     },
     destroy(){
         if(destroyed)return true;
         destroyed=true;
         if(uiCleanup)uiCleanup();
+        uiHandles=null;
         requestController.abort();
+        locationsCache=null;
+        locationsPromise=null;
+        uomCache.clear();
         if(registry[TOOL_ID]===instance)delete registry[TOOL_ID];
         return true;
     }
 };
 registry[TOOL_ID]=instance;
-createUI();
+uiHandles=createUI();
 })();
