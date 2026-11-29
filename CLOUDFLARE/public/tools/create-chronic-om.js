@@ -364,7 +364,7 @@
         if (document.getElementById(STYLE_ID)) return;
         const style = document.createElement('style');
         style.id = STYLE_ID;
-        style.textContent = '.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}.modal.yd-create-om-wide>.modal-dialog>.modal-content{width:100%;min-width:0;box-sizing:border-box}.modal.yd-create-om-wide>.modal-dialog>.modal-content>.modal-body{min-width:0;max-width:100%;box-sizing:border-box}.modal.yd-create-om-wide .o_form_view .oe_title{display:block!important;float:none!important;width:max-content!important;max-width:100%!important;min-width:0!important;flex:0 1 auto!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view .oe_title>h1{display:block!important;width:max-content!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view .oe_title>h1 input[name="name"]{display:inline-block!important;width:auto!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;vertical-align:baseline!important}@media screen and (min-width:1332px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important}}@media screen and (min-width:768px) and (max-width:1331.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 32px)!important;max-width:calc(100vw - 32px)!important}}@media screen and (max-width:767.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;margin:8px auto!important}}.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
+        style.textContent = '.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important;min-width:0!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important}.modal.yd-create-om-wide>.modal-dialog>.modal-content{width:100%;min-width:0;box-sizing:border-box}.modal.yd-create-om-wide>.modal-dialog>.modal-content>.modal-body{min-width:0;max-width:100%;box-sizing:border-box}.modal.yd-create-om-wide .o_form_view.o_form_editable .oe_title{display:block!important;float:none!important;width:max-content!important;max-width:100%!important;min-width:0!important;padding-right:0!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view.o_form_editable .oe_title>h1{display:block!important;width:max-content!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}.modal.yd-create-om-wide .o_form_view.o_form_editable .oe_title>h1 input[name="name"]{display:inline-block!important;width:auto!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;vertical-align:baseline!important}@media screen and (min-width:1332px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:1300px!important;max-width:calc(100vw - 32px)!important}}@media screen and (min-width:768px) and (max-width:1331.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 32px)!important;max-width:calc(100vw - 32px)!important}}@media screen and (max-width:767.98px){.modal.yd-create-om-wide>.modal-dialog.modal-lg{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;margin:8px auto!important}}.yd-com-toast{position:fixed;right:22px;bottom:22px;z-index:2147483647;max-width:min(440px,calc(100vw - 32px));padding:12px 16px;border:1px solid #e5d8e3;border-radius:9px;background:#68465f;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1.5 Nunito,Arial,sans-serif}';
         (document.head || document.documentElement).appendChild(style);
     };
 
@@ -384,79 +384,108 @@
                 title: 'Create: OM',
                 readonly: false,
                 disable_multiple_selection: true,
+                dialogClass: 'yd-create-om-wide-body',
                 on_saved: record => {
                     const createdId = Number(record?.id || record?.res_id || 0);
                     notify(createdId ? 'Created OM Ticket #' + createdId : 'OM Ticket saved.');
                 }
             });
             state.dialog = dialog;
-            const dialogWillStart = dialog.willStart;
-            dialog.willStart = function () {
-                return dialogWillStart.apply(this, arguments).then(() => {
-                    this.$modal?.addClass('yd-create-om-wide');
-                });
-            };
-            const modal = dialog.$modal?.[0];
+
             let subjectObserver = null;
             let subjectFrame = 0;
-            let fitSubjectWidth = () => {
-                const input = modal?.querySelector('.o_form_view .oe_title input[name="name"]');
+            const getModalElement = () => dialog.$modal?.[0] || document.querySelector('.modal:has(.yd-create-om-wide-body)') || document.querySelector('.modal.show:has(input[name="name"])');
+
+            const fitSubjectWidth = () => {
+                const modal = getModalElement();
+                if (modal && !modal.classList.contains('yd-create-om-wide')) {
+                    modal.classList.add('yd-create-om-wide');
+                }
+                const input = (modal || document).querySelector('.o_form_view .oe_title input[name="name"]');
                 if (!input) return false;
                 const value = String(input.value || '');
                 if (!value) return false;
+                if (!input.hasAttribute('dir')) {
+                    input.setAttribute('dir', 'auto');
+                }
                 const styles = getComputedStyle(input);
                 const measure = document.createElement('span');
                 measure.textContent = value;
                 measure.style.cssText = 'position:fixed;left:-100000px;top:0;display:inline-block;width:max-content;max-width:none;min-width:0;white-space:pre;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0';
-                for (const key of ['fontFamily','fontSize','fontStyle','fontWeight','fontStretch','fontVariant','fontKerning','fontFeatureSettings','fontVariationSettings','letterSpacing','wordSpacing','textTransform','direction','unicodeBidi']) {
-                    measure.style[key] = styles[key];
+                for (const key of ['fontFamily','fontSize','fontStyle','fontWeight','fontStretch','fontVariant','fontKerning','fontFeatureSettings','fontVariationSettings','letterSpacing','wordSpacing','textTransform']) {
+                    if (styles[key]) measure.style[key] = styles[key];
                 }
-                modal.appendChild(measure);
+                (modal || document.body).appendChild(measure);
                 const textWidth = measure.getBoundingClientRect().width;
                 measure.remove();
                 if (!Number.isFinite(textWidth) || !textWidth) return false;
                 const extra = ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth']
-                    .reduce((total,key) => total + (parseFloat(styles[key]) || 0),0) + 14;
+                    .reduce((total,key) => total + (parseFloat(styles[key]) || 0),0) + 16;
                 const sheet = input.closest('.o_form_sheet');
                 const form = input.closest('.o_form_view');
-                const available = Math.max(120,(sheet?.clientWidth || form?.clientWidth || modal?.clientWidth || textWidth) - 8);
+                const available = Math.max(120, (sheet?.clientWidth || form?.clientWidth || modal?.clientWidth || window.innerWidth) - 24);
                 const measured = Math.ceil(textWidth + extra);
-                const width = Math.min(measured,available);
+                const width = Math.min(measured, available);
                 const heading = input.closest('h1');
                 const title = input.closest('.oe_title');
-                input.style.setProperty('width',width + 'px','important');
-                heading?.style.setProperty('width','max-content','important');
-                title?.style.setProperty('width','max-content','important');
-                return width >= Math.min(measured,available);
+                input.style.setProperty('width', width + 'px', 'important');
+                input.style.setProperty('max-width', '100%', 'important');
+                input.scrollLeft = 0;
+                if (heading) {
+                    heading.style.setProperty('width', 'max-content', 'important');
+                    heading.style.setProperty('max-width', '100%', 'important');
+                }
+                if (title) {
+                    title.style.setProperty('width', 'max-content', 'important');
+                    title.style.setProperty('max-width', '100%', 'important');
+                }
+                return width >= Math.min(measured, available);
             };
+
             let subjectRetries = 0;
             const scheduleSubjectWidth = () => {
                 if (subjectFrame) cancelAnimationFrame(subjectFrame);
                 subjectFrame = requestAnimationFrame(() => {
                     subjectFrame = 0;
                     const fitted = fitSubjectWidth();
-                    if (!fitted && subjectRetries++ < 12) scheduleSubjectWidth();
+                    if (!fitted && subjectRetries++ < 15) scheduleSubjectWidth();
                     else if (fitted) subjectRetries = 0;
                 });
             };
+
             const onSubjectInput = event => {
-                if (event.target?.matches?.('.o_form_view .oe_title input[name="name"]')) scheduleSubjectWidth();
+                if (event.target?.matches?.('.o_form_view .oe_title input[name="name"]')) {
+                    scheduleSubjectWidth();
+                }
             };
-            modal?.addEventListener('input', onSubjectInput);
-            modal?.addEventListener('change', onSubjectInput);
-            subjectObserver = modal ? new MutationObserver(scheduleSubjectWidth) : null;
-            subjectObserver?.observe(modal, { childList: true, subtree: true });
+
+            document.addEventListener('input', onSubjectInput, true);
+            document.addEventListener('change', onSubjectInput, true);
+
+            dialog.opened(() => {
+                const modal = getModalElement();
+                if (modal) {
+                    modal.classList.add('yd-create-om-wide');
+                    subjectObserver = new MutationObserver(scheduleSubjectWidth);
+                    subjectObserver.observe(modal, { childList: true, subtree: true, attributes: true, attributeFilter: ['value', 'class'] });
+                }
+                scheduleSubjectWidth();
+            });
+
             scheduleSubjectWidth();
-            for (const delay of [80,180,360,650]) setTimeout(() => {
-                if (state.dialog === dialog && !dialog.isDestroyed?.()) scheduleSubjectWidth();
-            },delay);
+            for (const delay of [60, 150, 300, 600, 1000]) {
+                setTimeout(() => {
+                    if (state.dialog === dialog && !dialog.isDestroyed?.()) scheduleSubjectWidth();
+                }, delay);
+            }
+
             dialog.on('closed', state, () => {
                 subjectObserver?.disconnect();
                 subjectObserver = null;
                 if (subjectFrame) cancelAnimationFrame(subjectFrame);
                 subjectFrame = 0;
-                modal?.removeEventListener('input', onSubjectInput);
-                modal?.removeEventListener('change', onSubjectInput);
+                document.removeEventListener('input', onSubjectInput, true);
+                document.removeEventListener('change', onSubjectInput, true);
                 if (state.dialog === dialog) state.dialog = null;
             });
             dialog.open();
