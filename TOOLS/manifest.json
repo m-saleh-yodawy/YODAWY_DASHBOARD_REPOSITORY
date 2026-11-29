@@ -9,7 +9,8 @@
       "sha256": "20aa4ab4bd4682378f85496afb1cd43ab00415d31dd7dfa6cfe8ecac476489aa",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-clipboard-check"
     },
     {
       "id": "TOOL-004",
@@ -20,7 +21,8 @@
       "sha256": "b86200fce78ff14f47515eceecd0813994bcfec3be4662d011d04190031daa5f",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-table-list"
     },
     {
       "id": "TOOL-006",
@@ -31,7 +33,8 @@
       "sha256": "70d5cd76d56ef51213d6f31f377711a5a8a4308bf6d79799db1dc46b165f0900",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-triangle-exclamation"
     },
     {
       "id": "TOOL-007",
@@ -42,13 +45,14 @@
       "sha256": "10f398c14e0f5c32e5c837fd02163959da692d1ab71bfb64b026709e293750cc",
       "matches": [
         "https://i-care.globemedegypt.com:8034/*"
-      ]
+      ],
+      "icon": "fa-solid fa-id-card"
     },
     {
       "id": "TOOL-008",
       "file": "no-items-automation.js",
       "name": "No Items Automation",
-      "icon": "fa-solid fa-clipboard-check",
+      "icon": "fa-solid fa-list-check",
       "description": "Find tickets with no items to check, capture evidence, and add log notes.",
       "enabled": true,
       "sha256": "c0bccdd5ed564c555f4168269f03c51e108b6b3574fc1b3b6e52396ff5ccb5bc",
@@ -65,7 +69,8 @@
       "sha256": "f72b89f4903f63fa0796b7e326c5b5daf31e694bc5612559b72c26f824aa0eae",
       "matches": [
         "https://odoo.yodawy.com/*"
-      ]
+      ],
+      "icon": "fa-solid fa-note-sticky"
     },
     {
       "id": "TOOL-011",
@@ -76,13 +81,14 @@
       "sha256": "1575ef0ba66f6ffb27bb2f0f6ca8b2fa047a106dd943efa7e1c060fe96fd5def",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-arrows-left-right"
     },
     {
       "id": "TOOL-012",
       "file": "ordered-by-warehouse.js",
       "name": "Ordered By Warehouse",
-      "icon": "fa-solid fa-cart-shopping",
+      "icon": "fa-solid fa-warehouse",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
       "sha256": "3ed4460d29d2c1be2530fff40b5c6998dc933078d54e735dcb54c4b5dc8f37ad",
@@ -111,7 +117,8 @@
       "sha256": "5324722dcf2735a8bf8c6458c37fed4646089f4d8bc06ae5415ecdf128cfb980",
       "matches": [
         "https://odoo.yodawy.com/*"
-      ]
+      ],
+      "icon": "fa-solid fa-file-medical"
     },
     {
       "id": "TOOL-016",
@@ -119,7 +126,8 @@
       "name": "Move Communication 2 (Retired)",
       "description": "Retired and replaced by Move Communication (TOOL-011).",
       "enabled": false,
-      "sha256": "a8e395993b3fecdd9f7d65689fada4dd9ee4db874d0d58cdeab41518ef15e5a7"
+      "sha256": "a8e395993b3fecdd9f7d65689fada4dd9ee4db874d0d58cdeab41518ef15e5a7",
+      "icon": "fa-solid fa-arrows-left-right"
     },
     {
       "id": "TOOL-018",
@@ -130,7 +138,8 @@
       "sha256": "cb786a4b567c5f6f2dea41f169a77b34613e40d14d7d840a2a5473d027dcd48f",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-scissors"
     },
     {
       "id": "TOOL-019",
