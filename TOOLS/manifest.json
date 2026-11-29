@@ -88,7 +88,7 @@
       "id": "TOOL-012",
       "file": "ordered-by-warehouse.js",
       "name": "Ordered By Warehouse",
-      "icon": "fa-solid fa-warehouse",
+      "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
       "sha256": "3ed4460d29d2c1be2530fff40b5c6998dc933078d54e735dcb54c4b5dc8f37ad",
