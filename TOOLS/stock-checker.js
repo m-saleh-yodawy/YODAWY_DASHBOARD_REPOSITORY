@@ -505,13 +505,13 @@ function getPriceInfo(product){
 
 function priceHTML(product){
     const info=getPriceInfo(product);
-    let html=`${info.unitPrice.toFixed(2)} L.E / ${escapeHTML(info.unit)}`;
+    let html=`<span class="ms-stock-price-values"><span>${info.unitPrice.toFixed(2)} L.E / ${escapeHTML(info.unit)}</span>`;
 
     if(info.boxPrice!==null&&Number.isFinite(info.boxPrice)&&info.unit!=='BOX'){
-        html+=`<span style="margin-left:10px;color:#999!important">•</span><span style="margin-left:10px">${info.boxPrice.toFixed(2)} L.E / ${escapeHTML(info.box)}</span>`;
+        html+=`<span class="ms-stock-price-divider">•</span><span>${info.boxPrice.toFixed(2)} L.E / ${escapeHTML(info.box)}</span>`;
     }
 
-    return html;
+    return html+'</span>';
 }
 
 function createUI(){
@@ -584,17 +584,19 @@ function createUI(){
 .ms-stock-product-identity{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:5px!important;min-width:0!important}
 .ms-stock-product-name{display:block!important;overflow:hidden!important;color:#18181b!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;text-overflow:ellipsis!important}
 .ms-stock-result-hzb{display:inline-flex!important;align-items:center!important;width:max-content!important;max-width:100%!important;padding:3px 7px!important;border:1px solid #e6dce7!important;border-radius:5px!important;background:#f7f2f7!important;color:#68465f!important;font-size:9px!important;font-weight:700!important;white-space:nowrap!important}
-.ms-stock-result-price{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;gap:4px!important;max-width:48%!important;padding-left:10px!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;text-align:right!important;white-space:normal!important}
+.ms-stock-result-price{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;gap:4px!important;max-width:48%!important;padding-left:10px!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;text-align:right!important;white-space:normal!important}
 .ms-stock-result-price::before{content:"PRICE";color:#9b949f!important;font-size:8px!important;font-weight:700!important;letter-spacing:.06em!important}
-.ms-stock-groups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:10px!important}
-.ms-stock-group{min-width:0!important;padding:10px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.025)!important}
+.ms-stock-price-values{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:9px!important;max-width:100%!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;line-height:1.25!important;white-space:nowrap!important}
+.ms-stock-price-divider{color:#999!important;font-weight:500!important}
+.ms-stock-groups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:10px!important}
+.ms-stock-group{display:flex!important;flex-direction:column!important;height:100%!important;min-width:0!important;padding:10px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.025)!important}
 .ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:0 1px 9px!important;margin:0 0 8px!important;border-bottom:1px solid #efedf1!important;color:#18181b!important;font-size:11px!important;font-weight:700!important;letter-spacing:0!important}
 .ms-stock-group-name{display:inline-flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
 .ms-stock-group-name::before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#875a7b}
 .ms-stock-group-count{flex:0 0 auto!important;color:#9b949f!important;font-size:8.5px!important;font-weight:700!important;letter-spacing:.035em!important;white-space:nowrap!important}
-.ms-stock-group-rows{display:flex!important;flex-direction:column!important;gap:7px!important}
-.ms-stock-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;min-height:54px!important;padding:8px 9px!important;margin:0!important;border:1px solid #e9e6ec!important;border-radius:9px!important;background:#fff!important;transition:border-color .12s,background .12s!important}
-.ms-stock-row.combined{min-height:60px!important;background:#fcfbfd!important}
+.ms-stock-group-rows{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:7px!important}
+.ms-stock-row{display:flex!important;flex:1 1 0!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;min-height:54px!important;padding:8px 9px!important;margin:0!important;border:1px solid #e9e6ec!important;border-radius:9px!important;background:#fff!important;transition:border-color .12s,background .12s!important}
+.ms-stock-row.combined{min-height:54px!important;background:#fcfbfd!important}
 .ms-stock-row-left{display:flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
 .ms-stock-row-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:67px!important;flex:0 0 auto!important;padding:5px 7px!important;border-radius:6px!important;color:#3f3f46!important;font-size:9px!important;font-weight:700!important;letter-spacing:.025em!important}
 .ms-stock-row-badge.platinum{border:1px solid #e1dfe4!important;background:#f1f0f3!important;color:#44404a!important}
@@ -628,8 +630,11 @@ function createUI(){
 #ms-stock-search-field{gap:6px!important}
 #ms-stock-search{padding:0 11px!important}
 .ms-stock-result-title{flex-direction:column!important;gap:8px!important}
-.ms-stock-result-price{max-width:100%!important;padding-left:0!important;text-align:left!important}
-.ms-stock-row{padding:7px!important}
+.ms-stock-result-price{max-width:100%!important;align-items:flex-start!important;padding-left:0!important;text-align:left!important}
+.ms-stock-price-values{justify-content:flex-start!important;gap:7px!important;font-size:10px!important}
+.ms-stock-groups{align-items:stretch!important}
+.ms-stock-group{height:auto!important}
+.ms-stock-row{flex:0 0 auto!important;padding:7px!important}
 .ms-stock-row-badge{min-width:60px!important}
 .ms-stock-row-location{max-width:72px!important}
 .ms-stock-row-breakdown{max-width:150px!important}
