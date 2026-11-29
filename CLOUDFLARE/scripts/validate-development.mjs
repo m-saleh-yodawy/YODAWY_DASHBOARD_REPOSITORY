@@ -43,6 +43,7 @@ for (const relative of [
   "CORE/tools-manager.js",
   "CORE/module-loader.js",
   "CLOUDFLARE/public/runtime/core-tools-manager.js",
+  "CLOUDFLARE/public/runtime/tool-icons-engine.js",
   "CLOUDFLARE/public/runtime/core-module-loader.js",
   "CLOUDFLARE/public/runtime/dashboard-ui.js",
   "CLOUDFLARE/src/index.js"
@@ -58,9 +59,25 @@ for (const relative of ["CLOUDFLARE/migrations", "CLOUDFLARE/public", "CLOUDFLAR
   }
 }
 
+const toolIconEnginePath = path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js");
+const toolIconEngine = await fs.readFile(toolIconEnginePath, "utf8").catch(() => "");
+if (!toolIconEngine.includes("const renderSvg = tool =>") || !toolIconEngine.includes("YODAWY_TOOL_ICONS")) failures.push("Shared SVG tool icon engine is missing or invalid.");
+for (const relative of ["public/cloud-bootstrap.js", "public/bookmark-bootstrap.js"]) {
+  const source = await fs.readFile(path.join(cloudflareRoot, relative), "utf8").catch(() => "");
+  if (!source.includes("'tool-icons-engine.js'")) failures.push(relative + ": shared tool icon engine is not loaded.");
+}
+const dashboardSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
+const toolsManagerSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
+if (!dashboardSource.includes("page.YODAWY_TOOL_ICONS?.renderSvg")) failures.push("Dashboard UI does not use the shared SVG tool icon engine.");
+if (!toolsManagerSource.includes("page.YODAWY_TOOL_ICONS.renderSvg(tool)")) failures.push("Odoo tools menu does not use the shared SVG tool icon engine.");
+for (const tool of activeTools) {
+  const icon = String(tool.icon || "").split(/\s+/).find(value => value.startsWith("fa-") && !["fa-solid", "fa-regular", "fa-brands"].includes(value));
+  if (!icon || !toolIconEngine.includes("'" + icon + "':")) failures.push(tool.id + ": shared SVG icon mapping is missing.");
+}
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
 }
 
-process.stdout.write("Validated " + activeTools.length + " active tools and core Cloudflare runtime modules.\n");
+process.stdout.write("Validated " + activeTools.length + " active tools, shared SVG icons, and core Cloudflare runtime modules.\n");

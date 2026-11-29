@@ -1,0 +1,28 @@
+(() => {
+    'use strict';
+    const page = window;
+    if (page.YODAWY_TOOL_ICONS?.renderSvg) return;
+    const ICONS = Object.freeze({
+        'fa-clipboard-check': '<rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 11h3M8.5 15l2 2 5-5"/>',
+        'fa-table-list': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M13 13h4M13 16h4"/>',
+        'fa-triangle-exclamation': '<path d="M10.3 3.8 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/>',
+        'fa-id-card': '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5.5 16c.5-2 4.5-2 5 0M13 10h5M13 14h5"/>',
+        'fa-list-check': '<path d="m3 6 1.5 1.5L7 5M10 6h11M3 12l1.5 1.5L7 11M10 12h11M3 18l1.5 1.5L7 17M10 18h11"/>',
+        'fa-note-sticky': '<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6M8 8h8M8 12h5"/>',
+        'fa-arrows-left-right': '<path d="M8 7 4 11l4 4M4 11h16M16 7l4 4-4 4"/>',
+        'fa-warehouse': '<path d="M3 10 12 4l9 6v10H3zM3 10h18M7 20v-6h10v6M10 14v6m4-6v6"/>',
+        'fa-cubes': '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12 4 7.5M12 12v9M16 5.3l-8 4.5v7.4"/>',
+        'fa-file-medical': '<path d="M6 3h8l4 4v14H6zM14 3v5h4"/><path d="M12 11v6m-3-3h6"/>',
+        'fa-scissors': '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 8 12 12M8 16 20 4M14 10l-3 3"/>',
+        'fa-camera': '<path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
+        'fa-file-circle-plus': '<path d="M5 3h8l4 4v4M13 3v5h5M5 3v18h8"/><circle cx="18" cy="17" r="4"/><path d="M18 15v4m-2-2h4"/>',
+        'fa-puzzle-piece': '<path d="M8 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v7H8v-4a2 2 0 1 0-4 0v-5h4z"/>'
+    });
+    const renderSvg = tool => {
+        const classes = String(tool?.icon || '').trim().split(/\s+/);
+        const name = classes.find(value => value.startsWith('fa-') && !['fa-solid', 'fa-regular', 'fa-brands'].includes(value));
+        const paths = ICONS[name] || ICONS['fa-puzzle-piece'];
+        return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+    };
+    Object.defineProperty(page, 'YODAWY_TOOL_ICONS', { value: Object.freeze({ renderSvg }), configurable: true });
+})();

@@ -1288,27 +1288,25 @@
                     color: var(--yd-dropdown-hover-text) !important;
                 }
 
-                #${DROPDOWN_ID} .yd-tools-dropdown-item i.yd-fa-icon {
-                    display: inline-block !important;
-                    font-family: "YD Font Awesome 6 Free" !important;
-                    font-weight: 900 !important;
-                    font-style: normal !important;
-                    font-variant: normal !important;
-                    display: inline-flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
+                #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon {
+                    display: inline-grid !important;
+                    place-items: center !important;
                     width: 20px !important;
                     min-width: 20px !important;
                     height: 20px !important;
-                    font-size: 13px !important;
-                    line-height: 1 !important;
-                    text-align: center !important;
                     border-radius: 6px !important;
                     background: var(--yd-dropdown-icon-bg) !important;
                     color: var(--yd-dropdown-icon) !important;
                     flex: 0 0 20px !important;
                     visibility: visible !important;
                     opacity: 1 !important;
+                }
+
+                #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon svg {
+                    display: block !important;
+                    width: 14px !important;
+                    height: 14px !important;
+                    stroke: currentColor !important;
                 }
 
                 @keyframes yd-tools-dropdown-enter {
@@ -1366,9 +1364,10 @@
                     button.setAttribute('role', 'menuitem');
                     button.setAttribute('aria-label', entry.label);
 
-                    const icon = document.createElement('i');
                     const tool = manifest.find(item => item.id === entry.toolId);
-                    icon.className = 'yd-fa-icon ' + (String(tool?.icon || '').trim() || 'fa-solid fa-puzzle-piece');
+                    const icon = document.createElement('span');
+                    icon.className = 'yd-tools-menu-icon';
+                    icon.innerHTML = page.YODAWY_TOOL_ICONS.renderSvg(tool);
                     button.appendChild(icon);
 
                     const name = document.createElement('span');

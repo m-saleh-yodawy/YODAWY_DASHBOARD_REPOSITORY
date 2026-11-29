@@ -3,7 +3,7 @@ return (async function (PAGE, STORE) {
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261129-unified-tool-icons-v18';
+    const ASSET_VERSION = '20261129-inline-svg-tool-icons-v19';
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;
@@ -218,6 +218,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             'core-permissions-engine.js',
             'core-visibility-engine.js',
             'core-module-loader.js',
+            'tool-icons-engine.js',
             'core-tools-manager.js',
             'core-settings-engine.js',
             'core-announcements-engine.js',

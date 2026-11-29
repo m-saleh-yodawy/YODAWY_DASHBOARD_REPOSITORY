@@ -190,8 +190,9 @@
     };
 
     const renderToolIcon = tool => {
-        const icon = String(tool?.icon || 'fa-solid fa-puzzle-piece').trim();
-        return '<span class="yd-tool-inline-icon" aria-hidden="true"><i class="yd-fa-icon ' + escapeHTML(icon) + '"></i></span>';
+        const renderSvg = page.YODAWY_TOOL_ICONS?.renderSvg;
+        const svg = typeof renderSvg === 'function' ? renderSvg(tool) : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v7H8v-4a2 2 0 1 0-4 0v-5h4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        return '<span class="yd-tool-inline-icon" aria-hidden="true">' + svg + '</span>';
     };
 
     const getPendingStorageKey = () => 'yd-dashboard-pending-v1:' + String(context?.userId || context?.user?.id || context?.user?.userId || 'UNKNOWN').trim().toUpperCase();
@@ -1728,7 +1729,8 @@ body > .yd-modal-backdrop .yd-danger:hover, #yd-dashboard-root .yd-danger:hover 
 #yd-dashboard-root .yd-permission-tool > span { color: var(--muted); font-family: 'Nunito Sans', 'Cairo', system-ui, -apple-system, sans-serif !important; font-size: 10px; }
 #yd-dashboard-root .yd-permission-control { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 28px; }
 
-#yd-dashboard-root .yd-tool-inline-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: 0 0 20px; border-radius: 6px; background: var(--brand-soft); color: var(--brand); font-size: 11px; }
+#yd-dashboard-root .yd-tool-inline-icon { display: grid !important; place-items: center !important; width: 22px !important; height: 22px !important; flex: 0 0 22px !important; border: 1px solid #eadfe8 !important; border-radius: 7px !important; background: #f4eff2 !important; color: #875a7b !important; overflow: visible !important; }
+#yd-dashboard-root .yd-tool-inline-icon svg { display: block !important; width: 15px !important; height: 15px !important; max-width: none !important; max-height: none !important; stroke: currentColor !important; }
 #yd-dashboard-root .yd-tool-accordion-copy strong { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; }
 #yd-dashboard-root .yd-tool-accordion-copy strong > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #yd-dashboard-root .yd-tool-accordion-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
