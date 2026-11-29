@@ -590,7 +590,7 @@ function createUI(){
 #ms-stock-hzb-systray-button{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;outline:0!important}
 #ms-stock-hzb-systray-button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
 #ms-stock-hzb-systray-button>.yd-stock-icon-host{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;color:inherit!important;line-height:1!important}
-#ms-stock-hzb-systray-button>.yd-stock-icon-host>svg.yd-tool-icon-svg{display:block!important;position:static!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;flex:0 0 18px!important;margin:0!important;padding:0!important;overflow:visible!important;color:inherit!important;stroke:currentColor!important}
+#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid{display:inline-block!important;width:14px!important;height:14px!important;font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-size:14px!important;font-style:normal!important;line-height:1!important;color:inherit!important}
 </style>
 
 <div id="ms-stock-panel">
@@ -942,7 +942,7 @@ function createUI(){
     systrayItem.setAttribute('role','menuitem');
     systrayItem.innerHTML=`
         <button id="ms-stock-hzb-systray-button" type="button" title="Stock Checker" aria-label="Stock Checker">
-            <span class="yd-stock-icon-host">${window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')}</span>
+            <span class="yd-stock-icon-host">${window.YODAWY_TOOL_ICONS.renderIconById(TOOL_ID)}</span>
         </button>`;
 
     const systrayButton=systrayItem.firstElementChild;

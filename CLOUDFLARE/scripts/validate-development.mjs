@@ -69,10 +69,11 @@ for (const relative of ["public/cloud-bootstrap.js", "public/bookmark-bootstrap.
 const dashboardSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
 const toolsManagerSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
 if (!dashboardSource.includes("renderMarkupById?.(tool?.id)")) failures.push("Dashboard UI does not use the shared SVG tool icon engine.");
-if (!toolsManagerSource.includes("renderSvgById(entry.toolId, 14)")) failures.push("Odoo tools menu does not use the shared SVG tool icon engine.");
+if (!toolsManagerSource.includes("renderIconById(entry.toolId, 14)")) failures.push("Odoo tools menu does not use the shared tool icon engine.");
 for (const tool of activeTools) {
   const icon = String(tool.icon || "").split(/\s+/).find(value => value.startsWith("fa-") && !["fa-solid", "fa-regular", "fa-brands"].includes(value));
-  if (!icon || !toolIconEngine.includes("'" + icon + "':")) failures.push(tool.id + ": shared SVG icon mapping is missing.");
+  const nativeIcon = icon === "fa-cubes" || icon === "fa-cart-shopping";
+  if (!icon || (!nativeIcon && !toolIconEngine.includes("'" + icon + "':"))) failures.push(tool.id + ": shared icon mapping is missing.");
 }
 
 const iconEnginePath = path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js");
@@ -110,7 +111,11 @@ const stockIcon = manifest.tools.find(tool => tool.id === "TOOL-014")?.icon;
 const orderedIcon = manifest.tools.find(tool => tool.id === "TOOL-012")?.icon;
 if (stockIcon !== "fa-solid fa-cubes") failures.push("Stock Checker must use fa-solid fa-cubes.");
 if (orderedIcon !== "fa-solid fa-cart-shopping") failures.push("Ordered By Warehouse must use fa-solid fa-cart-shopping.");
-if (!toolIconEngine.includes("'fa-cubes':") || !toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse SVG definitions are missing.");
+if (!toolIconEngine.includes("const renderIconById =") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cubes'") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cart-shopping'")) failures.push("Stock and Ordered By Warehouse native Font Awesome renderer is missing.");
+const stockToolSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
+const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-warehouse.js"), "utf8");
+if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
+if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
 
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");

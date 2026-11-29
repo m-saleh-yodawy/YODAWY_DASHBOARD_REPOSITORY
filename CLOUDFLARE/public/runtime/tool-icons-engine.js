@@ -10,9 +10,7 @@
         'fa-list-check': '<path d="m3 6 1.5 1.5L7 5M10 6h11M3 12l1.5 1.5L7 11M10 12h11M3 18l1.5 1.5L7 17M10 18h11"/>',
         'fa-note-sticky': '<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6M8 8h8M8 12h5"/>',
         'fa-arrows-left-right': '<path d="M8 7 4 11l4 4M4 11h16M16 7l4 4-4 4"/>',
-        'fa-cart-shopping': 'M0 24C0 10.7 10.7 0 24 0L69.5 0c22 0 41.5 12.8 50.6 32l411 0c26.3 0 45.5 25 38.6 50.4l-41 152.3c-8.5 31.4-37 53.3-69.5 53.3l-288.5 0 5.4 28.5c2.2 11.3 12.1 19.5 23.6 19.5L488 336c13.3 0 24 10.7 24 24s-10.7 24-24 24l-288.3 0c-34.6 0-64.3-24.6-70.7-58.5L77.4 54.5c-.7-3.8-4-6.5-7.9-6.5L24 48C10.7 48 0 37.3 0 24zM128 464a48 48 0 1 1 96 0 48 48 0 1 1 -96 0zm336-48a48 48 0 1 1 0 96 48 48 0 0 1 0-96z',
         'fa-warehouse': '<path d="M3 10 12 4l9 6v10H3zM3 10h18M7 20v-6h10v6M10 14v6m4-6v6"/>',
-        'fa-cubes': 'M290.8 48.6l78.4 29.7L288 109.5 206.8 78.3l78.4-29.7c1.8-.7 3.8-.7 5.7 0zM136 92.5l0 112.2c-1.3 .4-2.6 .8-3.9 1.3l-96 36.4C14.4 250.6 0 271.5 0 294.7L0 413.9c0 22.2 13.1 42.3 33.5 51.3l96 42.2c14.4 6.3 30.7 6.3 45.1 0L288 457.5l113.5 49.9c14.4 6.3 30.7 6.3 45.1 0l96-42.2c20.3-8.9 33.5-29.1 33.5-51.3l0-119.1c0-23.3-14.4-44.1-36.1-52.4l-96-36.4c-1.3-.5-2.6-.9-3.9-1.3l0-112.2c0-23.3-14.4-44.1-36.1-52.4l-96-36.4c-12.8-4.8-26.9-4.8-39.7 0l-96 36.4C150.4 48.4 136 69.3 136 92.5zM392 210.6l-82.4 31.2 0-89.2L392 121l0 89.6zM154.8 250.9l78.4 29.7L152 311.7 70.8 280.6l78.4-29.7c1.8-.7 3.8-.7 5.7 0zm18.8 204.4l0-100.5L256 323.2l0 95.9-82.4 36.2zM421.2 250.9c1.8-.7 3.8-.7 5.7 0l78.4 29.7L424 311.7l-81.2-31.1 78.4-29.7zM523.2 421.2l-77.6 34.1 0-100.5L528 323.2l0 90.7c0 3.2-1.9 6-4.8 7.3z',
         'fa-file-medical': '<path d="M6 3h8l4 4v14H6zM14 3v5h4"/><path d="M12 11v6m-3-3h6"/>',
         'fa-scissors': '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 8 12 12M8 16 20 4M14 10l-3 3"/>',
         'fa-arrows-split-up-and-left': '<path d="M342.6-22.6c-12.5-12.5-32.8-12.5-45.3 0l-96 96c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0l41.4-41.4 0 195.9c-18.8-10.9-40.7-17.1-64-17.1l-114.7 0 41.4-41.4c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-96 96c-12.5 12.5-12.5 32.8 0 45.3l96 96c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 320 224 320c35.3 0 64 28.7 64 64 0 70.7 57.3 128 128 128l32 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-32 0c-35.3 0-64-28.7-64-64l0-306.7 41.4 41.4c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3l-96-96z"/>',
@@ -36,101 +34,44 @@
         const paths = ICONS[name] || ICONS['fa-puzzle-piece'];
         const classAttribute = normalizeClass(className);
         const dimension = normalizeSize(size);
-        const solid = ['fa-arrows-split-up-and-left', 'fa-cubes', 'fa-cart-shopping'].includes(name);
-        const viewBoxes = { 'fa-arrows-split-up-and-left': '0 0 512 512', 'fa-cubes': '0 0 576 512', 'fa-cart-shopping': '0 0 576 512' };
+        const solid = name === 'fa-arrows-split-up-and-left';
+        const viewBoxes = { 'fa-arrows-split-up-and-left': '0 0 512 512' };
         const viewBox = viewBoxes[name] || '0 0 24 24';
         const paint = solid ? 'fill="currentColor" stroke="none"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
         const label = String(tool?.name || 'Tool icon').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
         return '<svg' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' viewBox="' + viewBox + '" width="' + dimension + '" height="' + dimension + '" ' + paint + ' role="img" aria-label="' + label + '" style="display:inline-block;vertical-align:middle;flex-shrink:0">' + paths + '</svg>';
     };
     const renderSvgById = (toolId, size = 16, className = 'yd-tool-icon-svg') => renderSvg(getToolById(toolId), size, className);
+    const renderIconById = (toolId, size = 16, className = '') => {
+        const iconClass = getIconClassById(toolId);
+        if (iconClass === 'fa-solid fa-cubes' || iconClass === 'fa-solid fa-cart-shopping') return '<i class="' + iconClass + '"></i>';
+        return renderSvgById(toolId, size, className || 'yd-tool-icon-svg');
+    };
     const renderMarkupById = (toolId, wrapperClass = 'yd-tool-inline-icon', size = 16) => {
         const classAttribute = normalizeClass(wrapperClass);
-        return '<span' + (classAttribute ? ' class="' + classAttribute + '"' : '') + '>' + renderSvgById(toolId, size) + '</span>';
+        return '<span' + (classAttribute ? ' class="' + classAttribute + '"' : '') + '>' + renderIconById(toolId, size) + '</span>';
     };
     const applyOdooSystrayStyle = item => {
         try {
             if (!(item instanceof HTMLElement) || !item.matches('ul.o_menu_systray > li')) return false;
-            const button = item.querySelector(':scope > button');
-            const svg = button?.querySelector('svg.yd-tool-icon-svg');
-            if (!button || !svg || getComputedStyle(item).display === 'none') return false;
+            const button = item.querySelector(':scope > button, :scope > a');
+            const iconNode = button?.querySelector('svg.yd-tool-icon-svg, i.fa-solid.fa-cubes, i.fa-solid.fa-cart-shopping');
+            if (!button || !iconNode || getComputedStyle(item).display === 'none') return false;
             const set = (element, properties) => Object.entries(properties).forEach(([key, value]) => element.style.setProperty(key, value, 'important'));
-            set(item, {
-                position: 'relative',
-                display: 'block',
-                float: 'left',
-                width: 'auto',
-                minWidth: '0',
-                height: '46px',
-                padding: '0',
-                margin: '0',
-                flex: '0 0 auto',
-                boxSizing: 'border-box'
-            });
-            set(button, {
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 'auto',
-                minWidth: '34px',
-                height: '46px',
-                padding: '0 10px',
-                margin: '0',
-                border: '0',
-                borderRadius: '0',
-                background: 'transparent',
-                color: 'rgba(255,255,255,.9)',
-                cursor: 'pointer',
-                lineHeight: '46px',
-                boxSizing: 'border-box',
-                textDecoration: 'none'
-            });
-            let icon = svg.parentElement;
-            if (!icon.matches('i.yd-tool-systray-icon')) {
-                const wrapper = document.createElement('i');
-                wrapper.className = 'fa yd-tool-systray-icon';
-                svg.replaceWith(wrapper);
-                wrapper.appendChild(svg);
-                icon = wrapper;
-            }
-            set(icon, {
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '14px',
-                minWidth: '14px',
-                height: '14px',
-                margin: '0',
-                padding: '0',
-                font: 'normal normal normal 14px/1 FontAwesome',
-                fontStyle: 'normal',
-                lineHeight: '1',
-                verticalAlign: 'middle',
-                color: 'inherit',
-                flex: '0 0 14px'
-            });
-            set(svg, {
-                display: 'inline-block',
-                position: 'static',
-                width: '14px',
-                minWidth: '14px',
-                maxWidth: '14px',
-                height: '14px',
-                minHeight: '14px',
-                maxHeight: '14px',
-                margin: '0',
-                padding: '0',
-                flex: '0 0 14px',
-                lineHeight: '1',
-                verticalAlign: 'middle',
-                transform: 'none',
-                overflow: 'visible',
-                color: 'inherit',
-                stroke: 'currentColor'
-            });
+            set(item, { position: 'relative', display: 'block', float: 'left', width: 'auto', minWidth: '0', height: '46px', padding: '0', margin: '0', flex: '0 0 auto', boxSizing: 'border-box' });
+            set(button, { position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 'auto', minWidth: '34px', height: '46px', padding: '0 10px', margin: '0', border: '0', borderRadius: '0', background: 'transparent', color: 'rgba(255,255,255,.9)', cursor: 'pointer', lineHeight: '46px', boxSizing: 'border-box', textDecoration: 'none' });
+            const container = iconNode.parentElement === button ? iconNode : iconNode.parentElement;
+            if (container !== button) set(container, { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '14px', minWidth: '14px', height: '14px', margin: '0', padding: '0', lineHeight: '1', verticalAlign: 'middle', color: 'inherit', flex: '0 0 14px' });
+            set(iconNode, { display: 'inline-block', position: 'static', width: '14px', minWidth: '14px', maxWidth: '14px', height: '14px', minHeight: '14px', maxHeight: '14px', margin: '0', padding: '0', flex: '0 0 14px', fontFamily: '"YD Font Awesome 6 Free",FontAwesome', fontWeight: '900', fontSize: '14px', fontStyle: 'normal', lineHeight: '1', verticalAlign: 'middle', transform: 'none', overflow: 'visible', color: 'inherit' });
             return true;
         } catch { return false; }
+    };
+    const ensureNativeFontAwesomeStyles = () => {
+        if (document.getElementById('yd-native-tool-icon-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'yd-native-tool-icon-styles';
+        style.textContent = 'i.fa-solid.fa-cubes,i.fa-solid.fa-cart-shopping{font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-style:normal!important;line-height:1!important}i.fa-solid.fa-cubes::before{content:"\\f1b3"!important}i.fa-solid.fa-cart-shopping::before{content:"\\f07a"!important}';
+        (document.head || document.documentElement).appendChild(style);
     };
     const initOdooSystrayStyles = () => {
         const bind = () => {
@@ -158,8 +99,9 @@
         rootObserver.observe(document.documentElement, { childList: true, subtree: true });
     };
     Object.defineProperty(page, 'YODAWY_TOOL_ICONS', {
-        value: Object.freeze({ getToolById, getIconClassById, renderSvg, renderSvgById, renderMarkupById, applyOdooSystrayStyle, initOdooSystrayStyles }),
+        value: Object.freeze({ getToolById, getIconClassById, renderSvg, renderSvgById, renderIconById, renderMarkupById, applyOdooSystrayStyle, initOdooSystrayStyles }),
         configurable: true
     });
+    ensureNativeFontAwesomeStyles();
     initOdooSystrayStyles();
 })();

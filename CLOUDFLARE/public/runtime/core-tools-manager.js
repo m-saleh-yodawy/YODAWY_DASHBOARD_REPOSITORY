@@ -1312,6 +1312,17 @@
                     stroke: currentColor !important;
                 }
 
+                #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon > i.fa-solid {
+                    display: inline-block !important;
+                    width: 14px !important;
+                    height: 14px !important;
+                    font-family: "YD Font Awesome 6 Free" !important;
+                    font-weight: 900 !important;
+                    font-size: 14px !important;
+                    font-style: normal !important;
+                    line-height: 1 !important;
+                }
+
                 @keyframes yd-tools-dropdown-enter {
                     from { opacity: 0; transform: translateY(-8px) scale(.98); }
                     to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1368,7 +1379,7 @@
 
                     const icon = document.createElement('span');
                     icon.className = 'yd-tools-menu-icon';
-                    icon.innerHTML = page.YODAWY_TOOL_ICONS.renderSvgById(entry.toolId, 14);
+                    icon.innerHTML = page.YODAWY_TOOL_ICONS.renderIconById(entry.toolId, 14);
                     button.appendChild(icon);
 
                     const name = document.createElement('span');

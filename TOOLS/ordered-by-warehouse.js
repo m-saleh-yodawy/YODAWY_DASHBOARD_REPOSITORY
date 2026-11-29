@@ -976,9 +976,15 @@
                 color:#fff!important
             }
 
-            #ordered-systray-button i{
-                font-size:18px!important;
-                line-height:46px!important
+            #ordered-systray-button i.fa-solid{
+                display:inline-block!important;
+                width:14px!important;
+                height:14px!important;
+                font-family:"YD Font Awesome 6 Free",FontAwesome!important;
+                font-weight:900!important;
+                font-size:14px!important;
+                font-style:normal!important;
+                line-height:1!important
             }
 
             #ordered-counter{
@@ -1653,7 +1659,7 @@
                     title="Ordered By Warehouse"
                     aria-label="Ordered By Warehouse"
                 >
-                    ${window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')}
+                    ${window.YODAWY_TOOL_ICONS.renderIconById(TOOL_ID)}
 
                     <span id="ordered-counter">
                         0

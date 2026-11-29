@@ -2041,6 +2041,9 @@ body > .yd-modal-backdrop .yd-message-icon.success, #yd-dashboard-root .yd-messa
 #yd-dashboard-root .yd-tool-accordion-copy strong { display: inline-flex; align-items: center; gap: 7px; overflow: hidden; color: var(--ink); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 #yd-dashboard-root .yd-tool-inline-icon { display: grid !important; place-items: center !important; width: 22px !important; height: 22px !important; flex: 0 0 22px !important; border: 1px solid #eadfe8 !important; border-radius: 7px !important; background: #f4eff2 !important; color: #875a7b !important; overflow: visible !important; }
 #yd-dashboard-root .yd-tool-inline-icon svg { display: block !important; width: 15px !important; height: 15px !important; max-width: none !important; max-height: none !important; stroke: currentColor !important; }
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid { display: inline-block !important; width: 15px !important; height: 15px !important; font-family: "YD Font Awesome 6 Free" !important; font-weight: 900 !important; font-size: 15px !important; font-style: normal !important; line-height: 1 !important; }
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid.fa-cubes::before { content: "\\f1b3"; }
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid.fa-cart-shopping::before { content: "\\f07a"; }
 #yd-dashboard-root .yd-tool-accordion-copy small { color: var(--muted); font-size: 9.5px; }
 #yd-dashboard-root .yd-tool-accordion-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 #yd-dashboard-root .yd-tool-settings-placeholder {
