@@ -92,6 +92,15 @@ for (const [toolId, file, marker] of [
 const workerSource = await fs.readFile(path.join(cloudflareRoot, "src", "index.js"), "utf8");
 if (workerSource.includes("TOOL_ICON_FALLBACKS")) failures.push("Worker contains a duplicate tool icon map.");
 
+const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8");
+const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
+const screenshotSource = await fs.readFile(path.join(toolsRoot, "screenshot.js"), "utf8");
+if (!splitSource.includes("yd-tool-icon-host") || !splitSource.includes("#ydDirectSplitButton > .yd-tool-icon-host > svg.yd-tool-icon-svg")) failures.push("Split Prescription SVG icon positioning is missing.");
+if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>svg.yd-tool-icon-svg")) failures.push("Stock Checker SVG icon positioning is missing.");
+for (const [file, content] of [["tool-icons-engine.js", iconEngine], ["screenshot.js", screenshotSource]]) {
+  if (/aria-hidden\\s*=\\s*["']true["']/i.test(content)) failures.push(file + ": aria-hidden=true is not allowed on icons.");
+}
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

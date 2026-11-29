@@ -589,7 +589,8 @@ function createUI(){
 #ms-stock-hzb-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important}
 #ms-stock-hzb-systray-button{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;outline:0!important}
 #ms-stock-hzb-systray-button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
-#ms-stock-hzb-systray-button i{font-size:18px!important;color:inherit!important}
+#ms-stock-hzb-systray-button>.yd-stock-icon-host{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;color:inherit!important;line-height:1!important}
+#ms-stock-hzb-systray-button>.yd-stock-icon-host>svg.yd-tool-icon-svg{display:block!important;position:static!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;flex:0 0 18px!important;margin:0!important;padding:0!important;overflow:visible!important;color:inherit!important;stroke:currentColor!important}
 </style>
 
 <div id="ms-stock-panel">
@@ -941,7 +942,7 @@ function createUI(){
     systrayItem.setAttribute('role','menuitem');
     systrayItem.innerHTML=`
         <button id="ms-stock-hzb-systray-button" type="button" title="Stock Checker" aria-label="Stock Checker">
-            ${window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')}
+            <span class="yd-stock-icon-host">${window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')}</span>
         </button>`;
 
     const systrayButton=systrayItem.firstElementChild;

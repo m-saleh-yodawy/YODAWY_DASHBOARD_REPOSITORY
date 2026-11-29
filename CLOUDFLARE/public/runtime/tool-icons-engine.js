@@ -34,12 +34,12 @@
         const paths = ICONS[name] || ICONS['fa-puzzle-piece'];
         const classAttribute = normalizeClass(className);
         const dimension = normalizeSize(size);
-        return '<svg' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' viewBox="0 0 24 24" width="' + dimension + '" height="' + dimension + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex-shrink:0">' + paths + '</svg>';
+        return '<svg' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' viewBox="0 0 24 24" width="' + dimension + '" height="' + dimension + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;flex-shrink:0">' + paths + '</svg>';
     };
     const renderSvgById = (toolId, size = 16, className = 'yd-tool-icon-svg') => renderSvg(getToolById(toolId), size, className);
     const renderMarkupById = (toolId, wrapperClass = 'yd-tool-inline-icon', size = 16) => {
         const classAttribute = normalizeClass(wrapperClass);
-        return '<span' + (classAttribute ? ' class="' + classAttribute + '"' : '') + ' aria-hidden="true">' + renderSvgById(toolId, size) + '</span>';
+        return '<span' + (classAttribute ? ' class="' + classAttribute + '"' : '') + '>' + renderSvgById(toolId, size) + '</span>';
     };
     Object.defineProperty(page, 'YODAWY_TOOL_ICONS', {
         value: Object.freeze({ getToolById, getIconClassById, renderSvg, renderSvgById, renderMarkupById }),
