@@ -19,6 +19,7 @@
         F: 'ticket_confirmation_type',
         I: 'tm-confirmation-buttons',
         STYLE: 'tm-confirm-style',
+        NO_WRAP_CLASS: 'yd-ticket-action-nowrap',
         COLOR: '#875A7B',
     };
 
@@ -41,6 +42,7 @@
         activeTicketId: 0,
         activeValue: 0,
         observer: null,
+        layoutBox: null,
         request: null,
         toastTimers: new Set(),
         controller: new AbortController()
@@ -282,18 +284,22 @@
 
     const ui = {
         addStyle() {
-            if (document.getElementById(C.STYLE)) return;
-
+            document.getElementById(C.STYLE)?.remove();
             const style = utils.element('style', { id: C.STYLE });
 
             style.textContent = `
-                .oe_button_box:has(#${C.I}){display:flex!important;align-items:stretch!important;flex-wrap:nowrap!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow:hidden!important}
-                #${C.I}{display:contents}
-                .oe_button_box:has(#${C.I})>.oe_stat_button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important}
-                .oe_button_box:has(#${C.I})>.oe_stat_button .o_stat_info,.oe_button_box:has(#${C.I})>.oe_stat_button .o_field_widget{min-width:0!important;max-width:100%!important}
-                .oe_button_box:has(#${C.I})>.oe_stat_button .o_stat_text{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-                .oe_button_box:has(#${C.I})>.oe_stat_button .o_stat_value{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
-                .tm-confirm-btn{width:auto;min-width:55px;height:30px;margin:8px 4px;padding:0 8px;border:0;border-radius:4px;background:${C.COLOR};color:#fff;font-size:11px;font-weight:700;cursor:pointer;line-height:30px;text-align:center;transition:opacity .15s,transform .1s,box-shadow .15s}
+                @media screen {
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;overflow:hidden!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_stat_info,.o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_field_widget{min-width:0!important;max-width:100%!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_stat_text{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>.oe_stat_button .o_stat_value{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>#${C.I}{display:flex;flex:1 1 0%;min-width:0;min-height:44px;align-items:center;justify-content:center;flex-wrap:nowrap;gap:clamp(3px,.5vw,10px);padding:0 clamp(4px,.7vw,10px);box-sizing:border-box}
+                    .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>#${C.I} .tm-confirm-btn{display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;width:auto;min-width:0;max-width:68px;height:30px;margin:0;padding:0 clamp(2px,.35vw,6px);border:0;border-radius:4px;background:${C.COLOR};color:#fff;font-size:clamp(9.5px,.72vw,11px);font-weight:700;cursor:pointer;line-height:1;text-align:center;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s,transform .1s,box-shadow .15s}
+                }
+                #${C.I}{display:flex;flex:1 1 0%;min-width:0;min-height:44px;align-items:center;justify-content:center;flex-wrap:nowrap;gap:clamp(3px,.5vw,10px);padding:0 clamp(4px,.7vw,10px);box-sizing:border-box}
+                .tm-confirm-btn{display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;width:auto;min-width:0;max-width:68px;height:30px;margin:0;padding:0 clamp(2px,.35vw,6px);border:0;border-radius:4px;background:${C.COLOR};color:#fff;font-size:clamp(9.5px,.72vw,11px);font-weight:700;cursor:pointer;line-height:1;text-align:center;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .15s,transform .1s,box-shadow .15s}
                 .tm-confirm-btn:hover{opacity:.85}
                 .tm-confirm-btn:active{transform:scale(.96)}
                 .tm-confirm-btn.tm-active{box-shadow:0 0 0 2px #fff inset,0 0 0 3px ${C.COLOR}}
@@ -322,33 +328,66 @@
             return container;
         },
 
+        normalizeLegacyLayout(box, container) {
+            for (const bar of [...box.querySelectorAll(':scope > #yd-ticket-action-bar')]) {
+                const oldConfirmation = bar.querySelector('#' + C.I);
+                const oldSplit = bar.querySelector('#ydDirectSplitButton');
+                const oldNative = bar.querySelector('#yd-native-buttons');
+                if (oldConfirmation) box.insertBefore(oldConfirmation, bar);
+                if (oldSplit) box.insertBefore(oldSplit, bar);
+                for (const button of [...(oldNative?.children || [])]) box.insertBefore(button, bar);
+                bar.remove();
+            }
+            for (const button of box.querySelectorAll(':scope > button[data-yd-native-original-width]')) {
+                button.removeAttribute('data-yd-native-original-width');
+                button.style.removeProperty('--yd-native-original-width');
+            }
+            const split = box.querySelector(':scope > #ydDirectSplitButton');
+            if (split) {
+                split.removeAttribute('data-yd-split-original-width');
+                split.style.removeProperty('--yd-split-original-width');
+            }
+            const rtl = getComputedStyle(box).direction === 'rtl';
+            const nativeButtons = [...box.children].filter(element =>
+                element.matches?.('button.oe_stat_button') && element.id !== 'ydDirectSplitButton'
+            );
+            if (rtl) {
+                const lastNative = nativeButtons[nativeButtons.length - 1];
+                if (split) box.insertBefore(split, lastNative?.nextSibling || null);
+                box.insertBefore(container, split?.nextSibling || null);
+            } else {
+                box.insertBefore(container, box.firstElementChild);
+                if (split) box.insertBefore(split, container.nextSibling);
+            }
+            box.classList.add(C.NO_WRAP_CLASS);
+            state.layoutBox = box;
+            return true;
+        },
+
         render() {
             if (state.destroyed || !utils.isTicket()) {
                 this.removeButtons();
                 return;
             }
-
-            if (document.getElementById(C.I)) {
-                if (state.activeTicketId === utils.ticketId()) this.active(state.activeValue);
-                return;
-            }
-
-            const box = document.querySelector('.oe_button_box');
+            const box = [...document.querySelectorAll('.o_not_full.oe_button_box, .oe_button_box')].find(element => element.isConnected);
             if (!box) return;
-
-            const container = this.createContainer();
-            const split = box.querySelector('#tmLetsSplit');
-
-            box.prepend(container);
-
-            if (split) {
-                box.insertBefore(split, container.nextSibling);
+            let container = box.querySelector(':scope > #' + C.I);
+            if (!container) {
+                container = this.createContainer();
+                container.setAttribute('data-yd-screenshot-exclude', 'true');
+                window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(container, { toolId: TOOL_ID });
             }
+            this.normalizeLegacyLayout(box, container);
             if (state.activeTicketId === utils.ticketId()) this.active(state.activeValue);
         },
 
         removeButtons() {
-            document.getElementById(C.I)?.remove();
+            state.layoutBox?.classList.remove(C.NO_WRAP_CLASS);
+            state.layoutBox = null;
+            const container = document.getElementById(C.I);
+            container?.style.removeProperty('width');
+            container?.style.removeProperty('box-sizing');
+            container?.remove();
         },
 
         loading(value) {
@@ -486,7 +525,7 @@
             });
 
             state.observer = new MutationObserver(records => {
-                if (state.destroyed || !utils.isTicket() || document.getElementById(C.I)) return;
+                if (state.destroyed || !state.initialized || !utils.isTicket() || document.getElementById(C.I)) return;
                 const boxAdded = records.some(record => [...record.addedNodes].some(node =>
                     node.nodeType === Node.ELEMENT_NODE &&
                     (node.matches('.oe_button_box') || node.querySelector('.oe_button_box'))
@@ -504,6 +543,8 @@
             return true;
         },
 
+        screenshotBehavior: 'hide-only',
+        supportsPause: false,
         async suspend() {
             if (!state.initialized) return true;
             state.controller.abort();
@@ -523,6 +564,12 @@
             return this.init();
         },
 
+        async refresh() {
+            if (state.destroyed) return false;
+            ui.render();
+            return true;
+        },
+
         async destroy() {
             if (state.destroyed) return true;
 
@@ -534,8 +581,6 @@
 
             state.observer?.disconnect();
             state.observer = null;
-
-
             ui.destroy();
 
             return true;

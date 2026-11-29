@@ -976,9 +976,15 @@
                 color:#fff!important
             }
 
-            #ordered-systray-button i{
-                font-size:18px!important;
-                line-height:46px!important
+            #ordered-systray-button i.fa-solid{
+                display:inline-block!important;
+                width:14px!important;
+                height:14px!important;
+                font-family:"YD Font Awesome 6 Free",FontAwesome!important;
+                font-weight:900!important;
+                font-size:14px!important;
+                font-style:normal!important;
+                line-height:1!important
             }
 
             #ordered-counter{
@@ -1321,8 +1327,8 @@
                     <div id="ordered-logo">O</div>
 
                     <div id="ordered-name">
-                        <strong>ORDERED AUTOMATION</strong>
-                        <span>Ordered By WH</span>
+                        <strong>Ordered By Warehouse</strong>
+                        
                     </div>
                 </div>
 
@@ -1499,7 +1505,7 @@
             </div>
 
             <div id="ordered-footer">
-                YODAWY • ORDERED BY WH
+                YODAWY • ORDERED BY WAREHOUSE
             </div>
         `;
 
@@ -1650,14 +1656,10 @@
                     id="ordered-systray-button"
                     href="#"
                     role="button"
-                    title="Ordered By WH"
-                    aria-label="Ordered By WH"
+                    title="Ordered By Warehouse"
+                    aria-label="Ordered By Warehouse"
                 >
-                    <i
-                        class="yd-custom-icon fa fa-shopping-cart"
-                        role="img"
-                        aria-label="Ordered By WH"
-                    ></i>
+                    ${window.YODAWY_TOOL_ICONS.renderIconById(TOOL_ID)}
 
                     <span id="ordered-counter">
                         0

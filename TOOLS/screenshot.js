@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         SCREENSHOT
+// @name         Screenshot
 // @namespace    https://odoo.yodawy.com/
 // @version      1
 // @author       Mohamed Saleh
@@ -56,11 +56,11 @@ const showOverlay=onCancel=>{
     overlay.className='yd-screenshotshot-exclude';
     overlay.innerHTML=`
         <button id="yd-screenshot-overlay-cancel" type="button" title="Cancel Screenshot" aria-label="Cancel Screenshot">
-            <i class="yd-fa-icon fa-solid fa-xmark" aria-hidden="true"></i>
+            <i class="yd-fa-icon fa-solid fa-xmark"></i>
         </button>
         <div id="yd-screenshot-overlay-content">
             <div id="yd-screenshot-spinner">
-                <i class="yd-fa-icon fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                <i class="yd-fa-icon fa-solid fa-spinner fa-spin"></i>
             </div>
             <div id="yd-screenshot-overlay-text">Taking screenshot...</div>
         </div>
@@ -104,8 +104,8 @@ const addStyle=()=>{
         '#'+BUTTON_ID+'{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:rgba(255,255,255,.88)!important;cursor:pointer!important}\n'+
         '#'+BUTTON_ID+':hover{background:rgba(255,255,255,.08)!important;color:#fff!important}\n'+
         '#'+BUTTON_ID+':disabled{opacity:.55!important;cursor:wait!important}\n'+
-        '#'+BUTTON_ID+' i{font-size:18px!important}\n'+
-        '#'+BUTTON_ID+'.yd-screenshot-working i{animation:yd-screenshot-pulse .8s ease-in-out infinite alternate}\n'+
+        '#'+BUTTON_ID+' > svg.yd-tool-icon-svg{display:block!important;width:18px!important;height:18px!important;min-width:18px!important;max-width:18px!important;flex:0 0 18px!important;stroke:currentColor!important}\n'+
+        '#'+BUTTON_ID+'.yd-screenshot-working > svg.yd-tool-icon-svg{animation:yd-screenshot-pulse .8s ease-in-out infinite alternate}\n'+
         '@keyframes yd-screenshot-pulse{from{opacity:.45;transform:scale(.9)}to{opacity:1;transform:scale(1.08)}}\n'+
         '#'+OVERLAY_ID+'{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;background:rgba(0,0,0,.68)!important;backdrop-filter:blur(2px)!important;-webkit-backdrop-filter:blur(2px)!important;z-index:2147483646!important;display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;pointer-events:all!important;user-select:none!important}\n'+
         '#yd-screenshot-overlay-cancel{position:absolute!important;top:18px!important;right:22px!important;width:38px!important;height:38px!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.18)!important;color:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;transition:background .2s,transform .15s!important;z-index:2147483647!important}\n'+
@@ -415,7 +415,7 @@ const item=document.createElement('li');
 item.id=ITEM_ID;
 item.setAttribute('data-yd-screenshotshot-exclude','true');
 item.setAttribute('role','menuitem');
-item.innerHTML='<button id="'+BUTTON_ID+'" type="button" title="Clean Screenshot" aria-label="Clean Screenshot"><i class="yd-custom-icon yd-fa-icon fa-solid fa-camera" aria-hidden="true"></i></button>';
+item.innerHTML='<button id="'+BUTTON_ID+'" type="button" title="Screenshot" aria-label="Screenshot">'+window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')+'</button>';
 state.item=item;
 state.button=item.querySelector('button');
 state.button.addEventListener('click',handleClick,{signal:state.controller.signal});
@@ -424,7 +424,7 @@ const unregisterExclusion=window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?
 const instance={
     id:TOOL_ID,
     path:'TOOLS/screenshot.js',
-    icon:'fa-solid fa-camera',
+    icon:window.YODAWY_TOOL_ICONS.getIconClassById(TOOL_ID),
     screenshotBehavior:'hide-only',
     supportsPause:false,
     suspend(){

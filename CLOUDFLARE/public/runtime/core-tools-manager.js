@@ -23,6 +23,7 @@
         'TOOL-011',
         'TOOL-004',
         'TOOL-018',
+        'TOOL-020',
         'TOOL-012',
         'TOOL-008',
         'TOOL-001'
@@ -36,14 +37,81 @@
         return params.has('home') || (!params.has('action') && !params.has('model') && !params.has('view_type'));
     };
 
+    const getTicketTeamId = () => {
+        const params = getOdooHashParams();
+        const ticketId = Number(params.get('id') || 0);
+        const renderedIds = [...page.document.querySelectorAll('.o_form_view[data-res-id],.o_form_renderer[data-res-id],[data-oe-model="helpdesk.ticket"][data-oe-id]')]
+            .filter(node => !node.closest('.modal,.o_dialog'))
+            .map(node => Number(node.getAttribute('data-res-id') || node.getAttribute('data-oe-id') || 0))
+            .filter(Number.isSafeInteger);
+        if (ticketId && renderedIds.length && !renderedIds.includes(ticketId)) return 0;
+        const nodes = [...page.document.querySelectorAll('[name="team_id"]')].filter(node => !node.closest('.modal,.o_dialog'));
+        for (const node of nodes) {
+            const values = [
+                node.getAttribute('raw-value'),
+                node.getAttribute('data-id'),
+                node.getAttribute('data-value'),
+                node.querySelector('[raw-value]')?.getAttribute('raw-value'),
+                node.querySelector('[data-id]')?.getAttribute('data-id')
+            ];
+            for (const value of values) {
+                const text = String(value || '').trim();
+                const numeric = text.match(/^\s*\[?\s*(\d+)(?=\s*[,;\]])/) || text.match(/^\s*(\d+)\s*$/);
+                if (numeric) return Number(numeric[1]);
+                if (text.toLowerCase() === 'quotation station') return 69;
+            }
+            const label = String(node.querySelector('.o_field_many2one_selection')?.textContent || node.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (label === 'quotation station') return 69;
+            const match = label.match(/^(\d+)\s*-/);
+            if (match) return Number(match[1]);
+        }
+        return 0;
+    };
+
     const isQuotationStation = () => {
         if (page.location?.hostname?.toLowerCase() !== 'odoo.yodawy.com') return false;
         const params = getOdooHashParams();
-        return params.get('active_id') === '69' &&
+        if (params.get('model') !== 'helpdesk.ticket' || params.get('view_type') !== 'form') return false;
+        const quotationStationRoute = params.get('active_id') === '69' &&
             params.get('action') === '548' &&
-            params.get('menu_id') === '366' &&
+            params.get('menu_id') === '366';
+        if (quotationStationRoute) return true;
+        const contactTicketsRoute = /^\d+$/.test(params.get('active_id') || '') &&
+            params.get('action') === '542' &&
+            params.get('menu_id') === '320';
+        return contactTicketsRoute && getTicketTeamId() === 69;
+    };
+
+    let quotationTicketObserver = null;
+
+    const watchQuotationTicketRoute = () => {
+        quotationTicketObserver?.disconnect();
+        quotationTicketObserver = null;
+        const params = getOdooHashParams();
+        const contactTicketsRoute = page.location?.hostname?.toLowerCase() === 'odoo.yodawy.com' &&
+            params.get('action') === '542' &&
+            params.get('menu_id') === '320' &&
             params.get('model') === 'helpdesk.ticket' &&
-            params.get('view_type') === 'form';
+            params.get('view_type') === 'form' &&
+            /^\d+$/.test(params.get('active_id') || '');
+        if (!contactTicketsRoute) return;
+        const check = () => {
+            const teamId = getTicketTeamId();
+            if (!teamId) return false;
+            quotationTicketObserver?.disconnect();
+            quotationTicketObserver = null;
+            scheduleRouteSync();
+            return true;
+        };
+        if (check()) return;
+        quotationTicketObserver = new MutationObserver(check);
+        quotationTicketObserver.observe(page.document.body || page.document.documentElement, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['raw-value', 'data-id', 'data-value', 'data-oe-id', 'data-res-id']
+        });
     };
 
     const syncHomeToolVisibility = () => {
@@ -80,8 +148,15 @@
         });
     };
 
-    page.addEventListener('hashchange', scheduleRouteSync);
+    const handleRouteChange = () => {
+        syncHomeToolVisibility();
+        watchQuotationTicketRoute();
+        scheduleRouteSync();
+    };
+
+    page.addEventListener('hashchange', handleRouteChange);
     syncHomeToolVisibility();
+    watchQuotationTicketRoute();
 
     const createError = message => {
         const error = new Error(message);
@@ -1007,12 +1082,13 @@
     };
 
     // Unified Systray Burger Menu implementation
-    // Groups ORDERED (1st), NO ITEMS (2nd), and SCREENSHOT (3rd) into a single dropdown
+    // Groups ORDERED (1st), NO ITEMS (2nd), SCREENSHOT (3rd), and CREATE OM (4th) into a single dropdown
     const registeredLaunchers = new Map();
     const MENU_ENTRIES = Object.freeze([
-        Object.freeze({ toolId: 'TOOL-012', action: 'ordered', label: 'ORDERED BY WH', icon: 'fa-solid fa-cart-shopping', badgeId: 'yd-badge-ordered' }),
-        Object.freeze({ toolId: 'TOOL-008', action: 'noitems', label: 'NO ITEM NEED TO CHECK', icon: 'fa-solid fa-clipboard-check', badgeId: 'yd-badge-noitems' }),
-        Object.freeze({ toolId: 'TOOL-019', action: 'screenshot', label: 'SCREENSHOT', icon: 'fa-solid fa-camera' })
+        Object.freeze({ toolId: 'TOOL-012', action: 'ordered', label: 'ORDERED BY WH', badgeId: 'yd-badge-ordered' }),
+        Object.freeze({ toolId: 'TOOL-008', action: 'noitems', label: 'NO ITEM NEED TO CHECK', badgeId: 'yd-badge-noitems' }),
+        Object.freeze({ toolId: 'TOOL-019', action: 'screenshot', label: 'SCREENSHOT' }),
+        Object.freeze({ toolId: 'TOOL-020', action: 'create-om', label: 'CREATE OM' })
     ]);
     let updateSystrayBadgesFn = () => {};
 
@@ -1084,15 +1160,15 @@
 
                 #${MENU_ITEM_ID} {
                     position: relative !important;
-                    display: flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
-                    width: 42px !important;
+                    position: relative !important;
+                    display: block !important;
+                    float: left !important;
+                    width: auto !important;
+                    min-width: 0 !important;
                     height: 46px !important;
                     padding: 0 !important;
                     margin: 0 !important;
-                    flex: 0 0 42px !important;
-                    order: -990 !important;
+                    flex: 0 0 auto !important;
                 }
 
                 #${BUTTON_ID} {
@@ -1100,12 +1176,15 @@
                     display: flex !important;
                     align-items: center !important;
                     justify-content: center !important;
-                    width: 42px !important;
+                    width: auto !important;
+                    min-width: 34px !important;
                     height: 46px !important;
-                    padding: 0 !important;
+                    padding: 0 10px !important;
                     margin: 0 !important;
                     border: 0 !important;
                     border-radius: 0 !important;
+                    box-sizing: border-box !important;
+                    line-height: 46px !important;
                     background: transparent !important;
                     color: rgba(255, 255, 255, 0.9) !important;
                     cursor: pointer !important;
@@ -1151,10 +1230,10 @@
                     font-weight: 900 !important;
                     font-style: normal !important;
                     font-variant: normal !important;
-                    font-size: 19px !important;
+                    font-size: 14px !important;
                     line-height: 1 !important;
-                    width: 20px !important;
-                    height: 20px !important;
+                    width: 14px !important;
+                    height: 14px !important;
                     text-align: center !important;
                     color: inherit !important;
                     visibility: visible !important;
@@ -1212,27 +1291,36 @@
                     color: var(--yd-dropdown-hover-text) !important;
                 }
 
-                #${DROPDOWN_ID} .yd-tools-dropdown-item i.yd-fa-icon {
-                    display: inline-block !important;
-                    font-family: "YD Font Awesome 6 Free" !important;
-                    font-weight: 900 !important;
-                    font-style: normal !important;
-                    font-variant: normal !important;
-                    display: inline-flex !important;
-                    align-items: center !important;
-                    justify-content: center !important;
+                #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon {
+                    display: inline-grid !important;
+                    place-items: center !important;
                     width: 20px !important;
                     min-width: 20px !important;
                     height: 20px !important;
-                    font-size: 13px !important;
-                    line-height: 1 !important;
-                    text-align: center !important;
                     border-radius: 6px !important;
                     background: var(--yd-dropdown-icon-bg) !important;
                     color: var(--yd-dropdown-icon) !important;
                     flex: 0 0 20px !important;
                     visibility: visible !important;
                     opacity: 1 !important;
+                }
+
+                #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon svg {
+                    display: block !important;
+                    width: 14px !important;
+                    height: 14px !important;
+                    stroke: currentColor !important;
+                }
+
+                #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon > i.fa-solid {
+                    display: inline-block !important;
+                    width: 14px !important;
+                    height: 14px !important;
+                    font-family: "YD Font Awesome 6 Free" !important;
+                    font-weight: 900 !important;
+                    font-size: 14px !important;
+                    font-style: normal !important;
+                    line-height: 1 !important;
                 }
 
                 @keyframes yd-tools-dropdown-enter {
@@ -1274,7 +1362,9 @@
                 const launcher = registeredLaunchers.get(entry.toolId);
                 return typeof launcher?.launch === 'function';
             });
-            const signature = entries.map(entry => entry.toolId).join('|');
+            const signature = entries.map(entry =>
+                entry.toolId + ':' + page.YODAWY_TOOL_ICONS.getIconClassById(entry.toolId)
+            ).join('|');
 
             if (dropdown.dataset.itemsSignature !== signature) {
                 const fragment = document.createDocumentFragment();
@@ -1287,8 +1377,9 @@
                     button.setAttribute('role', 'menuitem');
                     button.setAttribute('aria-label', entry.label);
 
-                    const icon = document.createElement('i');
-                    icon.className = 'yd-fa-icon ' + entry.icon;
+                    const icon = document.createElement('span');
+                    icon.className = 'yd-tools-menu-icon';
+                    icon.innerHTML = page.YODAWY_TOOL_ICONS.renderIconById(entry.toolId, 14);
                     button.appendChild(icon);
 
                     const name = document.createElement('span');

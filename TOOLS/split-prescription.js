@@ -1259,6 +1259,9 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
 #${CONFIG.DIALOG_ID} .yds-button{flex:1}
 }
 @media(prefers-reduced-motion:reduce){#${CONFIG.DIALOG_ID} *{animation:none!important;transition:none!important}}
+#ydDirectSplitButton{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:4px!important;min-width:0!important;height:44px!important;padding:0 6px 0 0!important;color:#666!important;text-align:left!important;white-space:nowrap!important;background-color:transparent!important;opacity:.8!important;border-radius:0!important;margin-bottom:0!important;box-sizing:border-box!important}
+#ydDirectSplitButton > .yd-tool-icon-host{display:inline-flex!important;align-items:center!important;justify-content:center!important;position:static!important;inset:auto!important;transform:none!important;float:none!important;flex:0 0 22px!important;width:22px!important;min-width:22px!important;height:22px!important;margin:0!important;padding:0!important;color:inherit!important;font-style:normal!important;line-height:1!important}
+#ydDirectSplitButton > .yd-tool-icon-host > svg.yd-tool-icon-svg{display:block!important;position:static!important;inset:auto!important;transform:none!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;flex:0 0 18px!important;margin:0!important;padding:0!important;overflow:visible!important;stroke:currentColor!important}
         `;
         document.head.appendChild(style);
     }
@@ -1728,7 +1731,7 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
         button.type = 'button';
         button.className = 'btn oe_stat_button';
         button.title = 'Create split prescription directly';
-        button.innerHTML = '<i class="yd-fa-icon fa-solid fa-arrows-split-up-and-left fa-fw o_button_icon"></i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
+        button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg') + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
         button.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();

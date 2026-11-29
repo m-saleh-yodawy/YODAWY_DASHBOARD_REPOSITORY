@@ -6,10 +6,11 @@
       "name": "Confirmation Type",
       "description": "Add confirmation type controls to tickets.",
       "enabled": true,
-      "sha256": "d585d8d7e82e2d8302db783b5e3f0625c06fcbcc0574cb98a87a83b60846857b",
+      "sha256": "20aa4ab4bd4682378f85496afb1cd43ab00415d31dd7dfa6cfe8ecac476489aa",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-clipboard-check"
     },
     {
       "id": "TOOL-004",
@@ -17,10 +18,11 @@
       "name": "Limited Drug Table",
       "description": "Limited Drug Accordion with alternative pricing and Log Note actions",
       "enabled": true,
-      "sha256": "b71bfbe1106a7f45fa2e73780f48d376a5f85319a9b353a6b2f8397c1f914d23",
+      "sha256": "b86200fce78ff14f47515eceecd0813994bcfec3be4662d011d04190031daa5f",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-table-list"
     },
     {
       "id": "TOOL-006",
@@ -31,7 +33,8 @@
       "sha256": "70d5cd76d56ef51213d6f31f377711a5a8a4308bf6d79799db1dc46b165f0900",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-triangle-exclamation"
     },
     {
       "id": "TOOL-007",
@@ -42,13 +45,14 @@
       "sha256": "10f398c14e0f5c32e5c837fd02163959da692d1ab71bfb64b026709e293750cc",
       "matches": [
         "https://i-care.globemedegypt.com:8034/*"
-      ]
+      ],
+      "icon": "fa-solid fa-id-card"
     },
     {
       "id": "TOOL-008",
       "file": "no-items-automation.js",
       "name": "No Items Automation",
-      "icon": "fa-solid fa-clipboard-check",
+      "icon": "fa-solid fa-list-check",
       "description": "Find tickets with no items to check, capture evidence, and add log notes.",
       "enabled": true,
       "sha256": "c0bccdd5ed564c555f4168269f03c51e108b6b3574fc1b3b6e52396ff5ccb5bc",
@@ -65,7 +69,8 @@
       "sha256": "f72b89f4903f63fa0796b7e326c5b5daf31e694bc5612559b72c26f824aa0eae",
       "matches": [
         "https://odoo.yodawy.com/*"
-      ]
+      ],
+      "icon": "fa-solid fa-note-sticky"
     },
     {
       "id": "TOOL-011",
@@ -76,7 +81,8 @@
       "sha256": "1575ef0ba66f6ffb27bb2f0f6ca8b2fa047a106dd943efa7e1c060fe96fd5def",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-arrows-left-right"
     },
     {
       "id": "TOOL-012",
@@ -85,7 +91,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "480bca32b8f7ca0902ad1b3e06a6ed82532ee51ede62285b7a073c1aaeaac4a4",
+      "sha256": "3ed4460d29d2c1be2530fff40b5c6998dc933078d54e735dcb54c4b5dc8f37ad",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -97,7 +103,7 @@
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "affbd26bdf0adc34dc4532db10865e6cc7461c84adfcfa76b4b4ed5b4b3cdae7",
+      "sha256": "8e65b05c4c26cc65cdbd0c2a18a1425c23f78c65144b03d4871d9e23a2135ebe",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -111,7 +117,8 @@
       "sha256": "5324722dcf2735a8bf8c6458c37fed4646089f4d8bc06ae5415ecdf128cfb980",
       "matches": [
         "https://odoo.yodawy.com/*"
-      ]
+      ],
+      "icon": "fa-solid fa-file-medical"
     },
     {
       "id": "TOOL-016",
@@ -119,7 +126,8 @@
       "name": "Move Communication 2 (Retired)",
       "description": "Retired and replaced by Move Communication (TOOL-011).",
       "enabled": false,
-      "sha256": "a8e395993b3fecdd9f7d65689fada4dd9ee4db874d0d58cdeab41518ef15e5a7"
+      "sha256": "a8e395993b3fecdd9f7d65689fada4dd9ee4db874d0d58cdeab41518ef15e5a7",
+      "icon": "fa-solid fa-arrows-left-right"
     },
     {
       "id": "TOOL-018",
@@ -130,19 +138,32 @@
       "sha256": "cb786a4b567c5f6f2dea41f169a77b34613e40d14d7d840a2a5473d027dcd48f",
       "matches": [
         "https://odoo.yodawy.com/web*"
-      ]
+      ],
+      "icon": "fa-solid fa-arrows-split-up-and-left"
     },
     {
       "id": "TOOL-019",
       "file": "screenshot.js",
-      "name": "SCREENSHOT",
+      "name": "Screenshot",
       "icon": "fa-solid fa-camera",
       "description": "Capture and copy a clean screenshot with all active tools temporarily suspended.",
       "enabled": true,
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
-      "sha256": "3086304d88a1f67529549a59c317154c0ff9b4b73d4fd580236f1b25cd3f76ff"
+      "sha256": "7c83f5ae2d1377b06eef2fe22327c984dceaff59f1491b6482bfb7a7a4c91eab"
+    },
+    {
+      "id": "TOOL-020",
+      "file": "create-chronic-om.js",
+      "name": "Create OM",
+      "icon": "fa-solid fa-file-circle-plus",
+      "description": "Create an OM ticket in the native Odoo dialog from Quotation Station.",
+      "enabled": true,
+      "sha256": "18efe6e3ca7b1ad1f1154b8b1689ea2d7fb3819ed98d324deb254362734292a8",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ]
     }
   ]
 }
