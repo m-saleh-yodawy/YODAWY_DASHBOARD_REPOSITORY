@@ -536,7 +536,7 @@ function createUI(){
 #ms-stock-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex:0 0 62px!important;min-height:62px!important;padding:0 18px!important;border-bottom:1px solid #e8e4ea!important;background:#fff!important}
 #ms-stock-title{display:flex!important;align-items:center!important;gap:11px!important;min-width:0!important}
 #ms-stock-logo{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;flex:0 0 36px!important;border:1px solid #875a7b!important;border-radius:10px!important;background:#875a7b!important;color:#fff!important;font-size:15px!important}
-#ms-stock-logo .fa-solid,#ms-stock-search-icon .fa-solid,#ms-stock-search-scope .fa-solid,#ms-stock-close .fa-solid,.ms-stock-status-icon .fa-solid{font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-style:normal!important;line-height:1!important}
+#ms-stock-logo .fa-solid,#ms-stock-search-icon .fa-solid,#ms-stock-close .fa-solid,.ms-stock-status-icon .fa-solid{font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-style:normal!important;line-height:1!important}
 #ms-stock-name{display:flex!important;flex-direction:column!important;min-width:0!important;line-height:1.2!important}
 #ms-stock-name strong{overflow:hidden!important;color:#18181b!important;font-size:14px!important;font-weight:700!important;letter-spacing:-.01em!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 #ms-stock-name span{margin-top:4px!important;color:#71717a!important;font-size:10.5px!important;font-weight:500!important}
@@ -547,13 +547,13 @@ function createUI(){
 #ms-stock-close:hover{border-color:#d8c7d7!important;background:#f4eff2!important;color:#68465f!important}
 #ms-stock-body{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:12px!important;min-height:0!important;padding:14px!important;background:#f7f6f8!important}
 #ms-stock-form{flex:0 0 auto!important;margin:0!important;padding:0!important}
-#ms-stock-search-box{position:relative!important;display:flex!important;flex-direction:column!important;gap:10px!important;padding:12px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
-#ms-stock-search-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;min-width:0!important}
-#ms-stock-search-heading>div{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important}
-#ms-stock-search-heading strong{color:#18181b!important;font-size:12px!important;font-weight:700!important}
-#ms-stock-search-heading span{color:#71717a!important;font-size:10px!important;font-weight:500!important}
-#ms-stock-search-scope{display:inline-flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto!important;padding:5px 8px!important;border:1px solid #e6dce7!important;border-radius:7px!important;background:#f7f2f7!important;color:#68465f!important;font-size:9px!important;font-weight:700!important;letter-spacing:.035em!important;white-space:nowrap!important}
-#ms-stock-search-field{position:relative!important;display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important}
+#ms-stock-search-box{position:relative!important;display:flex!important;align-items:center!important;gap:0!important;padding:10px 12px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
+
+
+
+
+
+#ms-stock-search-field{position:relative!important;display:flex!important;flex:1 1 auto!important;align-items:center!important;gap:8px!important;width:100%!important;min-width:0!important}
 #ms-stock-search-icon{display:grid!important;place-items:center!important;width:18px!important;height:18px!important;flex:0 0 18px!important;color:#9b949f!important;font-size:13px!important}
 #ms-stock-input-wrap{position:relative!important;flex:1 1 auto!important;min-width:0!important}
 #ms-stock-input{display:block!important;width:100%!important;height:36px!important;min-height:36px!important;padding:0 11px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:8px!important;outline:0!important;background:#fff!important;color:#18181b!important;font-size:12px!important;font-weight:600!important;line-height:36px!important;box-shadow:none!important;appearance:none!important;-webkit-appearance:none!important;transition:border-color .15s,box-shadow .15s!important}
@@ -654,13 +654,6 @@ function createUI(){
     <div id="ms-stock-body">
         <form id="ms-stock-form" autocomplete="off" novalidate>
             <div id="ms-stock-search-box">
-                <div id="ms-stock-search-heading">
-                    <div>
-                        <strong>Find a product</strong>
-                        <span>Search by product name, HZB or barcode</span>
-                    </div>
-                    <span id="ms-stock-search-scope"><i class="fa-solid fa-warehouse"></i> 6 WAREHOUSES</span>
-                </div>
                 <div id="ms-stock-search-field">
                     <span id="ms-stock-search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
                     <div id="ms-stock-input-wrap">
@@ -770,7 +763,8 @@ function createUI(){
         const qtyStr=formatFetchQty(stock.quantity);
         const uomHTML=stock.uomName?` <span class="ms-stock-row-uom">${escapeHTML(stock.uomName)}</span>`:'';
         const oosHTML=stock.quantity<=0?'<span class="ms-stock-row-oos">Out of Stock</span>':'';
-        const breakdownHTML=stock.mode==='combined'
+        const locationHTML=stock.group==='Engy'?'':`<span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>`;
+        const breakdownHTML=stock.group==='Engy'?'':stock.mode==='combined'
             ?`<small class="ms-stock-row-breakdown">${escapeHTML(stock.locationName)}: ${escapeHTML(formatComponentQty(stock.ownQuantity))} + ${escapeHTML(stock.pairedLocationName)}: ${escapeHTML(formatComponentQty(stock.pairedQuantity))}</small>`
             :'';
 
@@ -778,7 +772,7 @@ function createUI(){
             <div class="ms-stock-row${stock.mode==='combined'?' combined':''}">
                 <div class="ms-stock-row-left">
                     <span class="ms-stock-row-badge ${stock.type.toLowerCase()}">${escapeHTML(stock.type.toUpperCase())}</span>
-                    <span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>
+                    ${locationHTML}
                 </div>
                 <div class="ms-stock-row-right">
                     <div class="ms-stock-row-qty${stock.quantity<=0?' oos':''}">${escapeHTML(qtyStr)}${uomHTML}${oosHTML}</div>
