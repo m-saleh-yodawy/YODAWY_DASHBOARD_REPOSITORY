@@ -799,7 +799,7 @@ style.textContent=`
 #noitems-footer{height:26px;display:flex;align-items:center;justify-content:center;border-top:1px solid #e6e6e6;background:#fafafa;color:#999;font-size:9px}
 #noitems-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important;order:-999!important}
 #noitems-systray-button{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important}
-#noitems-systray-button i{font-size:18px!important}
+#noitems-systray-button .yd-tool-icon-svg{width:18px!important;height:18px!important}
 #noitems-counter{position:absolute;top:6px;right:4px;min-width:14px;height:14px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#875A7B;color:#fff;font:700 8px/14px Arial,sans-serif;pointer-events:none}
 @media(max-width:600px){#noitems-panel{right:10px;bottom:10px;width:calc(100vw - 20px)}}
 `;
@@ -814,7 +814,7 @@ systray.setAttribute('role','menuitem');
 
 systray.innerHTML=`
 <button id="noitems-systray-button" type="button" title="No Items Automation" aria-label="No Items Automation">
-<i class="yd-custom-icon fa fa-camera"></i>
+${window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg')}
 <span id="noitems-counter">0</span>
 </button>
 `;

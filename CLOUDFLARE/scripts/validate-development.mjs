@@ -43,6 +43,7 @@ for (const relative of [
   "CORE/tools-manager.js",
   "CORE/module-loader.js",
   "CLOUDFLARE/public/runtime/core-tools-manager.js",
+  "CLOUDFLARE/public/runtime/tool-icons-engine.js",
   "CLOUDFLARE/public/runtime/core-module-loader.js",
   "CLOUDFLARE/public/runtime/dashboard-ui.js",
   "CLOUDFLARE/src/index.js"
@@ -58,9 +59,67 @@ for (const relative of ["CLOUDFLARE/migrations", "CLOUDFLARE/public", "CLOUDFLAR
   }
 }
 
+const toolIconEnginePath = path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js");
+const toolIconEngine = await fs.readFile(toolIconEnginePath, "utf8").catch(() => "");
+if (!toolIconEngine.includes("const getToolById = toolId =>") || !toolIconEngine.includes("YODAWY_TOOL_ICONS")) failures.push("Shared SVG tool icon engine is missing or invalid.");
+for (const relative of ["public/cloud-bootstrap.js", "public/bookmark-bootstrap.js"]) {
+  const source = await fs.readFile(path.join(cloudflareRoot, relative), "utf8").catch(() => "");
+  if (!source.includes("'tool-icons-engine.js'")) failures.push(relative + ": shared tool icon engine is not loaded.");
+}
+const dashboardSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
+const toolsManagerSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
+if (!dashboardSource.includes("renderMarkupById?.(tool?.id)")) failures.push("Dashboard UI does not use the shared SVG tool icon engine.");
+if (!toolsManagerSource.includes("renderIconById(entry.toolId, 14)")) failures.push("Odoo tools menu does not use the shared tool icon engine.");
+for (const tool of activeTools) {
+  const icon = String(tool.icon || "").split(/\s+/).find(value => value.startsWith("fa-") && !["fa-solid", "fa-regular", "fa-brands"].includes(value));
+  const nativeIcon = icon === "fa-cubes" || icon === "fa-cart-shopping";
+  if (!icon || (!nativeIcon && !toolIconEngine.includes("'" + icon + "':"))) failures.push(tool.id + ": shared icon mapping is missing.");
+}
+
+const iconEnginePath = path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js");
+const iconEngine = await fs.readFile(iconEnginePath, "utf8").catch(() => "");
+if (!iconEngine.includes("getIconClassById") || !iconEngine.includes("renderSvgById") || !iconEngine.includes("renderMarkupById")) failures.push("Shared tool icon engine is missing required manifest-based renderers.");
+for (const [toolId, file, marker] of [
+  ["TOOL-008", "no-items-automation.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-012", "ordered-by-warehouse.js", "renderIconById(TOOL_ID"],
+  ["TOOL-014", "stock-checker.js", "renderIconById(TOOL_ID"],
+  ["TOOL-018", "split-prescription.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-019", "screenshot.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-020", "create-chronic-om.js", "getIconClassById(TOOL_ID"]
+]) {
+  const source = await fs.readFile(path.join(toolsRoot, file), "utf8").catch(() => "");
+  if (!source.includes(marker)) failures.push(toolId + ": tool icon is not sourced from the shared manifest renderer.");
+}
+const workerSource = await fs.readFile(path.join(cloudflareRoot, "src", "index.js"), "utf8");
+if (workerSource.includes("TOOL_ICON_FALLBACKS")) failures.push("Worker contains a duplicate tool icon map.");
+
+const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8");
+const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
+const screenshotSource = await fs.readFile(path.join(toolsRoot, "screenshot.js"), "utf8");
+if (!splitSource.includes("yd-tool-icon-host") || !splitSource.includes("#ydDirectSplitButton > .yd-tool-icon-host > svg.yd-tool-icon-svg")) failures.push("Split Prescription SVG icon positioning is missing.");
+if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid")) failures.push("Stock Checker Font Awesome icon positioning is missing.");
+for (const [file, content] of [["tool-icons-engine.js", iconEngine], ["screenshot.js", screenshotSource]]) {
+  if (/aria-hidden\\s*=\\s*["']true["']/i.test(content)) failures.push(file + ": aria-hidden=true is not allowed on icons.");
+}
+
+const odooSystrayIconEngine = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js"), "utf8");
+if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || !odooSystrayIconEngine.includes("fontFamily:") || !odooSystrayIconEngine.includes("i.fa-solid.fa-cubes, i.fa-solid.fa-cart-shopping")) failures.push("Shared Odoo systray icon styling is missing.");
+const toolsManager = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
+if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 14px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
+
+const stockIcon = manifest.tools.find(tool => tool.id === "TOOL-014")?.icon;
+const orderedIcon = manifest.tools.find(tool => tool.id === "TOOL-012")?.icon;
+if (stockIcon !== "fa-solid fa-cubes") failures.push("Stock Checker must use fa-solid fa-cubes.");
+if (orderedIcon !== "fa-solid fa-cart-shopping") failures.push("Ordered By Warehouse must use fa-solid fa-cart-shopping.");
+if (!toolIconEngine.includes("const renderIconById =") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cubes'") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cart-shopping'")) failures.push("Stock and Ordered By Warehouse native Font Awesome renderer is missing.");
+const stockToolSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
+const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-warehouse.js"), "utf8");
+if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
+if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
 }
 
-process.stdout.write("Validated " + activeTools.length + " active tools and core Cloudflare runtime modules.\n");
+process.stdout.write("Validated " + activeTools.length + " active tools, shared SVG icons, and core Cloudflare runtime modules.\n");

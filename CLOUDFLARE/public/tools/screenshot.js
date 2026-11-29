@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         SCREENSHOT
+// @name         Screenshot
 // @namespace    https://odoo.yodawy.com/
 // @version      1
 // @author       Mohamed Saleh
@@ -415,7 +415,7 @@ const item=document.createElement('li');
 item.id=ITEM_ID;
 item.setAttribute('data-yd-screenshotshot-exclude','true');
 item.setAttribute('role','menuitem');
-item.innerHTML='<button id="'+BUTTON_ID+'" type="button" title="Clean Screenshot" aria-label="Clean Screenshot"><i class="yd-custom-icon yd-fa-icon fa-solid fa-camera" aria-hidden="true"></i></button>';
+item.innerHTML='<button id="'+BUTTON_ID+'" type="button" title="Screenshot" aria-label="Screenshot"><i class="yd-custom-icon yd-fa-icon fa-solid fa-camera" aria-hidden="true"></i></button>';
 state.item=item;
 state.button=item.querySelector('button');
 state.button.addEventListener('click',handleClick,{signal:state.controller.signal});
