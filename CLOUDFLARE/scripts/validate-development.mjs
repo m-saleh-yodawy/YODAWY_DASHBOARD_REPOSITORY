@@ -81,8 +81,8 @@ const iconEngine = await fs.readFile(iconEnginePath, "utf8").catch(() => "");
 if (!iconEngine.includes("getIconClassById") || !iconEngine.includes("renderSvgById") || !iconEngine.includes("renderMarkupById")) failures.push("Shared tool icon engine is missing required manifest-based renderers.");
 for (const [toolId, file, marker] of [
   ["TOOL-008", "no-items-automation.js", "renderSvgById(TOOL_ID"],
-  ["TOOL-012", "ordered-by-warehouse.js", "renderSvgById(TOOL_ID"],
-  ["TOOL-014", "stock-checker.js", "renderSvgById(TOOL_ID"],
+  ["TOOL-012", "ordered-by-warehouse.js", "renderIconById(TOOL_ID"],
+  ["TOOL-014", "stock-checker.js", "renderIconById(TOOL_ID"],
   ["TOOL-018", "split-prescription.js", "renderSvgById(TOOL_ID"],
   ["TOOL-019", "screenshot.js", "renderSvgById(TOOL_ID"],
   ["TOOL-020", "create-chronic-om.js", "getIconClassById(TOOL_ID"]
@@ -97,13 +97,13 @@ const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.j
 const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
 const screenshotSource = await fs.readFile(path.join(toolsRoot, "screenshot.js"), "utf8");
 if (!splitSource.includes("yd-tool-icon-host") || !splitSource.includes("#ydDirectSplitButton > .yd-tool-icon-host > svg.yd-tool-icon-svg")) failures.push("Split Prescription SVG icon positioning is missing.");
-if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>svg.yd-tool-icon-svg")) failures.push("Stock Checker SVG icon positioning is missing.");
+if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid")) failures.push("Stock Checker Font Awesome icon positioning is missing.");
 for (const [file, content] of [["tool-icons-engine.js", iconEngine], ["screenshot.js", screenshotSource]]) {
   if (/aria-hidden\\s*=\\s*["']true["']/i.test(content)) failures.push(file + ": aria-hidden=true is not allowed on icons.");
 }
 
 const odooSystrayIconEngine = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js"), "utf8");
-if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || !odooSystrayIconEngine.includes("font: 'normal normal normal 14px/1 FontAwesome'")) failures.push("Shared Odoo systray icon styling is missing.");
+if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || !odooSystrayIconEngine.includes("fontFamily:") || !odooSystrayIconEngine.includes("i.fa-solid.fa-cubes, i.fa-solid.fa-cart-shopping")) failures.push("Shared Odoo systray icon styling is missing.");
 const toolsManager = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
 if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 14px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
 
