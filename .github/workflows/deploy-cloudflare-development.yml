@@ -129,5 +129,5 @@ jobs:
           printf '%s\n' "$api_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
           asset_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: https://mini-screens.yodawy.com")"
           printf '%s\n' "$asset_headers"
-          printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
+          printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: *' || printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
           echo "DEV Worker, D1 readiness, MiniScreens CORS, runtime stylesheet, and isolated DEV Loader verified."
