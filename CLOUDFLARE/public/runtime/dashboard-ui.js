@@ -33,6 +33,7 @@
     let context = null;
     let rootElement = null;
     let launcherItem = null;
+    let miniScreensLauncherItem = null;
     let launcherObserver = null;
     let launcherObserverTarget = null;
     let portalAccounts = null;
@@ -203,10 +204,53 @@
         return response?.data ?? response;
     };
 
+    const getMiniScreensUserButton = () => {
+        const candidates = [...document.querySelectorAll('button')].filter(button => {
+            if (button.id === 'yd-miniscreens-dashboard-launcher' || button.closest('#yd-dashboard-root')) return false;
+            const rect = button.getBoundingClientRect();
+            const label = String(button.innerText || button.textContent || '').trim();
+            return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top < 80 &&
+                rect.right > page.innerWidth - 230 && label.length > 1 && label.length <= 80;
+        });
+        return candidates.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0] || null;
+    };
+
+    const mountMiniScreensLauncher = () => {
+        const userButton = getMiniScreensUserButton();
+        if (!userButton?.parentElement) return false;
+        if (!miniScreensLauncherItem) {
+            const button = document.createElement('button');
+            button.id = 'yd-miniscreens-dashboard-launcher';
+            button.type = 'button';
+            button.textContent = 'Dashboard';
+            button.title = 'Open Yodawy Dashboard';
+            button.setAttribute('aria-label', 'Open Yodawy Dashboard');
+            button.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;appearance:none;border:0;border-radius:6px;background:transparent;color:#2875a8;font:600 12px/1.2 inherit;padding:6px 10px;margin:0 8px 0 0;white-space:nowrap;cursor:pointer;vertical-align:middle';
+            button.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!context) return;
+                isOpen = !isOpen;
+                profileOpen = false;
+                render();
+            });
+            globalExclusionRegister(button);
+            miniScreensLauncherItem = button;
+        }
+        if (miniScreensLauncherItem.parentElement !== userButton.parentElement || miniScreensLauncherItem.nextElementSibling !== userButton) {
+            userButton.parentElement.insertBefore(miniScreensLauncherItem, userButton);
+        }
+        return true;
+    };
+
     const mountLauncher = () => {
-        if (page.location?.hostname?.toLowerCase() !== 'odoo.yodawy.com') {
+        const host = page.location?.hostname?.toLowerCase();
+        if (host === 'mini-screens.yodawy.com') return mountMiniScreensLauncher();
+        if (host !== 'odoo.yodawy.com') {
             launcherItem?.remove();
             launcherItem = null;
+            miniScreensLauncherItem?.remove();
+            miniScreensLauncherItem = null;
             return false;
         }
         const menu = document.querySelector('.o_main_navbar ul.o_menu_sections[role="menu"]');
@@ -248,27 +292,38 @@
     };
 
     const watchLauncher = () => {
-        if (page.location?.hostname?.toLowerCase() !== 'odoo.yodawy.com') {
+        const host = page.location?.hostname?.toLowerCase();
+        if (host === 'mini-screens.yodawy.com') {
+            const target = document.body || document.documentElement;
+            if (!target) return false;
+            if (launcherObserverTarget !== target) {
+                launcherObserver?.disconnect();
+                launcherObserver = new MutationObserver(() => mountLauncher());
+                launcherObserver.observe(target, { childList: true, subtree: true });
+                launcherObserverTarget = target;
+            }
+            return mountLauncher();
+        }
+        if (host !== 'odoo.yodawy.com') {
             launcherObserver?.disconnect();
             launcherObserver = null;
             launcherObserverTarget = null;
             launcherItem?.remove();
             launcherItem = null;
+            miniScreensLauncherItem?.remove();
+            miniScreensLauncherItem = null;
             return false;
         }
         const navbar = document.querySelector('.o_main_navbar');
         if (!navbar) return false;
         if (launcherObserverTarget !== navbar) {
             launcherObserver?.disconnect();
-            launcherObserver = new MutationObserver(() => {
-                mountLauncher();
-            });
+            launcherObserver = new MutationObserver(() => mountLauncher());
             launcherObserver.observe(navbar, { childList: true, subtree: true });
             launcherObserverTarget = navbar;
         }
         return mountLauncher();
     };
-
     const ROLE_ACCESS = Object.freeze({
         USER: Object.freeze({
             pages: Object.freeze(['tools', 'overview', 'announcements', 'accounts', 'account']),
@@ -328,12 +383,32 @@
 
     const getVisibilityUsers = () => getUsers().filter(user => String(user.role || 'USER').trim().toUpperCase() !== 'SUPER_ADMIN');
 
+    const matchesCurrentPage = tool => {
+        const href = String(page.location?.href || '').toLowerCase();
+        if (!href || !Array.isArray(tool?.matches)) return false;
+        return tool.matches.some(pattern => {
+            const value = String(pattern || '').trim().toLowerCase();
+            if (!value) return false;
+            const parts = value.split('*');
+            let position = 0;
+            for (let index = 0; index < parts.length; index++) {
+                const found = href.indexOf(parts[index], position);
+                if (found < 0 || (!index && found !== 0)) return false;
+                position = found + parts[index].length;
+            }
+            return value.endsWith('*') || position === href.length;
+        });
+    };
+
     const getTools = () => {
         try {
             const tools = context.tools?.getManifest?.() || [];
-            const visible = context.userRole === 'ADMIN'
-                ? context.visibility?.getVisibleTools?.(tools) || []
+            const platformTools = page.location?.hostname?.toLowerCase() === 'mini-screens.yodawy.com'
+                ? tools.filter(matchesCurrentPage)
                 : tools;
+            const visible = context.userRole === 'ADMIN'
+                ? context.visibility?.getVisibleTools?.(platformTools) || []
+                : platformTools;
             return [...visible].sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true, sensitivity: 'base' }));
         } catch { return []; }
     };
@@ -3385,7 +3460,8 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const navItems = () => {
         const access = getRoleAccess();
-        const items = [['tools', 'fa-solid fa-toolbox', 'Tools'], ['overview', 'fa-solid fa-chart-pie', 'Overview'], ['announcements', 'fa-solid fa-bullhorn', 'Announcements'], ['accounts', 'fa-solid fa-globe', 'Portals']];
+        const items = [['tools', 'fa-solid fa-toolbox', 'Tools'], ['overview', 'fa-solid fa-chart-pie', 'Overview'], ['announcements', 'fa-solid fa-bullhorn', 'Announcements']];
+        if (page.location?.hostname?.toLowerCase() !== 'mini-screens.yodawy.com') items.push(['accounts', 'fa-solid fa-globe', 'Portals']);
         if (access.canManageUsers) items.push(['users', 'fa-solid fa-users', 'Users']);
         if (access.canManageUserPermissions || access.canManageSharedTools) items.push(['permissions', 'fa-solid fa-sliders', 'User Permissions']);
         if (access.canManageVisibility) items.push(['visibility', 'fa-solid fa-eye', 'Visibility']);
@@ -4101,7 +4177,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const renderPage = () => {
         const access = getRoleAccess();
-        if (!access.pages.includes(activePage)) activePage = 'tools';
+        if (!access.pages.includes(activePage) || (page.location?.hostname?.toLowerCase() === 'mini-screens.yodawy.com' && activePage === 'accounts')) activePage = 'tools';
         const pages = {
             overview: renderOverview,
             tools: renderTools,
@@ -5784,7 +5860,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 return true;
             }
         }
-        loadPortalAccounts();
+        if (page.location?.hostname?.toLowerCase() !== 'mini-screens.yodawy.com') loadPortalAccounts();
         const uiState = options.uiState && typeof options.uiState === 'object' ? options.uiState : {};
         const defaultPage = context.settings?.getSettings?.()?.startPage;
         const requestedPage = String(uiState.activePage || '');
@@ -5839,6 +5915,8 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         launcherObserverTarget = null;
         launcherItem?.remove();
         launcherItem = null;
+        miniScreensLauncherItem?.remove();
+        miniScreensLauncherItem = null;
         rootElement?.remove();
         if (document.getElementById(CONFIG.STYLE_ID)) document.getElementById(CONFIG.STYLE_ID).remove();
         rootElement = null;

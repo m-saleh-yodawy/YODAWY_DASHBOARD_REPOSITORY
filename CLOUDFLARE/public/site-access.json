@@ -31,6 +31,16 @@
       "paths": [
         "/*"
       ]
+    },
+    {
+      "host": "mini-screens.yodawy.com",
+      "enabled": true,
+      "protocols": [
+        "https:"
+      ],
+      "paths": [
+        "/*"
+      ]
     }
   ]
 }
