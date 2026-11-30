@@ -78,7 +78,7 @@ const readSiteAccessConfig = async (request, env) => {
       if (typeof value.enabled === "boolean" && Array.isArray(value.sites)) return {
         version: 1,
         enabled: value.enabled,
-        sites: value.sites.map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 }))
+        sites: value.sites.filter(site => site.host === "odoo.yodawy.com").map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 }))
       };
     } catch {}
   }
