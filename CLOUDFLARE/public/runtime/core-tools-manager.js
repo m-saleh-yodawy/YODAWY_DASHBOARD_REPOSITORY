@@ -234,6 +234,7 @@
             const name = String(tool.name || '').trim();
             const path = normalizePath(tool.path || tool.file);
             const icon = typeof tool.icon === 'string' ? tool.icon.trim() : '';
+            const category = String(tool.category || 'OTHER TOOLS').trim().toUpperCase();
             const sha256 = normalizeHash(tool.sha256);
             const matches = Array.isArray(tool.matches)
                 ? [...new Set(tool.matches.map(value => String(value || '').trim()).filter(Boolean))]
@@ -256,6 +257,7 @@
                 name,
                 path,
                 icon,
+                category,
                 sha256,
                 matches: Object.freeze(matches)
             });

@@ -1665,8 +1665,10 @@ body > .yd-modal-backdrop .yd-message-icon.success, #yd-dashboard-root .yd-messa
     vertical-align: middle;
 }
 
+#yd-dashboard-root .yd-tool-category-section + .yd-tool-category-section { margin-top: 16px; }
+#yd-dashboard-root .yd-tool-category-title { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 900; letter-spacing: .7px; text-transform: uppercase; }
 #yd-dashboard-root .yd-tool-accordion-list {
-    padding-bottom: 20px;
+    padding-bottom: 12px;
 }
 
 #yd-dashboard-root .yd-accordion-list,
@@ -3642,7 +3644,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         const userId = context.userId || context.user?.id;
         const permittedCount = isSuperAdmin ? 0 : visibleTools.filter(tool => context.permissions?.canUse?.(userId, tool.id) === true).length;
         const onCount = visibleTools.filter(tool => (isSuperAdmin || context.permissions?.canUse?.(userId, tool.id) === true) && context.settings?.isEnabled?.(tool.id) === true).length;
-        const items = visibleTools.map(tool => {
+        const renderTool = tool => {
             const id = String(tool.id || '').trim();
             const allowed = isSuperAdmin || context.permissions?.canUse?.(userId, id) === true;
             const storedEnabled = allowed && context.settings?.isEnabled?.(id) === true;
@@ -3655,13 +3657,20 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 '<summary><span class="yd-tool-accordion-main">' + iconMarkup + '<span class="yd-tool-accordion-copy"><strong><span>' + escapeHTML(tool.name) + '</span></strong><small>' + escapeHTML(id) + '</small></span></span>' +
                 '<span class="yd-tool-accordion-actions">' + status + '<button type="button" class="yd-switch ' + (enabled ? 'on' : '') + (pending ? ' is-loading' : '') + '" data-action="toggle-my-tool" data-tool="' + escapeHTML(id) + '" data-enabled="' + String(enabled) + '" ' + (allowed && !pending ? '' : 'disabled') + ' role="switch" aria-checked="' + String(enabled) + '" aria-label="Toggle ' + escapeHTML(tool.name) + '"><span class="yd-switch-knob"></span></button></span></summary>' +
                 '<div class="yd-tool-accordion-body">' + (id === 'TOOL-003' ? renderSplitAccountSettings(context.settings?.getSettings?.() || {}) : '<div class="yd-tool-settings-placeholder"><span class="yd-settings-placeholder-icon"><i class="yd-fa-icon fa-solid fa-sliders"></i></span><span><strong>User Settings</strong><small>No additional settings are available.</small></span></div>') + '</div></details>';
-        }).join('');
+        };
+        const grouped = new Map();
+        visibleTools.forEach(tool => {
+            const category = String(tool.category || 'OTHER TOOLS').trim().toUpperCase() || 'OTHER TOOLS';
+            if (!grouped.has(category)) grouped.set(category, []);
+            grouped.get(category).push(tool);
+        });
+        const categories = [...grouped.entries()].sort(([a], [b]) => a === 'APPROVAL TOOLS' ? -1 : b === 'APPROVAL TOOLS' ? 1 : a.localeCompare(b));
+        const items = categories.map(([category, tools]) => '<section class="yd-tool-category-section"><h3 class="yd-tool-category-title">' + escapeHTML(category) + '</h3><div class="yd-tool-accordion-list">' + tools.map(renderTool).join('') + '</div></section>').join('');
         return '<section class="yd-welcome"><div><h1>Tools</h1><p>' + (isSuperAdmin ? 'Manage your personal tools and their availability.' : 'Expand a tool to access its personal settings and control its status.') + '</p></div></section>' +
             '<div class="yd-toolbar"><input class="yd-search" id="yd-tool-search" placeholder="Search tools by name or ID"></div>' +
-            '<div class="yd-tool-accordion-list">' + (items || '<div class="yd-card yd-empty">No tools available.</div>') + '</div>' +
+            '<div class="yd-tool-groups">' + (items || '<div class="yd-card yd-empty">No tools available.</div>') + '</div>' +
             '<div class="yd-tool-summary"><span>' + visibleTools.length + ' Tools</span><span>' + permittedCount + ' Permitted</span><span>' + onCount + ' Enabled</span></div>';
     };
-
     const editActionIcon = '<i class="yd-fa-icon fa-solid fa-pen-to-square"></i>';
     const deleteActionIcon = '<i class="yd-fa-icon fa-regular fa-trash-can"></i>';
     const viewPasswordActionIcon = '<i class="yd-fa-icon fa-solid fa-eye"></i>';
@@ -5779,6 +5788,9 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 const query = event.target.value.toLowerCase();
                 root.querySelectorAll('tbody tr, .yd-tool-accordion-item').forEach(row => {
                     row.hidden = !row.textContent.toLowerCase().includes(query);
+                });
+                if (event.target.id === 'yd-tool-search') root.querySelectorAll('.yd-tool-category-section').forEach(section => {
+                    section.hidden = !section.querySelector('.yd-tool-accordion-item:not([hidden])');
                 });
             } else if (event.target.matches('.yd-permission-search')) {
                 const body = event.target.closest('.yd-accordion-body');

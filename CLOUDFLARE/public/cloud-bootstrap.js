@@ -1,9 +1,18 @@
 return (async function (PAGE, STORE) {
     'use strict';
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
+    const sharedStore = Object.freeze({
+        get: async (key, fallback = null) => await STORE.get(key, fallback),
+        set: async (key, value) => await STORE.set(key, value),
+        remove: async key => await STORE.remove(key),
+        list: async () => await STORE.list(),
+        listen: (key, callback) => STORE.listen(key, callback),
+        unlisten: listenerId => STORE.unlisten(listenerId)
+    });
+    Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261129-native-fontawesome-stock-cart-v25';
+    const ASSET_VERSION = '20261130-nicedeer-shared-store-v26';
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;

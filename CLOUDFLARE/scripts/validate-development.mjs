@@ -119,9 +119,31 @@ if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.i
 if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
 
 const developmentPreparation = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
-if (!developmentPreparation.includes('const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com"]')) failures.push("DEV CORS allowlist must include the MiniScreens origin.");
+if (!developmentPreparation.includes('const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com", "https://nicedeer.net"]')) failures.push("DEV CORS allowlist must include both MiniScreens and NiceDeer.");
 const developmentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");
 if (!developmentWorkflow.includes("preflight_headers") || !developmentWorkflow.includes("runtime/fa-icons.css") || !developmentWorkflow.includes("access-control-allow-origin: https://mini-screens.yodawy.com") || !developmentWorkflow.includes("access-control-allow-origin: *")) failures.push("DEV deployment must verify MiniScreens API preflight and anonymous runtime stylesheet CORS.");
+const approvalTools = manifest.tools.filter(tool => ["TOOL-021", "TOOL-022"].includes(tool.id));
+if (approvalTools.length !== 2 || approvalTools.some(tool => tool.category !== "APPROVAL TOOLS")) failures.push("NiceDeer tools must be registered under APPROVAL TOOLS.");
+if (!dashboardSource.includes("yd-tool-category-section") || !dashboardSource.includes("tool.category")) failures.push("Dashboard Tools view does not render categories.");
+const directApprovalSource = await fs.readFile(path.join(toolsRoot, "nicedeer-direct-approval.js"), "utf8");
+const receiptBridgeSource = await fs.readFile(path.join(toolsRoot, "nicedeer-receipt-bridge.js"), "utf8");
+const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
+const cloudBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"), "utf8");
+if (!directApprovalSource.includes("YODAWY_SHARED_STORE") || /\bGM_/.test(directApprovalSource)) failures.push("NiceDeer Direct Approval must use the shared Tampermonkey storage bridge.");
+if (!receiptBridgeSource.includes("YODAWY_SHARED_STORE") || /\bGM_/.test(receiptBridgeSource)) failures.push("NiceDeer Receipt Bridge must use the shared Tampermonkey storage bridge.");
+for (const grant of ["GM_listValues", "GM_addValueChangeListener", "GM_removeValueChangeListener"]) if (!loaderSource.includes("// @grant        " + grant)) failures.push("Tampermonkey Loader is missing " + grant + ".");
+if (!loaderSource.includes("listen:GM_addValueChangeListener") || !loaderSource.includes("unlisten:GM_removeValueChangeListener") || !cloudBootstrapSource.includes("YODAWY_SHARED_STORE")) failures.push("Shared cross-domain Tampermonkey storage bridge is incomplete.");
+if (!toolIconEngine.includes("'fa-user-check':") || !toolIconEngine.includes("'fa-file-pdf':")) failures.push("NiceDeer approval tool icons are missing.");
+if (!developmentPreparation.includes('const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com", "https://nicedeer.net"]')) failures.push("DEV CORS allowlist must include both MiniScreens and NiceDeer.");
+if (!developmentPreparation.includes("https://nicedeer.net/*") || !developmentPreparation.includes("nicedeer.net")) failures.push("DEV Loader and isolated site-access build must include NiceDeer.");
+const productionSiteAccess = JSON.parse(await fs.readFile(path.join(cloudflareRoot, "public", "site-access.json"), "utf8"));
+if (productionSiteAccess.sites.some(site => site.host === "nicedeer.net")) failures.push("Production site-access.json must not enable NiceDeer.");
+if (!workerSource.includes('"https://mini-screens.yodawy.com", "https://nicedeer.net"')) failures.push("Worker CORS must include NiceDeer only under DEVELOPMENT.");
+if (!workerSource.includes("addDevelopmentSites")) failures.push("DEV NiceDeer site access must be enforced by the Worker even when D1 site settings already exist.");
+const categoryMigration = await fs.readFile(path.join(cloudflareRoot, "migrations", "0026_tool_categories.sql"), "utf8");
+if (!categoryMigration.includes("ALTER TABLE tools ADD COLUMN category") || !categoryMigration.includes("APPROVAL TOOLS")) failures.push("Tool category migration is missing or invalid.");
+if (!developmentWorkflow.includes("access-control-allow-origin: https://nicedeer.net") || !developmentWorkflow.includes("nicedeer.net/*")) failures.push("DEV deployment must verify NiceDeer CORS and Loader access.");
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

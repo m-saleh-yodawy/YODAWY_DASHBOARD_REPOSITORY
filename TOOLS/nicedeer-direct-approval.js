@@ -1,0 +1,380 @@
+// ==UserScript==
+// @name         NiceDeer Direct Approval
+// @namespace    https://mini-screens.yodawy.com/
+// @version      1
+// @author       Mohamed Saleh
+// @description  Find and verify MiniScreens beneficiaries in NiceDeer.
+// @match        https://mini-screens.yodawy.com/approval-task-view/*
+// @match        https://nicedeer.net/Account/Login*
+// @match        https://nicedeer.net/Apps/NewPharmacy/Beneficiary/Search*
+// @run-at       document-start
+// ==/UserScript==
+
+(async () => {
+    'use strict';
+
+    const TOOL_ID = 'TOOL-021';
+    const sharedStore = window.YODAWY_SHARED_STORE;
+    if (!sharedStore || typeof sharedStore.get !== 'function' || typeof sharedStore.set !== 'function' || typeof sharedStore.remove !== 'function' || typeof sharedStore.list !== 'function' || typeof sharedStore.listen !== 'function' || typeof sharedStore.unlisten !== 'function') {
+        throw new Error('YODAWY shared Tampermonkey storage is unavailable.');
+    }
+    const registry = window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
+    if (registry[TOOL_ID]) return;
+    if (document.getElementById('yd-open-nice-deer-wrap')) throw new Error('A standalone NiceDeer Direct Approval script is already running. Disable it before using the Dashboard tool.');
+    let destroyed = false;
+    const cleanups = [];
+    let destroyTask = null;
+    const registerCleanup = cleanup => {
+        if (destroyed) Promise.resolve().then(cleanup).catch(() => {});
+        else cleanups.push(cleanup);
+    };
+    let instance;
+    instance = {
+        destroy: async () => {
+            if (destroyTask) return destroyTask;
+            destroyed = true;
+            destroyTask = (async () => {
+                for (const cleanup of cleanups.splice(0).reverse()) {
+                    try { await cleanup(); } catch {}
+                }
+                if (registry[TOOL_ID] === instance) delete registry[TOOL_ID];
+                return true;
+            })();
+            return destroyTask;
+        }
+    };
+    registry[TOOL_ID] = instance;
+
+    const ND = 'https://nicedeer.net';
+    const LOGIN = `${ND}/Account/Login`;
+    const SWITCH_DOMAIN = `${ND}/Account/SwitchDomain?UserDefaultDomain=6`;
+    const SEARCH = `${ND}/Apps/NewPharmacy/Beneficiary/Search`;
+    const KEY = 'yd_nice_deer_pending_approval';
+    const TAB = 'YODAWY_NICE_DEER_SESSION';
+    const isNiceDeer = location.hostname === 'nicedeer.net';
+    const path = location.pathname.toLowerCase();
+    const isLogin = path.includes('/account/login');
+    const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
+    const normalizeDigits = value => String(value || '').replace(/\D/g, '');
+
+    let hiddenStyle;
+
+    const hideLogin = () => {
+        if (!isLogin || hiddenStyle || !document.documentElement) return;
+        hiddenStyle = document.createElement('style');
+        hiddenStyle.textContent = 'html{visibility:hidden!important}';
+        document.documentElement.appendChild(hiddenStyle);
+    };
+
+    const showLogin = () => {
+        hiddenStyle?.remove();
+        hiddenStyle = null;
+    };
+
+    registerCleanup(showLogin);
+
+    const ready = async () => {
+        if (document.readyState !== 'loading') return;
+        await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    };
+
+    const waitFor = async (fn, timeout = 20000, interval = 250) => {
+        const end = Date.now() + timeout;
+
+        while (Date.now() < end && !destroyed) {
+            const value = await fn();
+            if (value) return value;
+            await new Promise(resolve => setTimeout(resolve, interval));
+        }
+
+        return null;
+    };
+
+    const notify = async message => {
+        await ready();
+        if (!document.body) return;
+
+        let toast = document.getElementById('yd-nd-toast');
+
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'yd-nd-toast';
+
+            Object.assign(toast.style, {
+                position: 'fixed',
+                top: '18px',
+                right: '20px',
+                zIndex: '9999999',
+                background: '#20242c',
+                color: '#fff',
+                padding: '13px 18px',
+                borderRadius: '9px',
+                font: '13px Arial',
+                boxShadow: '0 5px 20px #0004',
+                maxWidth: '380px',
+                whiteSpace: 'pre-wrap'
+            });
+
+            document.body.appendChild(toast);
+        }
+
+        toast.textContent = message;
+        toast.style.display = 'block';
+    };
+
+    const getTaskData = () => {
+        const root = document.querySelector('div.flex.flex-col.px-4.py-4');
+
+        if (!root) throw new Error('Approval details container was not found.');
+
+        const getValue = label => {
+            const element = [...root.querySelectorAll('span.text-gray-600')]
+                .find(node => normalize(node.textContent) === normalize(label));
+
+            const row = element?.closest('div.flex');
+
+            return [...(row?.children || [])]
+                .find(node => node !== element && node.matches('span'))
+                ?.textContent.trim().replace(/\s+/g, ' ') || '';
+        };
+
+        const payer = getValue('Payer');
+        const reference = getValue('Sec. Reference') || getValue('Reference') || getValue('Partner Card');
+
+        if (!payer) throw new Error('Payer was not found.');
+        if (!/^\d{5,20}$/.test(reference)) throw new Error('Valid patient Reference was not found.');
+
+        return { payer, reference };
+    };
+
+    const getSearchResultCard = () => {
+        const label = [...document.querySelectorAll('.ColumnToRowTablet > label')]
+            .find(node => normalize(node.textContent).replace(/:$/, '') === 'cardno');
+
+        return normalizeDigits(
+            label?.parentElement?.querySelector('label.NDClaimIDResult')?.textContent
+        );
+    };
+
+    if (isNiceDeer) {
+        if (isLogin) hideLogin();
+
+        const pending = await sharedStore.get(KEY, null);
+
+        if (!pending) {
+            showLogin();
+            return;
+        }
+
+        if (isLogin) {
+            if (pending.stage === 'start') {
+                await sharedStore.set(KEY, { ...pending, stage: 'checking' });
+                location.replace(SWITCH_DOMAIN);
+                return;
+            }
+
+            showLogin();
+            await notify('Nice Deer login is required. Log in manually to continue.');
+            return;
+        }
+
+        if (path.includes('/claim/openclaim')) return;
+        if (!path.includes('/beneficiary/search')) return;
+
+        await ready();
+
+        try {
+            if (Date.now() - pending.createdAt > 15 * 60 * 1000) {
+                await sharedStore.remove(KEY);
+                throw new Error('Request expired. Return to Mini Screens and try again.');
+            }
+
+            if (pending.stage === 'submitted') {
+                const expectedReference = normalizeDigits(pending.reference);
+
+                const matched = await waitFor(() => {
+                    const actualCard = getSearchResultCard();
+
+                    return actualCard && actualCard === expectedReference
+                        ? actualCard
+                        : null;
+                }, 25000, 300);
+
+                await sharedStore.remove(KEY);
+
+                if (!matched) {
+                    throw new Error('Search completed, but the beneficiary Card Number could not be verified. The page was left unchanged.');
+                }
+
+                await notify(
+                    `Patient found successfully.\n` +
+                    `Payer: ${pending.payer}\n` +
+                    `Card No: ${matched}\n\n` +
+                    `Select the required Pre-Approval manually.\n` +
+                    `Automatic approval opening is disabled.`
+                );
+
+                return;
+            }
+
+            const form = document.querySelector('#searchForm');
+            const payerSelect = form?.querySelector('#payerId[name="PayerId"]');
+            const searchCode = form?.querySelector('#SearchCode[name="SearchCode"]');
+            const beneficiaryId = form?.querySelector('#BeneficiaryId[name="BeneficiaryId"]');
+            const vcn = form?.querySelector('#VCN[name="VCN"]');
+
+            if (!form || !payerSelect || !searchCode) {
+                throw new Error('Original Nice Deer search form was not found.');
+            }
+
+            const payerKey = normalize(pending.payer);
+            const options = [...payerSelect.options].filter(option => option.value);
+
+            let payerOption = options.find(option =>
+                normalize(option.textContent) === payerKey
+            );
+
+            if (!payerOption) {
+                const matches = options.filter(option =>
+                    normalize(option.textContent).includes(payerKey) ||
+                    payerKey.includes(normalize(option.textContent))
+                );
+
+                if (matches.length === 1) payerOption = matches[0];
+            }
+
+            if (!payerOption) {
+                throw new Error(`Payer not found: ${pending.payer}`);
+            }
+
+            payerSelect.value = payerOption.value;
+            searchCode.value = pending.reference;
+
+            if (beneficiaryId) beneficiaryId.value = '';
+
+            if (vcn) {
+                vcn.value = '';
+                vcn.disabled = false;
+            }
+
+            form.method = 'post';
+            form.action = SEARCH;
+
+            await sharedStore.set(KEY, { ...pending, stage: 'submitted' });
+
+            await notify(`Searching ${payerOption.textContent.trim()} | ${pending.reference}`);
+
+            HTMLFormElement.prototype.submit.call(form);
+
+        } catch (error) {
+            await sharedStore.remove(KEY);
+            showLogin();
+            await notify(error.message || 'Unable to open beneficiary search.');
+        }
+
+        return;
+    }
+
+    await ready();
+
+    let connecting = false;
+
+    const setButtonState = loading => {
+        const button = document.getElementById('yd-open-nice-deer');
+        if (!button) return;
+
+        button.disabled = loading;
+        button.textContent = loading ? 'CONNECTING...' : 'OPEN NICE DEER APPROVAL';
+        button.classList.toggle('opacity-60', loading);
+        button.classList.toggle('cursor-wait', loading);
+    };
+
+    const openNiceDeer = async () => {
+        if (connecting || destroyed) return;
+
+        let target;
+
+        try {
+            const { payer, reference } = getTaskData();
+
+            target = window.open('about:blank', TAB);
+
+            if (!target) {
+                throw new Error('Allow popups for Mini Screens.');
+            }
+
+            connecting = true;
+            setButtonState(true);
+
+            await sharedStore.set(KEY, {
+                payer,
+                reference,
+                createdAt: Date.now(),
+                stage: 'start'
+            });
+
+            target.location.replace(LOGIN);
+
+            await notify(`Connecting to Nice Deer | ${payer} | ${reference}`);
+
+        } catch (error) {
+            if (target && !target.closed) target.close();
+
+            await notify(error.message || 'Unable to start Nice Deer search.');
+
+        } finally {
+            connecting = false;
+            setButtonState(false);
+        }
+    };
+
+    const mountFooterButton = () => {
+        if (destroyed) return;
+        const footer = document.querySelector('footer.fixed.bottom-0');
+        const unableButton = footer?.querySelector('button[x-on*="showUnableToSubmitPopup"]');
+        const submitButton = footer?.querySelector('button[x-on*="onClickClear"]');
+        const actions = submitButton?.parentElement;
+
+        if (!footer || !actions || !submitButton) return;
+
+        let wrapper = footer.querySelector('#yd-open-nice-deer-wrap');
+        let button = wrapper?.querySelector('#yd-open-nice-deer');
+
+        if (!wrapper) {
+            wrapper = document.createElement('div');
+            wrapper.id = 'yd-open-nice-deer-wrap';
+        }
+
+        if (!button) {
+            button = document.createElement('button');
+            button.id = 'yd-open-nice-deer';
+            button.type = 'button';
+            button.className = 'w-60 mx-1 flex inline-flex px-6 py-2 items-center justify-center border border-transparent text-sm font-extrabold rounded-xl text-white bg-royal-blue';
+            button.textContent = 'OPEN NICE DEER APPROVAL';
+            button.addEventListener('click', openNiceDeer);
+            wrapper.appendChild(button);
+        }
+
+        const anchor = unableButton?.parentElement || submitButton;
+
+        if (wrapper.parentElement !== actions || wrapper.nextElementSibling !== anchor) {
+            actions.insertBefore(wrapper, anchor);
+        }
+
+        setButtonState(connecting);
+    };
+
+    const footerObserver = new MutationObserver(mountFooterButton);
+    registerCleanup(async () => {
+        footerObserver.disconnect();
+        document.getElementById('yd-open-nice-deer-wrap')?.remove();
+        document.getElementById('yd-nd-toast')?.remove();
+    });
+
+    footerObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true
+    });
+
+    mountFooterButton();
+})();

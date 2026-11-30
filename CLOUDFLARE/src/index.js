@@ -54,7 +54,7 @@ const verifyAccess = async (token, secret) => {
 };
 const allowedOrigin = (request, env) => {
   const origin = request.headers.get("origin") || "";
-  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com", ...(env.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? ["https://mini-screens.yodawy.com"] : []), ...(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
+  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com", ...(env.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? ["https://mini-screens.yodawy.com", "https://nicedeer.net"] : []), ...(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
   return origins.has(origin) ? origin : "";
 };
 const respond = (request, env, data, status = 200) => {
@@ -70,6 +70,12 @@ const respond = (request, env, data, status = 200) => {
 };
 const readBody = async request => { try { const value = await request.json(); return value && typeof value === "object" ? value : {}; } catch { return {}; } };
 const readSiteAccessConfig = async (request, env) => {
+  const addDevelopmentSites = sites => {
+    if (env.YODAWY_ENVIRONMENT !== "DEVELOPMENT") return sites;
+    const site = { host: "nicedeer.net", enabled: true, protocols: ["https:"], paths: ["/*"] };
+    const index = sites.findIndex(item => item.host === site.host);
+    return index < 0 ? [...sites, site] : sites.map((item, position) => position === index ? site : item);
+  };
   let stored = null;
   try { stored = await env.DB.prepare("SELECT payload_json FROM network_transactions WHERE request_id = ? AND request_type = ?").bind("SITE_ACCESS_CONFIG_V1", "SITE_ACCESS_CONFIG").first(); } catch {}
   if (stored?.payload_json) {
@@ -78,7 +84,7 @@ const readSiteAccessConfig = async (request, env) => {
       if (typeof value.enabled === "boolean" && Array.isArray(value.sites)) return {
         version: 1,
         enabled: value.enabled,
-        sites: value.sites.map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 }))
+        sites: addDevelopmentSites(value.sites.map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 })))
       };
     } catch {}
   }
@@ -88,7 +94,7 @@ const readSiteAccessConfig = async (request, env) => {
     return {
       version: 1,
       enabled: value?.enabled === true,
-      sites: Array.isArray(value?.sites) ? value.sites.map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 })) : []
+      sites: addDevelopmentSites(Array.isArray(value?.sites) ? value.sites.map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 })) : [])
     };
   } catch { return { version: 1, enabled: false, sites: [] }; }
 };
@@ -768,8 +774,8 @@ const dashboardRoutes = async (request, env, path) => {
     if (!env.ASSETS?.fetch) return respond(request, env, { success: false, error: "TOOL_ASSETS_UNAVAILABLE" }, 503);
     try {
       const result = role === "ADMIN"
-        ? await env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
-        : await env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all();
+        ? await env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.match_patterns, t.enabled, t.icon, t.category FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
+        : await env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, match_patterns, enabled, icon, category FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all();
       const seenIds = new Set();
       const seenPaths = new Set();
       const resolved = await Promise.all((result.results || []).map(async tool => {
@@ -814,8 +820,8 @@ const dashboardRoutes = async (request, env, path) => {
     const [users, tools, permissions, visibility, visibleUsers, settings, userSettings, announcements, transactions, activity] = await Promise.all([
       isAdmin ? env.DB.prepare("SELECT user_id AS id, name, role, status, personal_repository AS repository, strftime('%Y-%m-%dT%H:%M:%fZ', created_at) AS createdAt FROM users ORDER BY user_id").all() : Promise.resolve({ results: [] }),
       role === "ADMIN"
-        ? env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.sha256, t.match_patterns, t.enabled, t.icon FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
-        : env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, sha256, match_patterns, enabled, icon FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all(),
+        ? env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.sha256, t.match_patterns, t.enabled, t.icon, t.category FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
+        : env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, sha256, match_patterns, enabled, icon, category FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all(),
       isAdmin ? env.DB.prepare("SELECT user_id, tool_id, can_use, forced_state, permission_type FROM tool_permissions").all() : env.DB.prepare("SELECT user_id, tool_id, can_use, forced_state, permission_type FROM tool_permissions WHERE user_id = ?").bind(actor.user_id).all(),
       env.DB.prepare("SELECT tool_id, mode FROM tool_visibility").all(),
       isAdmin ? env.DB.prepare("SELECT v.tool_id, v.user_id FROM tool_visibility_users v INNER JOIN users u ON u.user_id = v.user_id WHERE u.role IN ('USER', 'ADMIN')").all() : env.DB.prepare("SELECT v.tool_id, v.user_id FROM tool_visibility_users v INNER JOIN users u ON u.user_id = v.user_id WHERE v.user_id = ? AND u.role = 'USER'").bind(actor.user_id).all(),

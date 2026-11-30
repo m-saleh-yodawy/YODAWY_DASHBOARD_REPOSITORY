@@ -25,6 +25,13 @@ if (validation.status !== 0) throw new Error((validation.stderr || validation.st
 await fs.rm(buildRoot, { recursive: true, force: true });
 await fs.mkdir(publicRoot, { recursive: true });
 await fs.cp(path.join(cloudflareRoot, "public"), publicRoot, { recursive: true });
+const devSiteAccessPath = path.join(publicRoot, "site-access.json");
+const devSiteAccess = JSON.parse(await fs.readFile(devSiteAccessPath, "utf8"));
+const nicedeerSite = { host: "nicedeer.net", enabled: true, protocols: ["https:"], paths: ["/*"] };
+const existingNiceDeer = (devSiteAccess.sites || []).findIndex(site => site.host === nicedeerSite.host);
+if (existingNiceDeer >= 0) devSiteAccess.sites[existingNiceDeer] = nicedeerSite;
+else devSiteAccess.sites.push(nicedeerSite);
+await fs.writeFile(devSiteAccessPath, JSON.stringify(devSiteAccess, null, 2) + "\n");
 
 const toolsRoot = path.join(repoRoot, "TOOLS");
 const legacyRoot = path.join(repoRoot, "LEGACY");
@@ -102,9 +109,9 @@ await fs.writeFile(path.join(buildRoot, "manifest.json"), JSON.stringify(manifes
 
 const quote = value => "'" + String(value ?? "").replace(/'/g, "''") + "'";
 const statements = activeTools.map(tool =>
-  "INSERT INTO tools (tool_id, name, description, version, asset_path, sha256, enabled, match_patterns, icon) VALUES (" +
-  [tool.id, tool.name, tool.description, "1", "TOOLS/" + tool.file, tool.sha256, 1, JSON.stringify(tool.matches), tool.icon || ""].map(quote).join(", ") +
-  ") ON CONFLICT(tool_id) DO UPDATE SET name=excluded.name, description=excluded.description, version=excluded.version, asset_path=excluded.asset_path, sha256=excluded.sha256, enabled=1, match_patterns=excluded.match_patterns, icon=excluded.icon, updated_at=CURRENT_TIMESTAMP;"
+  "INSERT INTO tools (tool_id, name, description, version, asset_path, sha256, enabled, match_patterns, icon, category) VALUES (" +
+  [tool.id, tool.name, tool.description, "1", "TOOLS/" + tool.file, tool.sha256, 1, JSON.stringify(tool.matches), tool.icon || "", tool.category || "OTHER TOOLS"].map(quote).join(", ") +
+  ") ON CONFLICT(tool_id) DO UPDATE SET name=excluded.name, description=excluded.description, version=excluded.version, asset_path=excluded.asset_path, sha256=excluded.sha256, enabled=1, match_patterns=excluded.match_patterns, icon=excluded.icon, category=excluded.category, updated_at=CURRENT_TIMESTAMP;"
 );
 
 if (legacySha) statements.push("UPDATE tools SET sha256=" + quote(legacySha) + ", match_patterns=" + quote(JSON.stringify(legacyMatches)) + ", updated_at=CURRENT_TIMESTAMP WHERE tool_id=" + quote("TOOL-017") + ";");
@@ -165,11 +172,12 @@ await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
 let devLoader = loaderSource
   .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
-  .replace(/\/\/ @match\s+\*:\/\/\*\/\*/, "// @match        https://mini-screens.yodawy.com/*")
+  .replace(/\/\/ @match\s+\*:\/\/\*\*/, `// @match        https://mini-screens.yodawy.com/*
+// @match        https://nicedeer.net/*`)
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
   .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
-if (devLoader.includes(productionUrl) || !devLoader.includes(workerUrl) || !devLoader.includes("// @match        https://mini-screens.yodawy.com/*") || devLoader.includes("// @match        *://*/*")) throw new Error("Failed to isolate the MiniScreens-only DEV Tampermonkey loader.");
+if (devLoader.includes(productionUrl) || !devLoader.includes(workerUrl) || !devLoader.includes("// @match        https://mini-screens.yodawy.com/*") || !devLoader.includes("// @match        https://nicedeer.net/*") || devLoader.includes("// @match        *://*/*")) throw new Error("Failed to isolate the MiniScreens and NiceDeer DEV Tampermonkey loader.");
 await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);
 
 const verifyIsolation = async directory => {
@@ -190,7 +198,7 @@ await verifyIsolation(publicRoot);
 
 const template = await fs.readFile(path.join(cloudflareRoot, "wrangler.development.template.jsonc"), "utf8");
 if (!template.includes("__DEV_D1_DATABASE_ID__")) throw new Error("Development Wrangler template is missing the D1 placeholder.");
-const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com"].join(",");
+const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com", "https://nicedeer.net"].join(",");
 const generatedConfig = template.replace("__DEV_D1_DATABASE_ID__", databaseId).replace("__DEV_ALLOWED_ORIGINS__", devAllowedOrigins);
 await fs.writeFile(path.join(cloudflareRoot, "wrangler.development.generated.jsonc"), generatedConfig);
 
