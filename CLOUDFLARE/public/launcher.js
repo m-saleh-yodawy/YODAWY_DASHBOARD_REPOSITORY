@@ -5,7 +5,7 @@
     if (window.__YD_CLOUD_LAUNCHER__) return;
     window.__YD_CLOUD_LAUNCHER__ = true;
     const script = document.createElement('script');
-    script.src = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev/bookmark-bootstrap.js?v=20261130-miniscreens-launcher-v30';
+    script.src = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev/bookmark-bootstrap.js?v=20261130-legacy-loader-compat-v31';
     script.async = true;
     script.onload = () => {
         window.__YD_CLOUD_LAUNCHER__ = false;

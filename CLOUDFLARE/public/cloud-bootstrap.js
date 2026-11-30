@@ -2,26 +2,57 @@ return (async function (PAGE, STORE) {
     'use strict';
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
     const pollListeners = new Map();
+    const STORE_INDEX_KEY = 'yd_shared_store_keys_v1';
     let listenerSequence = 0;
+    let indexQueue = Promise.resolve();
     const serializeValue = value => {
         try { return JSON.stringify(value); } catch { return String(value); }
     };
+    const readStoreIndex = async () => {
+        const keys = await STORE.get(STORE_INDEX_KEY, []);
+        return Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string' && key && key !== STORE_INDEX_KEY))] : [];
+    };
+    const trackStoreKey = (key, add) => {
+        if (typeof key !== 'string' || !key || key === STORE_INDEX_KEY) return Promise.resolve();
+        const operation = indexQueue.then(async () => {
+            const keys = await readStoreIndex();
+            const exists = keys.includes(key);
+            const next = add ? exists ? keys : [...keys, key] : exists ? keys.filter(item => item !== key) : keys;
+            if (next.length !== keys.length) await STORE.set(STORE_INDEX_KEY, next);
+        });
+        indexQueue = operation.catch(() => {});
+        return operation;
+    };
     const sharedStore = Object.freeze({
         get: async (key, fallback = null) => await STORE.get(key, fallback),
-        set: async (key, value) => await STORE.set(key, value),
-        remove: async key => await STORE.remove(key),
-        list: async () => await STORE.list(),
+        set: async (key, value) => {
+            const result = await STORE.set(key, value);
+            await trackStoreKey(key, true);
+            return result;
+        },
+        remove: async key => {
+            const result = await STORE.remove(key);
+            await trackStoreKey(key, false);
+            return result;
+        },
+        list: async () => {
+            if (typeof STORE.list === 'function') return await STORE.list();
+            await indexQueue;
+            return await readStoreIndex();
+        },
         listen: (key, callback) => {
             if (typeof STORE.listen === 'function' && typeof STORE.unlisten === 'function') {
                 return STORE.listen(key, callback);
             }
             const listenerId = 'YD_SHARED_POLL_' + (++listenerSequence);
             let active = true;
+            let busy = false;
             let initialized = false;
             let previousState;
             let previousValue;
             const poll = async () => {
-                if (!active) return;
+                if (!active || busy) return;
+                busy = true;
                 try {
                     const value = await STORE.get(key, null);
                     const state = serializeValue(value);
@@ -29,15 +60,16 @@ return (async function (PAGE, STORE) {
                         initialized = true;
                         previousState = state;
                         previousValue = value;
-                        return;
-                    }
-                    if (state !== previousState) {
+                    } else if (state !== previousState) {
                         const oldValue = previousValue;
                         previousState = state;
                         previousValue = value;
                         try { callback(key, oldValue, value, true); } catch {}
                     }
-                } catch {}
+                } catch {
+                } finally {
+                    busy = false;
+                }
             };
             const timer = PAGE.setInterval(() => { void poll(); }, 500);
             void poll();
@@ -60,7 +92,7 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261130-miniscreens-launcher-v30';
+    const ASSET_VERSION = '20261130-legacy-loader-compat-v31';
     const loadInsuranceTool = filename => new Promise((resolve, reject) => {
         const script = PAGE.document.createElement('script');
         script.src = API + '/tools/' + encodeURIComponent(filename) + '?v=' + ASSET_VERSION;
