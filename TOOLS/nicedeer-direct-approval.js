@@ -281,11 +281,28 @@
     const setButtonState = loading => {
         const button = document.getElementById('yd-open-nice-deer');
         if (!button) return;
-
         button.disabled = loading;
         button.textContent = loading ? 'CONNECTING...' : 'OPEN NICE DEER APPROVAL';
-        button.classList.toggle('opacity-60', loading);
-        button.classList.toggle('cursor-wait', loading);
+        Object.assign(button.style, {
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minWidth: '240px',
+            height: '36px',
+            padding: '8px 18px',
+            margin: '0 4px',
+            border: '1px solid transparent',
+            borderRadius: '12px',
+            backgroundColor: loading ? '#8abfe6' : '#1A9EFF',
+            color: '#ffffff',
+            fontFamily: 'inherit',
+            fontSize: '13px',
+            fontWeight: '800',
+            lineHeight: '18px',
+            whiteSpace: 'nowrap',
+            cursor: loading ? 'wait' : 'pointer',
+            opacity: loading ? '0.75' : '1'
+        });
     };
 
     const openNiceDeer = async () => {
@@ -335,29 +352,33 @@
         const labelOf = button => String(button.innerText || button.textContent || button.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().toLowerCase();
         const unableButton = buttons.find(button => /unable to submit/.test(labelOf(button)));
         const submitButton = buttons.find(button => /^submit$/.test(labelOf(button)));
-        const anchor = unableButton || submitButton;
-        if (!anchor?.parentElement) return;
-        const actions = anchor.parentElement;
+        const anchor = unableButton?.parentElement || submitButton;
+        const actions = anchor?.parentElement;
+        if (!actions || !anchor) return;
         let wrapper = document.getElementById('yd-open-nice-deer-wrap');
         let button = wrapper?.querySelector('#yd-open-nice-deer');
         if (!wrapper) {
             wrapper = document.createElement('div');
             wrapper.id = 'yd-open-nice-deer-wrap';
         }
+        Object.assign(wrapper.style, {
+            display: 'inline-flex',
+            flex: '0 0 auto',
+            alignItems: 'center',
+            verticalAlign: 'middle'
+        });
         if (!button) {
             button = document.createElement('button');
             button.id = 'yd-open-nice-deer';
             button.type = 'button';
             button.className = 'w-60 mx-1 flex inline-flex px-6 py-2 items-center justify-center border border-transparent text-sm font-extrabold rounded-xl text-white bg-royal-blue';
-            button.textContent = 'OPEN NICE DEER APPROVAL';
             wrapper.appendChild(button);
         }
-        button.dataset.ydNiceDeerBound = 'true';
         button.onclick = openNiceDeer;
+        setButtonState(connecting);
         if (wrapper.parentElement !== actions || wrapper.nextElementSibling !== anchor) {
             actions.insertBefore(wrapper, anchor);
         }
-        setButtonState(connecting);
     };
 
     let observedFooter = null;
