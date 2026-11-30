@@ -329,32 +329,20 @@
 
     const mountFooterButton = () => {
         if (destroyed) return;
-        const buttons = [...document.querySelectorAll('button')].filter(button => button.getClientRects().length);
+        const footer = document.querySelector('footer.fixed.bottom-0');
+        if (!footer) return;
+        const buttons = [...footer.querySelectorAll('button')];
         const labelOf = button => String(button.innerText || button.textContent || button.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().toLowerCase();
-        const unableButton = buttons.find(button => /unable to submit/.test(labelOf(button))) || document.querySelector('footer.fixed.bottom-0 button[x-on*="showUnableToSubmitPopup"]');
-        const submitButton = buttons.find(button => /^submit$/.test(labelOf(button))) || document.querySelector('footer.fixed.bottom-0 button[x-on*="onClickClear"]');
-        if (!submitButton) return;
-        let actions = submitButton.parentElement;
-        while (actions && actions !== document.body && unableButton && !actions.contains(unableButton)) actions = actions.parentElement;
-        if (!actions || actions === document.body) return;
-        const directChild = (parent, node) => {
-            if (!node || !parent.contains(node)) return null;
-            let current = node;
-            while (current.parentElement && current.parentElement !== parent) current = current.parentElement;
-            return current.parentElement === parent ? current : null;
-        };
-        const anchor = directChild(actions, unableButton) || directChild(actions, submitButton);
-        if (!anchor) return;
+        const unableButton = buttons.find(button => /unable to submit/.test(labelOf(button)));
+        const submitButton = buttons.find(button => /^submit$/.test(labelOf(button)));
+        const anchor = unableButton || submitButton;
+        if (!anchor?.parentElement) return;
+        const actions = anchor.parentElement;
         let wrapper = document.getElementById('yd-open-nice-deer-wrap');
         let button = wrapper?.querySelector('#yd-open-nice-deer');
         if (!wrapper) {
             wrapper = document.createElement('div');
             wrapper.id = 'yd-open-nice-deer-wrap';
-        }
-        if (button && button.dataset.ydNiceDeerBound !== 'true') {
-            const replacement = button.cloneNode(true);
-            button.replaceWith(replacement);
-            button = replacement;
         }
         if (!button) {
             button = document.createElement('button');
@@ -372,17 +360,36 @@
         setButtonState(connecting);
     };
 
-    const footerObserver = new MutationObserver(mountFooterButton);
+    let observedFooter = null;
+    let mountTimer = null;
+    let footerObserver = null;
+    const attachFooterObserver = () => {
+        const footer = document.querySelector('footer.fixed.bottom-0');
+        if (footer === observedFooter) return;
+        footerObserver?.disconnect();
+        observedFooter = footer;
+        if (!footer) return;
+        footerObserver = new MutationObserver(() => {
+            if (mountTimer || destroyed) return;
+            mountTimer = window.setTimeout(() => {
+                mountTimer = null;
+                mountFooterButton();
+            }, 60);
+        });
+        footerObserver.observe(footer, { childList: true, subtree: true });
+        mountFooterButton();
+    };
+    const pageObserver = new MutationObserver(() => {
+        if (!observedFooter?.isConnected) attachFooterObserver();
+    });
+    pageObserver.observe(document.documentElement, { childList: true, subtree: true });
     registerCleanup(async () => {
-        footerObserver.disconnect();
+        pageObserver.disconnect();
+        footerObserver?.disconnect();
+        if (mountTimer) window.clearTimeout(mountTimer);
         document.getElementById('yd-open-nice-deer-wrap')?.remove();
         document.getElementById('yd-nd-toast')?.remove();
     });
+    attachFooterObserver();
 
-    footerObserver.observe(document.documentElement, {
-        childList: true,
-        subtree: true
-    });
-
-    mountFooterButton();
 })();
