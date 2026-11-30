@@ -122,17 +122,19 @@ jobs:
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready" | grep -q '"success":true'
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-dev-loader.user.js" | grep -q 'YODAWY DEVELOPMENT CLOUD LOADER'
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-dev-loader.user.js" | grep -Fq "https://nicedeer.net/*"
-          preflight_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: https://mini-screens.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
-          printf '%s\n' "$preflight_headers"
-          printf '%s\n' "$preflight_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
-          api_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://mini-screens.yodawy.com")"
-          printf '%s\n' "$api_headers"
-          printf '%s\n' "$api_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
-          asset_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: https://mini-screens.yodawy.com")"
-          printf '%s\n' "$asset_headers"
-          nd_preflight_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: https://nicedeer.net" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
-          printf '%s\n' "$nd_preflight_headers" | grep -Fqi 'access-control-allow-origin: https://nicedeer.net'
-          nd_api_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://nicedeer.net")"
-          printf '%s\n' "$nd_api_headers" | grep -Fqi 'access-control-allow-origin: https://nicedeer.net'
-          printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: *' || printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
+          preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --write-out 'HTTP_STATUS:%{http_code}\n' --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: https://mini-screens.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type" || true)"
+          printf 'MiniScreens preflight response:\n%s\n' "$preflight_headers"
+          printf '%s\n' "$preflight_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com' || { echo "::error::MiniScreens preflight CORS header missing."; exit 1; }
+          api_headers="$(curl --silent --show-error --dump-header - --output /dev/null --write-out 'HTTP_STATUS:%{http_code}\n' "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://mini-screens.yodawy.com" || true)"
+          printf 'MiniScreens API response:\n%s\n' "$api_headers"
+          printf '%s\n' "$api_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com' || { echo "::error::MiniScreens API CORS header missing."; exit 1; }
+          asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null --write-out 'HTTP_STATUS:%{http_code}\n' "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: https://mini-screens.yodawy.com" || true)"
+          nd_preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --write-out 'HTTP_STATUS:%{http_code}\n' --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: https://nicedeer.net" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type" || true)"
+          printf 'NiceDeer preflight response:\n%s\n' "$nd_preflight_headers"
+          printf '%s\n' "$nd_preflight_headers" | grep -Fqi 'access-control-allow-origin: https://nicedeer.net' || { echo "::error::NiceDeer preflight CORS header missing."; exit 1; }
+          nd_api_headers="$(curl --silent --show-error --dump-header - --output /dev/null --write-out 'HTTP_STATUS:%{http_code}\n' "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://nicedeer.net" || true)"
+          printf 'NiceDeer API response:\n%s\n' "$nd_api_headers"
+          printf '%s\n' "$nd_api_headers" | grep -Fqi 'access-control-allow-origin: https://nicedeer.net' || { echo "::error::NiceDeer API CORS header missing."; exit 1; }
+          printf 'Runtime stylesheet response:\n%s\n' "$asset_headers"
+          printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: *' || printf '%s\n' "$asset_headers" | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com' || { echo "::error::Runtime stylesheet CORS header missing."; exit 1; }
           echo "DEV Worker, D1 readiness, MiniScreens and NiceDeer CORS, runtime stylesheet, and isolated DEV Loader verified."
