@@ -5,7 +5,7 @@
     if (window.__YD_CLOUD_LAUNCHER__) return;
     window.__YD_CLOUD_LAUNCHER__ = true;
     const script = document.createElement('script');
-    script.src = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev/bookmark-bootstrap.js?v=20261130-nicedeer-shared-store-v27';
+    script.src = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev/bookmark-bootstrap.js?v=20261130-insurance-passwords-v28';
     script.async = true;
     script.onload = () => {
         window.__YD_CLOUD_LAUNCHER__ = false;

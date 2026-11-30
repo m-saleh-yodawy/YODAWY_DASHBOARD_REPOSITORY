@@ -144,6 +144,14 @@ const categoryMigration = await fs.readFile(path.join(cloudflareRoot, "migration
 if (!categoryMigration.includes("ALTER TABLE tools ADD COLUMN category") || !categoryMigration.includes("APPROVAL TOOLS")) failures.push("Tool category migration is missing or invalid.");
 if (!developmentWorkflow.includes("access-control-allow-origin: https://nicedeer.net") || !developmentWorkflow.includes("nicedeer.net/*")) failures.push("DEV deployment must verify NiceDeer CORS and Loader access.");
 
+const insuranceMigration = await fs.readFile(path.join(cloudflareRoot, "migrations", "0027_insurance_passwords.sql"), "utf8").catch(() => "");
+if (!insuranceMigration.includes("CREATE TABLE insurance_password_defaults") || !insuranceMigration.includes("CREATE TABLE insurance_password_overrides")) failures.push("Insurance password migration is missing required credential tables.");
+if (!workerSource.includes("INSURANCE_PASSWORD_PROVIDERS") || !workerSource.includes("encryptInsurancePassword") || !workerSource.includes("decryptInsurancePassword") || !workerSource.includes("UPDATE_INSURANCE_CREDENTIALS_ALL")) failures.push("Insurance credential API or encrypted shared-default workflow is missing.");
+if (!workerSource.includes('"insurance_password_defaults"') || !workerSource.includes('"insurance_password_overrides"')) failures.push("DEV readiness check does not include insurance credential tables.");
+const dashboardUIForPasswords = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
+const dashboardApiForPasswords = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "cloud-api-engine.js"), "utf8");
+if (!dashboardUIForPasswords.includes("PASSWORDS") || !dashboardUIForPasswords.includes("renderPasswords") || !dashboardUIForPasswords.includes("apply-all-insurance-passwords") || !dashboardUIForPasswords.includes("data-password-accordion")) failures.push("PASSWORDS dashboard tab or its personal/shared credential controls are missing.");
+if (!dashboardApiForPasswords.includes("getInsurancePasswords") || !dashboardApiForPasswords.includes("saveInsurancePassword") || !dashboardApiForPasswords.includes("resetInsurancePasswordToShared")) failures.push("Cloud API engine is missing insurance credential methods.");
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

@@ -60,7 +60,7 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261130-nicedeer-shared-store-v27';
+    const ASSET_VERSION = '20261130-insurance-passwords-v28';
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;

@@ -205,6 +205,26 @@ const decryptPortalPassword = async (env, ciphertext, iv) => {
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.from(atob(iv), char => char.charCodeAt(0)) }, key, Uint8Array.from(atob(ciphertext), char => char.charCodeAt(0)));
   return new TextDecoder().decode(plain);
 };
+const INSURANCE_PASSWORD_PROVIDERS = Object.freeze(["NICE_DEER", "I_CARE", "PULSE"]);
+const insurancePasswordKey = async env => {
+  const raw = String(env.PORTALS_ENCRYPTION_KEY || "");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) throw new Error("INSURANCE_PASSWORD_KEY_NOT_CONFIGURED");
+  const bytes = Uint8Array.from(atob(raw.replace(/-/g, "+").replace(/_/g, "/") + "="), char => char.charCodeAt(0));
+  if (bytes.length !== 32) throw new Error("INSURANCE_PASSWORD_KEY_INVALID");
+  const material = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: encoder.encode("YODAWY_DASHBOARD_INSURANCE_V1"), info: encoder.encode("INSURANCE_PASSWORD_ENCRYPTION_V1") }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+};
+const encryptInsurancePassword = async (env, password) => {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await insurancePasswordKey(env);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoder.encode(password));
+  return { iv: btoa(String.fromCharCode(...iv)), ciphertext: btoa(String.fromCharCode(...new Uint8Array(encrypted))) };
+};
+const decryptInsurancePassword = async (env, ciphertext, iv) => {
+  const key = await insurancePasswordKey(env);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.from(atob(iv), char => char.charCodeAt(0)) }, key, Uint8Array.from(atob(ciphertext), char => char.charCodeAt(0)));
+  return new TextDecoder().decode(plain);
+};
 
 const portalAccountRoutes = async (request, env, path) => {
   const actor = await authenticate(request, env);
@@ -891,6 +911,83 @@ const dashboardRoutes = async (request, env, path) => {
     await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(actor.user_id, action, entityType, entityId, JSON.stringify({ summary, toolName }), now).run();
     return respond(request, env, { success: true });
   }
+  if (path === "/api/dashboard/insurance-passwords" && request.method === "GET") {
+    try {
+      const [personalResult, sharedResult] = await Promise.all([
+        env.DB.prepare("SELECT provider, username, encrypted_password, encryption_iv, updated_at FROM insurance_password_overrides WHERE owner_user_id = ?").bind(actor.user_id).all(),
+        env.DB.prepare("SELECT provider, username, encrypted_password, encryption_iv, updated_at FROM insurance_password_defaults").all()
+      ]);
+      const personal = new Map((personalResult.results || []).map(row => [row.provider, row]));
+      const shared = new Map((sharedResult.results || []).map(row => [row.provider, row]));
+      const credentials = await Promise.all(INSURANCE_PASSWORD_PROVIDERS.map(async provider => {
+        const override = personal.get(provider);
+        const fallback = shared.get(provider);
+        const row = override || fallback;
+        let password = "";
+        if (row?.encrypted_password && row?.encryption_iv) password = await decryptInsurancePassword(env, row.encrypted_password, row.encryption_iv);
+        return {
+          provider,
+          username: row?.username || "",
+          password,
+          source: override ? "PERSONAL" : fallback ? "SHARED" : "EMPTY",
+          hasSharedDefault: Boolean(fallback),
+          updatedAt: row?.updated_at || ""
+        };
+      }));
+      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'VIEW_INSURANCE_CREDENTIALS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, actor.user_id, JSON.stringify({ providers: INSURANCE_PASSWORD_PROVIDERS }), now).run();
+      return respond(request, env, { success: true, credentials });
+    } catch {
+      return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_UNAVAILABLE" }, 503);
+    }
+  }
+  if (path === "/api/dashboard/insurance-passwords" && request.method === "PUT") {
+    const provider = String(body.provider || "").trim().toUpperCase();
+    const username = String(body.username || "").trim();
+    const submittedPassword = String(body.password ?? "");
+    const applyToAll = body.applyToAll === true;
+    if (!INSURANCE_PASSWORD_PROVIDERS.includes(provider) || !username || username.length > 160 || submittedPassword.length > 2000) return respond(request, env, { success: false, error: "INVALID_INSURANCE_CREDENTIALS" }, 400);
+    if (applyToAll && !isSuper) return forbidden();
+    const [personal, shared] = await Promise.all([
+      env.DB.prepare("SELECT encrypted_password, encryption_iv FROM insurance_password_overrides WHERE owner_user_id = ? AND provider = ?").bind(actor.user_id, provider).first(),
+      env.DB.prepare("SELECT encrypted_password, encryption_iv FROM insurance_password_defaults WHERE provider = ?").bind(provider).first()
+    ]);
+    let password = submittedPassword;
+    if (!password) {
+      const existing = personal || shared;
+      if (existing?.encrypted_password && existing?.encryption_iv) {
+        try { password = await decryptInsurancePassword(env, existing.encrypted_password, existing.encryption_iv); }
+        catch { return respond(request, env, { success: false, error: "INSURANCE_PASSWORD_DECRYPTION_FAILED" }, 503); }
+      }
+    }
+    if (!password) return respond(request, env, { success: false, error: "PASSWORD_REQUIRED" }, 400);
+    let encrypted;
+    try { encrypted = await encryptInsurancePassword(env, password); }
+    catch { return respond(request, env, { success: false, error: "INSURANCE_PASSWORD_ENCRYPTION_UNAVAILABLE" }, 503); }
+    if (applyToAll) {
+      const users = await env.DB.prepare("SELECT COUNT(*) AS total FROM users").first();
+      const affectedUsers = Number(users?.total || 0);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO insurance_password_defaults (provider, username, encrypted_password, encryption_iv, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(provider) DO UPDATE SET username = excluded.username, encrypted_password = excluded.encrypted_password, encryption_iv = excluded.encryption_iv, updated_by = excluded.updated_by, updated_at = excluded.updated_at").bind(provider, username, encrypted.ciphertext, encrypted.iv, actor.user_id, now),
+        env.DB.prepare("DELETE FROM insurance_password_overrides WHERE provider = ?").bind(provider),
+        env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UPDATE_INSURANCE_CREDENTIALS_ALL', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, provider, JSON.stringify({ provider, scope: "ALL_USERS", affectedUsers }), now)
+      ]);
+      return respond(request, env, { success: true, provider, scope: "ALL_USERS", affectedUsers });
+    }
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO insurance_password_overrides (owner_user_id, provider, username, encrypted_password, encryption_iv, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_user_id, provider) DO UPDATE SET username = excluded.username, encrypted_password = excluded.encrypted_password, encryption_iv = excluded.encryption_iv, updated_by = excluded.updated_by, updated_at = excluded.updated_at").bind(actor.user_id, provider, username, encrypted.ciphertext, encrypted.iv, actor.user_id, now),
+      env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UPDATE_INSURANCE_CREDENTIALS_PERSONAL', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, provider, JSON.stringify({ provider, scope: "PERSONAL" }), now)
+    ]);
+    return respond(request, env, { success: true, provider, scope: "PERSONAL" });
+  }
+  if (path.startsWith("/api/dashboard/insurance-passwords/") && request.method === "DELETE") {
+    let provider = "";
+    try { provider = decodeURIComponent(path.split("/").pop()).trim().toUpperCase(); } catch {}
+    if (!INSURANCE_PASSWORD_PROVIDERS.includes(provider)) return respond(request, env, { success: false, error: "INVALID_INSURANCE_PROVIDER" }, 400);
+    const result = await env.DB.prepare("DELETE FROM insurance_password_overrides WHERE owner_user_id = ? AND provider = ?").bind(actor.user_id, provider).run();
+    const shared = await env.DB.prepare("SELECT 1 AS configured FROM insurance_password_defaults WHERE provider = ?").bind(provider).first();
+    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'RESET_INSURANCE_CREDENTIALS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, provider, JSON.stringify({ provider, resetToShared: Boolean(shared), removedPersonalOverride: Number(result.meta?.changes || 0) > 0 }), now).run();
+    return respond(request, env, { success: true, provider, hasSharedDefault: Boolean(shared) });
+  }
   if (path === "/api/dashboard/settings" && request.method === "GET") {
     const row = await env.DB.prepare("SELECT settings_json FROM user_settings WHERE user_id = ?").bind(actor.user_id).first();
     return respond(request, env, { success: true, settings: row ? JSON.parse(row.settings_json) : { userId: actor.user_id, tools: {}, startPage: "tools" } });
@@ -1153,7 +1250,7 @@ export default {
       if (url.pathname === "/api/health" && request.method === "GET") return respond(request, env, { success: true, service: "YODAWY Dashboard API", status: "online", version: "2", environment: env.YODAWY_ENVIRONMENT || "PRODUCTION" });
       if (url.pathname === "/api/ready" && request.method === "GET") {
         try {
-          const required = ["users", "sessions", "tools", "tool_permissions", "tool_visibility", "tool_visibility_users", "user_settings", "announcements", "network_transactions", "audit_logs", "user_activity_logs", "portal_accounts"];
+          const required = ["users", "sessions", "tools", "tool_permissions", "tool_visibility", "tool_visibility_users", "user_settings", "announcements", "network_transactions", "audit_logs", "user_activity_logs", "portal_accounts", "insurance_password_defaults", "insurance_password_overrides"];
           const result = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + required.map(() => "?").join(",") + ")").bind(...required).all();
           const existing = new Set((result.results || []).map(item => item.name));
           const missing = required.filter(name => !existing.has(name));
