@@ -225,7 +225,7 @@
             button.textContent = 'Dashboard';
             button.title = 'Open Yodawy Dashboard';
             button.setAttribute('aria-label', 'Open Yodawy Dashboard');
-            button.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;appearance:none;border:0;border-radius:6px;background:transparent;color:#2875a8;font:600 12px/1.2 inherit;padding:6px 10px;margin:0 8px 0 0;white-space:nowrap;cursor:pointer;vertical-align:middle';
+            button.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;appearance:none;border:0;border-radius:6px;background:transparent;color:#2875a8;font-family:inherit;font-size:12px;font-weight:600;line-height:1.2;padding:6px 10px;margin:0 8px 0 0;white-space:nowrap;cursor:pointer;vertical-align:middle';
             button.addEventListener('click', event => {
                 event.preventDefault();
                 event.stopPropagation();
