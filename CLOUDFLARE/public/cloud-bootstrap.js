@@ -1,18 +1,66 @@
 return (async function (PAGE, STORE) {
     'use strict';
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
+    const pollListeners = new Map();
+    let listenerSequence = 0;
+    const serializeValue = value => {
+        try { return JSON.stringify(value); } catch { return String(value); }
+    };
     const sharedStore = Object.freeze({
         get: async (key, fallback = null) => await STORE.get(key, fallback),
         set: async (key, value) => await STORE.set(key, value),
         remove: async key => await STORE.remove(key),
         list: async () => await STORE.list(),
-        listen: (key, callback) => STORE.listen(key, callback),
-        unlisten: listenerId => STORE.unlisten(listenerId)
+        listen: (key, callback) => {
+            if (typeof STORE.listen === 'function' && typeof STORE.unlisten === 'function') {
+                return STORE.listen(key, callback);
+            }
+            const listenerId = 'YD_SHARED_POLL_' + (++listenerSequence);
+            let active = true;
+            let initialized = false;
+            let previousState;
+            let previousValue;
+            const poll = async () => {
+                if (!active) return;
+                try {
+                    const value = await STORE.get(key, null);
+                    const state = serializeValue(value);
+                    if (!initialized) {
+                        initialized = true;
+                        previousState = state;
+                        previousValue = value;
+                        return;
+                    }
+                    if (state !== previousState) {
+                        const oldValue = previousValue;
+                        previousState = state;
+                        previousValue = value;
+                        try { callback(key, oldValue, value, true); } catch {}
+                    }
+                } catch {}
+            };
+            const timer = PAGE.setInterval(() => { void poll(); }, 500);
+            void poll();
+            pollListeners.set(listenerId, () => {
+                active = false;
+                PAGE.clearInterval(timer);
+                pollListeners.delete(listenerId);
+            });
+            return listenerId;
+        },
+        unlisten: listenerId => {
+            const stop = pollListeners.get(listenerId);
+            if (stop) {
+                stop();
+                return true;
+            }
+            return typeof STORE.unlisten === 'function' ? STORE.unlisten(listenerId) : false;
+        }
     });
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261130-nicedeer-shared-store-v26';
+    const ASSET_VERSION = '20261130-nicedeer-shared-store-v27';
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;
