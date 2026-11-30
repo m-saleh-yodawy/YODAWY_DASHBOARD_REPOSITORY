@@ -117,6 +117,10 @@ const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-war
 if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
 if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
 
+const developmentPreparation = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
+if (!developmentPreparation.includes('const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com"]')) failures.push("DEV CORS allowlist must include the MiniScreens origin.");
+const developmentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");
+if (!developmentWorkflow.includes("preflight_headers") || !developmentWorkflow.includes("runtime/fa-icons.css") || !developmentWorkflow.includes("access-control-allow-origin: https://mini-screens.yodawy.com")) failures.push("DEV deployment must verify MiniScreens API preflight and runtime stylesheet CORS.");
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

@@ -121,4 +121,10 @@ jobs:
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/health" | grep -q '"environment":"DEVELOPMENT"'
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready" | grep -q '"success":true'
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-dev-loader.user.js" | grep -q 'YODAWY DEVELOPMENT CLOUD LOADER'
-          echo "DEV Worker, D1 readiness, and isolated DEV Loader verified."
+          preflight_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: https://mini-screens.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          printf '%s\\n' "$preflight_headers" | tr -d '\\r' | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
+          api_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://mini-screens.yodawy.com")"
+          printf '%s\\n' "$api_headers" | tr -d '\\r' | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
+          asset_headers="$(curl --fail --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: https://mini-screens.yodawy.com")"
+          printf '%s\\n' "$asset_headers" | tr -d '\\r' | grep -Fqi 'access-control-allow-origin: https://mini-screens.yodawy.com'
+          echo "DEV Worker, D1 readiness, MiniScreens CORS, runtime stylesheet, and isolated DEV Loader verified."
