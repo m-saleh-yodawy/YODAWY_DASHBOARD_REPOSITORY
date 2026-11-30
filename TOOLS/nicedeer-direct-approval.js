@@ -330,7 +330,7 @@
     const mountFooterButton = () => {
         if (destroyed) return;
         const buttons = [...document.querySelectorAll('button')].filter(button => button.getClientRects().length);
-        const labelOf = button => String(button.innerText || button.textContent || button.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+        const labelOf = button => String(button.innerText || button.textContent || button.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().toLowerCase();
         const unableButton = buttons.find(button => /unable to submit/.test(labelOf(button))) || document.querySelector('footer.fixed.bottom-0 button[x-on*="showUnableToSubmitPopup"]');
         const submitButton = buttons.find(button => /^submit$/.test(labelOf(button))) || document.querySelector('footer.fixed.bottom-0 button[x-on*="onClickClear"]');
         if (!submitButton) return;
