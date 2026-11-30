@@ -52,7 +52,7 @@
     const KEY = 'yd_nice_deer_pending_approval';
     const TAB = 'YODAWY_NICE_DEER_SESSION';
     const isNiceDeer = location.hostname === 'nicedeer.net';
-    const path = location.pathname.toLowerCase();
+    let path = location.pathname.toLowerCase();
     const isLogin = path.includes('/account/login');
     const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
     const normalizeDigits = value => String(value || '').replace(/\D/g, '');
@@ -258,10 +258,13 @@
             }, 12000, 250);
             if (next === 'login' || getLoginForm()) {
                 await loginWithStoredCredentials({ ...pending, stage: 'checking' });
-            } else if (!next) {
-                await notify('NiceDeer could not complete the session check. Return to Mini Screens and try again.');
+                return;
             }
-            return;
+            if (!next) {
+                await notify('NiceDeer could not complete the session check. Return to Mini Screens and try again.');
+                return;
+            }
+            path = location.pathname.toLowerCase();
         }
 
         if (path.includes('/claim/openclaim')) return;
@@ -404,22 +407,24 @@
             connecting = true;
             setButtonState(true);
 
-            const api = window.YODAWY_API_ENGINE;
-            if (typeof api?.getInsurancePasswords !== 'function') throw new Error('Dashboard credentials service is unavailable. Open the Dashboard on Mini Screens and try again.');
-            const response = await api.getInsurancePasswords();
-            if (response?.success !== true || !Array.isArray(response.credentials)) throw new Error('Unable to retrieve NICE DEER credentials from Dashboard > PASSWORDS.');
-            const credentials = response.credentials.find(item => item.provider === 'NICE_DEER');
-            if (!credentials?.username?.trim() || !credentials?.password) throw new Error('Configure a Username and Password for NICE DEER in Dashboard > PASSWORDS first.');
+            let credentials = null;
+            try {
+                const response = await window.YODAWY_API_ENGINE?.getInsurancePasswords?.();
+                if (response?.success === true && Array.isArray(response.credentials)) {
+                    const saved = response.credentials.find(item => item.provider === 'NICE_DEER');
+                    if (saved?.username?.trim() && saved?.password) credentials = {
+                        username: String(saved.username).trim(),
+                        password: String(saved.password)
+                    };
+                }
+            } catch {}
 
             await sharedStore.set(KEY, {
                 payer,
                 reference,
                 createdAt: Date.now(),
                 stage: 'start',
-                credentials: {
-                    username: String(credentials.username).trim(),
-                    password: String(credentials.password)
-                }
+                ...(credentials ? { credentials } : {})
             });
 
             target.location.replace(LOGIN);
