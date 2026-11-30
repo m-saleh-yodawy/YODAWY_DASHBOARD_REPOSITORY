@@ -165,10 +165,11 @@ await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
 let devLoader = loaderSource
   .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
+  .replace(/\/\/ @match\s+\*:\/\/\*\/\*/, "// @match        https://mini-screens.yodawy.com/*")
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
   .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
-if (devLoader.includes(productionUrl) || !devLoader.includes(workerUrl)) throw new Error("Failed to isolate the DEV Tampermonkey loader.");
+if (devLoader.includes(productionUrl) || !devLoader.includes(workerUrl) || !devLoader.includes("// @match        https://mini-screens.yodawy.com/*") || devLoader.includes("// @match        *://*/*")) throw new Error("Failed to isolate the MiniScreens-only DEV Tampermonkey loader.");
 await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);
 
 const verifyIsolation = async directory => {
