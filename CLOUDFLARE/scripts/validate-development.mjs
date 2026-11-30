@@ -129,6 +129,7 @@ const directApprovalSource = await fs.readFile(path.join(toolsRoot, "nicedeer-di
 const receiptBridgeSource = await fs.readFile(path.join(toolsRoot, "nicedeer-receipt-bridge.js"), "utf8");
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
 const cloudBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"), "utf8");
+const bookmarkBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "bookmark-bootstrap.js"), "utf8");
 if (!directApprovalSource.includes("YODAWY_SHARED_STORE") || /\bGM_/.test(directApprovalSource)) failures.push("NiceDeer Direct Approval must use the shared Tampermonkey storage bridge.");
 if (!receiptBridgeSource.includes("YODAWY_SHARED_STORE") || /\bGM_/.test(receiptBridgeSource)) failures.push("NiceDeer Receipt Bridge must use the shared Tampermonkey storage bridge.");
 if (!loaderSource.includes("// @grant        GM_getValue") || !loaderSource.includes("// @grant        GM_setValue") || !loaderSource.includes("// @grant        GM_deleteValue") || !loaderSource.includes("get:GM_getValue") || !loaderSource.includes("set:GM_setValue") || !loaderSource.includes("remove:GM_deleteValue")) failures.push("Legacy-compatible Tampermonkey Loader storage contract is incomplete.");
