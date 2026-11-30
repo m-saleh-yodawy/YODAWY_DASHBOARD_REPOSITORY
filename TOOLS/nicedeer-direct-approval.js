@@ -20,7 +20,6 @@
     }
     const registry = window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
     if (registry[TOOL_ID]) return;
-    if (document.getElementById('yd-open-nice-deer-wrap')) throw new Error('A standalone NiceDeer Direct Approval script is already running. Disable it before using the Dashboard tool.');
     let destroyed = false;
     const cleanups = [];
     let destroyTask = null;
@@ -330,37 +329,46 @@
 
     const mountFooterButton = () => {
         if (destroyed) return;
-        const footer = document.querySelector('footer.fixed.bottom-0');
-        const unableButton = footer?.querySelector('button[x-on*="showUnableToSubmitPopup"]');
-        const submitButton = footer?.querySelector('button[x-on*="onClickClear"]');
-        const actions = submitButton?.parentElement;
-
-        if (!footer || !actions || !submitButton) return;
-
-        let wrapper = footer.querySelector('#yd-open-nice-deer-wrap');
+        const buttons = [...document.querySelectorAll('button')].filter(button => button.getClientRects().length);
+        const labelOf = button => String(button.innerText || button.textContent || button.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+        const unableButton = buttons.find(button => /unable to submit/.test(labelOf(button))) || document.querySelector('footer.fixed.bottom-0 button[x-on*="showUnableToSubmitPopup"]');
+        const submitButton = buttons.find(button => /^submit$/.test(labelOf(button))) || document.querySelector('footer.fixed.bottom-0 button[x-on*="onClickClear"]');
+        if (!submitButton) return;
+        let actions = submitButton.parentElement;
+        while (actions && actions !== document.body && unableButton && !actions.contains(unableButton)) actions = actions.parentElement;
+        if (!actions || actions === document.body) return;
+        const directChild = (parent, node) => {
+            if (!node || !parent.contains(node)) return null;
+            let current = node;
+            while (current.parentElement && current.parentElement !== parent) current = current.parentElement;
+            return current.parentElement === parent ? current : null;
+        };
+        const anchor = directChild(actions, unableButton) || directChild(actions, submitButton);
+        if (!anchor) return;
+        let wrapper = document.getElementById('yd-open-nice-deer-wrap');
         let button = wrapper?.querySelector('#yd-open-nice-deer');
-
         if (!wrapper) {
             wrapper = document.createElement('div');
             wrapper.id = 'yd-open-nice-deer-wrap';
         }
-
+        if (button && button.dataset.ydNiceDeerBound !== 'true') {
+            const replacement = button.cloneNode(true);
+            button.replaceWith(replacement);
+            button = replacement;
+        }
         if (!button) {
             button = document.createElement('button');
             button.id = 'yd-open-nice-deer';
             button.type = 'button';
             button.className = 'w-60 mx-1 flex inline-flex px-6 py-2 items-center justify-center border border-transparent text-sm font-extrabold rounded-xl text-white bg-royal-blue';
             button.textContent = 'OPEN NICE DEER APPROVAL';
-            button.addEventListener('click', openNiceDeer);
             wrapper.appendChild(button);
         }
-
-        const anchor = unableButton?.parentElement || submitButton;
-
+        button.dataset.ydNiceDeerBound = 'true';
+        button.onclick = openNiceDeer;
         if (wrapper.parentElement !== actions || wrapper.nextElementSibling !== anchor) {
             actions.insertBefore(wrapper, anchor);
         }
-
         setButtonState(connecting);
     };
 
