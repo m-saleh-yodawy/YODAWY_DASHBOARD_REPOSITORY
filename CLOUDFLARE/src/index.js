@@ -54,7 +54,7 @@ const verifyAccess = async (token, secret) => {
 };
 const allowedOrigin = (request, env) => {
   const origin = request.headers.get("origin") || "";
-  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com", ...(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
+  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com", ...(env.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? ["https://mini-screens.yodawy.com"] : []), ...(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
   return origins.has(origin) ? origin : "";
 };
 const respond = (request, env, data, status = 200) => {

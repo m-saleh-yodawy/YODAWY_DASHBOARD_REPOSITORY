@@ -92,6 +92,7 @@ for (const [toolId, file, marker] of [
 }
 const workerSource = await fs.readFile(path.join(cloudflareRoot, "src", "index.js"), "utf8");
 if (workerSource.includes("TOOL_ICON_FALLBACKS")) failures.push("Worker contains a duplicate tool icon map.");
+if (!workerSource.includes('env.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? ["https://mini-screens.yodawy.com"] : []')) failures.push("MiniScreens CORS must be enabled only for the DEVELOPMENT Worker.");
 
 const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8");
 const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
