@@ -60,7 +60,7 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261130-nicedeer-auto-login-v29';
+    const ASSET_VERSION = '20261130-miniscreens-launcher-v30';
     const loadInsuranceTool = filename => new Promise((resolve, reject) => {
         const script = PAGE.document.createElement('script');
         script.src = API + '/tools/' + encodeURIComponent(filename) + '?v=' + ASSET_VERSION;

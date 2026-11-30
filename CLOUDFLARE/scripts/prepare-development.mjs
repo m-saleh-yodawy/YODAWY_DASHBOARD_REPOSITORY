@@ -177,12 +177,17 @@ let devLoader = loaderSource
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
   .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
+const loaderFailureMarker = "catch{delete p[k]}})();";
+const loaderFailureHandler = 'catch(e){delete p[k];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
+if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
+devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
 const devLoaderIssues = [
   ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
   ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
   ...(!devLoader.includes("// @match        https://mini-screens.yodawy.com/*") ? ["MiniScreens match is missing"] : []),
   ...(!devLoader.includes("// @match        https://nicedeer.net/*") ? ["NiceDeer match is missing"] : []),
-  ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : [])
+  ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
+  ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : [])
 ];
 if (devLoaderIssues.length) throw new Error("Failed to isolate DEV Tampermonkey Loader: " + devLoaderIssues.join(", "));
 await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);

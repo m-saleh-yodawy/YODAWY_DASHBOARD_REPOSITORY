@@ -216,15 +216,14 @@
             if (button.id === 'yd-miniscreens-dashboard-launcher' || button.closest('#yd-dashboard-root')) return false;
             const rect = button.getBoundingClientRect();
             const label = String(button.innerText || button.textContent || '').trim();
-            return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.top < 80 &&
-                rect.right > page.innerWidth - 230 && label.length > 1 && label.length <= 80;
+            return rect.width > 0 && rect.height > 0 && rect.top >= -20 && rect.top < 140 &&
+                rect.right > page.innerWidth - 320 && label.length > 1 && label.length <= 100 && !/^dashboard$/i.test(label);
         });
         return candidates.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0] || null;
     };
 
     const mountMiniScreensLauncher = () => {
         const userButton = getMiniScreensUserButton();
-        if (!userButton?.parentElement) return false;
         if (!miniScreensLauncherItem) {
             const button = document.createElement('button');
             button.id = 'yd-miniscreens-dashboard-launcher';
@@ -232,7 +231,6 @@
             button.textContent = 'Dashboard';
             button.title = 'Open Yodawy Dashboard';
             button.setAttribute('aria-label', 'Open Yodawy Dashboard');
-            button.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;appearance:none;border:0;border-radius:6px;background:transparent;color:#2875a8;font-family:inherit;font-size:12px;font-weight:600;line-height:1.2;padding:6px 10px;margin:0 8px 0 0;white-space:nowrap;cursor:pointer;vertical-align:middle';
             button.addEventListener('click', event => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -244,6 +242,12 @@
             globalExclusionRegister(button);
             miniScreensLauncherItem = button;
         }
+        if (!userButton?.parentElement) {
+            miniScreensLauncherItem.style.cssText = 'position:fixed;top:8px;right:12px;z-index:2147483000;display:inline-flex;align-items:center;justify-content:center;appearance:none;border:1px solid #875a7b;border-radius:7px;background:#875a7b;color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2;padding:7px 12px;margin:0;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0002';
+            if (miniScreensLauncherItem.parentElement !== document.body) document.body.appendChild(miniScreensLauncherItem);
+            return true;
+        }
+        miniScreensLauncherItem.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;appearance:none;border:0;border-radius:6px;background:transparent;color:#2875a8;font-family:inherit;font-size:12px;font-weight:600;line-height:1.2;padding:6px 10px;margin:0 8px 0 0;white-space:nowrap;cursor:pointer;vertical-align:middle';
         if (miniScreensLauncherItem.parentElement !== userButton.parentElement || miniScreensLauncherItem.nextElementSibling !== userButton) {
             userButton.parentElement.insertBefore(miniScreensLauncherItem, userButton);
         }

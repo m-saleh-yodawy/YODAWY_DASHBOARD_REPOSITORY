@@ -155,6 +155,8 @@ if (!dashboardApiForPasswords.includes("getInsurancePasswords") || !dashboardApi
 if (!directApprovalSource.includes("getInsurancePasswords") || !directApprovalSource.includes("loginWithStoredCredentials") || !directApprovalSource.includes("pending.credentials?.password") || !directApprovalSource.includes("stage: 'logging-in'")) failures.push("NiceDeer Direct Approval must retrieve and use stored NICE DEER credentials for automatic login.");
 if (!directApprovalSource.includes("https://nicedeer.net/Account/SwitchDomain*")) failures.push("NiceDeer Direct Approval must match the session switch route.");
 if (!cloudBootstrapSource.includes("PAGE.location.hostname.toLowerCase() === 'nicedeer.net'") || !cloudBootstrapSource.includes("loadInsuranceTool('nicedeer-direct-approval.js')") || !cloudBootstrapSource.includes("return;")) failures.push("NiceDeer must load insurance tools without starting Dashboard authentication.");
+if (!dashboardUIForPasswords.includes("position:fixed;top:8px;right:12px") || !dashboardUIForPasswords.includes("rect.top < 140")) failures.push("MiniScreens Dashboard launcher fallback positioning is missing.");
+if (!developmentPreparation.includes("YODAWY DEV LOADER FAILED:") || !developmentPreparation.includes("loaderFailureHandler")) failures.push("DEV Loader failure diagnostics are missing.");
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
