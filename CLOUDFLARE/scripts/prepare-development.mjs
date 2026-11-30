@@ -172,12 +172,19 @@ await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
 let devLoader = loaderSource
   .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
-  .replace(/\/\/ @match\s+\*:\/\/\*\*/, `// @match        https://mini-screens.yodawy.com/*
+  .replace("// @match        *://*/*", `// @match        https://mini-screens.yodawy.com/*
 // @match        https://nicedeer.net/*`)
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
   .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
-if (devLoader.includes(productionUrl) || !devLoader.includes(workerUrl) || !devLoader.includes("// @match        https://mini-screens.yodawy.com/*") || !devLoader.includes("// @match        https://nicedeer.net/*") || devLoader.includes("// @match        *://*/*")) throw new Error("Failed to isolate the MiniScreens and NiceDeer DEV Tampermonkey loader.");
+const devLoaderIssues = [
+  ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
+  ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
+  ...(!devLoader.includes("// @match        https://mini-screens.yodawy.com/*") ? ["MiniScreens match is missing"] : []),
+  ...(!devLoader.includes("// @match        https://nicedeer.net/*") ? ["NiceDeer match is missing"] : []),
+  ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : [])
+];
+if (devLoaderIssues.length) throw new Error("Failed to isolate DEV Tampermonkey Loader: " + devLoaderIssues.join(", "));
 await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);
 
 const verifyIsolation = async directory => {
