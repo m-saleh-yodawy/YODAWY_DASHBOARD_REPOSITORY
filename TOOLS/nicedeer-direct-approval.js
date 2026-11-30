@@ -6,6 +6,7 @@
 // @description  Find and verify MiniScreens beneficiaries in NiceDeer.
 // @match        https://mini-screens.yodawy.com/approval-task-view/*
 // @match        https://nicedeer.net/Account/Login*
+// @match        https://nicedeer.net/Account/SwitchDomain*
 // @match        https://nicedeer.net/Apps/NewPharmacy/Beneficiary/Search*
 // @run-at       document-start
 // ==/UserScript==
@@ -55,6 +56,60 @@
     const isLogin = path.includes('/account/login');
     const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
     const normalizeDigits = value => String(value || '').replace(/\D/g, '');
+    const visible = element => Boolean(element && element.getClientRects().length);
+    const getLoginForm = () => {
+        const passwordInput = [...document.querySelectorAll('input[type="password"]')].find(visible);
+        const form = passwordInput?.form || passwordInput?.closest('form');
+        if (!form) return null;
+        const inputs = [...form.querySelectorAll('input')].filter(input => visible(input) && !['hidden', 'submit', 'button', 'checkbox', 'radio'].includes(input.type));
+        const usernameInput = inputs.find(input => /user|login|email/i.test([input.name, input.id, input.autocomplete].join(' ')) && input.type !== 'password') || inputs.find(input => ['text', 'email'].includes(input.type) && input !== passwordInput);
+        if (!usernameInput) return null;
+        const submitButton = [...form.querySelectorAll('button[type="submit"],input[type="submit"],button:not([type])')].find(visible);
+        return { form, usernameInput, passwordInput, submitButton };
+    };
+    const setInputValue = (input, value) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        if (setter) setter.call(input, value);
+        else input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const loginWithStoredCredentials = async pending => {
+        await ready();
+        const login = await waitFor(getLoginForm, 12000, 250);
+        if (!login) {
+            showLogin();
+            await notify('NiceDeer login form was not detected. Please sign in manually.');
+            return;
+        }
+        const challenge = document.querySelector('iframe[src*="captcha" i], [class*="captcha" i], [id*="captcha" i], input[name*="otp" i], input[id*="otp" i], input[name*="verificationcode" i], input[id*="verificationcode" i]');
+        if (challenge) {
+            await sharedStore.set(KEY, { ...pending, stage: 'checking' });
+            showLogin();
+            await notify('NiceDeer requires an additional security verification. Complete it manually; beneficiary search will continue after sign-in.');
+            return;
+        }
+        const username = String(pending.credentials?.username || '').trim();
+        const password = String(pending.credentials?.password || '');
+        if (!username || !password) {
+            await sharedStore.set(KEY, { ...pending, stage: 'checking' });
+            showLogin();
+            await notify('NICE DEER credentials are missing. Configure them in Dashboard > PASSWORDS, or sign in manually.');
+            return;
+        }
+        await sharedStore.set(KEY, { ...pending, stage: 'logging-in' });
+        setInputValue(login.usernameInput, username);
+        setInputValue(login.passwordInput, password);
+        if (typeof login.form.requestSubmit === 'function') login.form.requestSubmit(login.submitButton || undefined);
+        else HTMLFormElement.prototype.submit.call(login.form);
+        await new Promise(resolve => setTimeout(resolve, 7000));
+        if (login.form.isConnected && location.pathname.toLowerCase().includes('/account/login')) {
+            const feedback = login.form.querySelector('[role="alert"],.validation-summary-errors,.field-validation-error,.alert-danger');
+            const detail = String(feedback?.textContent || '').trim();
+            showLogin();
+            await notify(detail ? 'NiceDeer did not accept the saved credentials: ' + detail : 'NiceDeer login did not complete. Check the NICE DEER credentials in Dashboard > PASSWORDS and sign in manually.');
+        }
+    };
 
     let hiddenStyle;
 
@@ -165,15 +220,47 @@
             return;
         }
 
+        if (Date.now() - pending.createdAt > 15 * 60 * 1000) {
+            await sharedStore.remove(KEY);
+            showLogin();
+            await notify('NiceDeer request expired. Return to Mini Screens and try again.');
+            return;
+        }
+
         if (isLogin) {
             if (pending.stage === 'start') {
                 await sharedStore.set(KEY, { ...pending, stage: 'checking' });
                 location.replace(SWITCH_DOMAIN);
                 return;
             }
-
+            if (pending.stage === 'checking' || pending.stage === 'submitted') {
+                await loginWithStoredCredentials({ ...pending, stage: 'checking' });
+                return;
+            }
+            if (pending.stage === 'logging-in') {
+                await sharedStore.remove(KEY);
+                showLogin();
+                await notify('NiceDeer rejected the saved NICE DEER credentials. Update them in Dashboard > PASSWORDS and try again.');
+                return;
+            }
             showLogin();
-            await notify('Nice Deer login is required. Log in manually to continue.');
+            await notify('NiceDeer login is required. Log in manually to continue.');
+            return;
+        }
+
+        if (path.includes('/account/switchdomain')) {
+            const next = await waitFor(() => {
+                const currentPath = location.pathname.toLowerCase();
+                if (currentPath.includes('/account/login')) return 'login';
+                if (currentPath.includes('/beneficiary/search')) return 'search';
+                if (getLoginForm()) return 'login';
+                return null;
+            }, 12000, 250);
+            if (next === 'login' || getLoginForm()) {
+                await loginWithStoredCredentials({ ...pending, stage: 'checking' });
+            } else if (!next) {
+                await notify('NiceDeer could not complete the session check. Return to Mini Screens and try again.');
+            }
             return;
         }
 
@@ -183,11 +270,6 @@
         await ready();
 
         try {
-            if (Date.now() - pending.createdAt > 15 * 60 * 1000) {
-                await sharedStore.remove(KEY);
-                throw new Error('Request expired. Return to Mini Screens and try again.');
-            }
-
             if (pending.stage === 'submitted') {
                 const expectedReference = normalizeDigits(pending.reference);
 
@@ -322,11 +404,22 @@
             connecting = true;
             setButtonState(true);
 
+            const api = window.YODAWY_API_ENGINE;
+            if (typeof api?.getInsurancePasswords !== 'function') throw new Error('Dashboard credentials service is unavailable. Open the Dashboard on Mini Screens and try again.');
+            const response = await api.getInsurancePasswords();
+            if (response?.success !== true || !Array.isArray(response.credentials)) throw new Error('Unable to retrieve NICE DEER credentials from Dashboard > PASSWORDS.');
+            const credentials = response.credentials.find(item => item.provider === 'NICE_DEER');
+            if (!credentials?.username?.trim() || !credentials?.password) throw new Error('Configure a Username and Password for NICE DEER in Dashboard > PASSWORDS first.');
+
             await sharedStore.set(KEY, {
                 payer,
                 reference,
                 createdAt: Date.now(),
-                stage: 'start'
+                stage: 'start',
+                credentials: {
+                    username: String(credentials.username).trim(),
+                    password: String(credentials.password)
+                }
             });
 
             target.location.replace(LOGIN);

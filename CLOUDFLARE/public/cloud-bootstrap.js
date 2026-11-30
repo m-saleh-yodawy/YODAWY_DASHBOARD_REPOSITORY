@@ -60,7 +60,21 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261130-insurance-passwords-v28';
+    const ASSET_VERSION = '20261130-nicedeer-auto-login-v29';
+    const loadInsuranceTool = filename => new Promise((resolve, reject) => {
+        const script = PAGE.document.createElement('script');
+        script.src = API + '/tools/' + encodeURIComponent(filename) + '?v=' + ASSET_VERSION;
+        script.async = false;
+        script.onload = () => { script.remove(); resolve(true); };
+        script.onerror = () => { script.remove(); reject(new Error('INSURANCE_TOOL_LOAD_FAILED: ' + filename)); };
+        (PAGE.document.head || PAGE.document.documentElement).append(script);
+    });
+    if (PAGE.location.hostname.toLowerCase() === 'nicedeer.net') {
+        const currentPath = PAGE.location.pathname.toLowerCase();
+        if (/^\\/account\\/(login|switchdomain)/.test(currentPath) || currentPath.startsWith('/apps/newpharmacy/beneficiary/search')) await loadInsuranceTool('nicedeer-direct-approval.js');
+        if (currentPath.startsWith('/apps/newpharmacy/claim/')) await loadInsuranceTool('nicedeer-receipt-bridge.js');
+        return;
+    }
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;

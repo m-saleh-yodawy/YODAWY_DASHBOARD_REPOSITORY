@@ -175,6 +175,7 @@
       "matches": [
         "https://mini-screens.yodawy.com/approval-task-view/*",
         "https://nicedeer.net/Account/Login*",
+        "https://nicedeer.net/Account/SwitchDomain*",
         "https://nicedeer.net/Apps/NewPharmacy/Beneficiary/Search*"
       ],
       "icon": "fa-solid fa-user-check",
