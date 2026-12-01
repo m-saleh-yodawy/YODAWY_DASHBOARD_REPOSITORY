@@ -1,6 +1,8 @@
 const encoder = new TextEncoder();
 const ACCESS_TTL = 900;
 const REFRESH_TTL = 2592000;
+const SITE_HOSTS = Object.freeze(["odoo.yodawy.com", "portal.yodawy.com"]);
+const SITE_HOST_SET = new Set(SITE_HOSTS);
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
 const hex = data => [...new Uint8Array(data)].map(value => value.toString(16).padStart(2, "0")).join("");
 const digest = async value => hex(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
@@ -54,7 +56,7 @@ const verifyAccess = async (token, secret) => {
 };
 const allowedOrigin = (request, env) => {
   const origin = request.headers.get("origin") || "";
-  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com", ...(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean)]);
+  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com"]);
   return origins.has(origin) ? origin : "";
 };
 const respond = (request, env, data, status = 200) => {
@@ -69,29 +71,7 @@ const respond = (request, env, data, status = 200) => {
   return new Response(JSON.stringify(data), { status, headers });
 };
 const readBody = async request => { try { const value = await request.json(); return value && typeof value === "object" ? value : {}; } catch { return {}; } };
-const readSiteAccessConfig = async (request, env) => {
-  let stored = null;
-  try { stored = await env.DB.prepare("SELECT payload_json FROM network_transactions WHERE request_id = ? AND request_type = ?").bind("SITE_ACCESS_CONFIG_V1", "SITE_ACCESS_CONFIG").first(); } catch {}
-  if (stored?.payload_json) {
-    try {
-      const value = JSON.parse(stored.payload_json);
-      if (typeof value.enabled === "boolean" && Array.isArray(value.sites)) return {
-        version: 1,
-        enabled: value.enabled,
-        sites: value.sites.filter(site => site.host === "odoo.yodawy.com").map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 }))
-      };
-    } catch {}
-  }
-  try {
-    const asset = await env.ASSETS.fetch(new Request(new URL("/site-access.json", request.url), { method: "GET", cache: "no-store" }));
-    const value = await asset.json();
-    return {
-      version: 1,
-      enabled: value?.enabled === true,
-      sites: Array.isArray(value?.sites) ? value.sites.map(site => ({ ...site, enabled: site.enabled === true || site.enabled === 1 })) : []
-    };
-  } catch { return { version: 1, enabled: false, sites: [] }; }
-};
+const readSiteAccessConfig = async () => ({ version: 1, enabled: true, sites: SITE_HOSTS.map(host => ({ host, enabled: true, protocols: ["https:"], paths: ["/*"] })) });
 const issueSession = async (env, user, request) => {
   const now = Math.floor(Date.now() / 1000);
   const refresh = randomToken();
@@ -742,26 +722,16 @@ const dashboardRoutes = async (request, env, path) => {
   }
   if (path === "/api/dashboard/site-access" && request.method === "PUT") {
     if (!isSuper) return forbidden();
-    const enabled = body.enabled;
-    const input = body.sites;
-    if (typeof enabled !== "boolean" || !Array.isArray(input) || input.length > 100) return respond(request, env, { success: false, error: "INVALID_SITE_ACCESS_CONFIG" }, 400);
-    const seen = new Set();
-    const sites = [];
-    for (const item of input) {
-      const host = String(item?.host || "").trim().toLowerCase();
-      const hostname = host.startsWith("*.") ? host.slice(2) : host;
-      const labels = hostname.split(".");
-      const validHost = host === "localhost" || (labels.length >= 2 && labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)));
-      const protocols = Array.isArray(item?.protocols) ? [...new Set(item.protocols)] : [];
-      const paths = Array.isArray(item?.paths) ? [...new Set(item.paths.map(value => String(value).trim()))] : [];
-      if (!validHost || host.length > 253 || seen.has(host) || typeof item?.enabled !== "boolean" || !protocols.length || protocols.some(value => !["https:", "http:"].includes(value)) || !paths.length || paths.length > 20 || paths.some(value => !value.startsWith("/") || value.length > 200 || value.includes("?") || value.includes("#") || value.includes("\\"))) return respond(request, env, { success: false, error: "INVALID_SITE_ACCESS_ENTRY", host }, 400);
-      seen.add(host);
-      sites.push({ host, enabled: item.enabled, protocols, paths });
-    }
-    const config = { version: 1, enabled, sites };
+    if (body.enabled !== true || !Array.isArray(body.sites) || body.sites.length !== SITE_HOSTS.length) return respond(request, env, { success: false, error: "INVALID_SITE_ACCESS_CONFIG" }, 400);
+    const records = new Map(body.sites.map(site => [String(site?.host || "").trim().toLowerCase(), site]));
+    if (records.size !== SITE_HOSTS.length || SITE_HOSTS.some(host => {
+      const site = records.get(host);
+      return !site || site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]);
+    }) || [...records.keys()].some(host => !SITE_HOST_SET.has(host))) return respond(request, env, { success: false, error: "ONLY_ODOO_AND_PORTAL_ALLOWED" }, 400);
+    const config = await readSiteAccessConfig();
     const now = new Date().toISOString();
     await env.DB.prepare("INSERT INTO network_transactions (request_id, request_type, status, payload_json, result_json, created_at, updated_at) VALUES (?, 'SITE_ACCESS_CONFIG', 'COMPLETED', ?, '{}', ?, ?) ON CONFLICT(request_id) DO UPDATE SET request_type = excluded.request_type, status = excluded.status, payload_json = excluded.payload_json, updated_at = excluded.updated_at").bind("SITE_ACCESS_CONFIG_V1", JSON.stringify(config), now, now).run();
-    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UPDATE_SITE_ACCESS', 'DASHBOARD', 'SITE_ACCESS', ?, ?)").bind(actor.user_id, JSON.stringify({ enabled, siteCount: sites.length }), now).run();
+    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UPDATE_SITE_ACCESS', 'DASHBOARD', 'SITE_ACCESS', ?, ?)").bind(actor.user_id, JSON.stringify({ enabled: true, siteCount: SITE_HOSTS.length }), now).run();
     return respond(request, env, { success: true, config });
   }
   if (path === "/api/dashboard/tools/manifest" && request.method === "GET") {
@@ -1120,7 +1090,10 @@ export default {
     if (url.pathname === "/site-access.json") {
       if (request.method !== "GET") return new Response(null, { status: 405 });
       const config = await readSiteAccessConfig(request, env);
-      return new Response(JSON.stringify(config), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store, no-cache, must-revalidate, max-age=0", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" } });
+      const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store, no-cache, must-revalidate, max-age=0", "x-content-type-options": "nosniff" });
+      const origin = allowedOrigin(request, env);
+      if (origin) headers.set("access-control-allow-origin", origin);
+      return new Response(JSON.stringify(config), { headers });
     }
     if (url.pathname.startsWith("/api/")) {
       if (request.method === "OPTIONS") {
@@ -1138,7 +1111,9 @@ export default {
         const headers = new Headers(asset.headers);
         headers.set("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
         headers.set("cdn-cache-control", "no-store");
-        headers.set("access-control-allow-origin", allowedOrigin(request, env) || "*");
+        const origin = allowedOrigin(request, env);
+        headers.delete("access-control-allow-origin");
+        if (origin) headers.set("access-control-allow-origin", origin);
         headers.set("access-control-allow-methods", "GET, HEAD, OPTIONS");
         headers.set("vary", "Origin");
         return new Response(request.method === "HEAD" ? null : asset.body, { status: asset.status, statusText: asset.statusText, headers });
@@ -1171,7 +1146,9 @@ export default {
     if (url.pathname.startsWith("/runtime/webfonts/")) {
       const headers = new Headers(response.headers);
       headers.delete("access-control-allow-origin");
-      headers.set("access-control-allow-origin", "*");
+      const origin = allowedOrigin(request, env);
+      headers.delete("access-control-allow-origin");
+      if (origin) { headers.set("access-control-allow-origin", origin); headers.set("vary", "Origin"); }
       headers.set("access-control-allow-methods", "GET, HEAD, OPTIONS");
       headers.set("cross-origin-resource-policy", "cross-origin");
       headers.set("cache-control", "public, max-age=31536000, immutable");
@@ -1179,8 +1156,9 @@ export default {
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     const origin = allowedOrigin(request, env);
-    if (!origin) return response;
     const headers = new Headers(response.headers);
+    headers.delete("access-control-allow-origin");
+    if (!origin) return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     headers.set("access-control-allow-origin", origin);
     headers.set("vary", "Origin");
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

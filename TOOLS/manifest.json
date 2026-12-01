@@ -41,7 +41,7 @@
       "file": "metlife-card-number.js",
       "name": "Metlife Card Number",
       "description": "Automate card number handling in the insurance system.",
-      "enabled": true,
+      "enabled": false,
       "sha256": "10f398c14e0f5c32e5c837fd02163959da692d1ab71bfb64b026709e293750cc",
       "matches": [
         "https://i-care.globemedegypt.com:8034/*"

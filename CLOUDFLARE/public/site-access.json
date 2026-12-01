@@ -5,8 +5,22 @@
     {
       "host": "odoo.yodawy.com",
       "enabled": true,
-      "protocols": ["https:"],
-      "paths": ["/*"]
+      "protocols": [
+        "https:"
+      ],
+      "paths": [
+        "/*"
+      ]
+    },
+    {
+      "host": "portal.yodawy.com",
+      "enabled": true,
+      "protocols": [
+        "https:"
+      ],
+      "paths": [
+        "/*"
+      ]
     }
   ]
 }
