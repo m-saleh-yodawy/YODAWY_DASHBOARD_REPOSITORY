@@ -21,26 +21,6 @@
       "paths": [
         "/*"
       ]
-    },
-    {
-      "host": "i-care.globemedegypt.com",
-      "enabled": true,
-      "protocols": [
-        "https:"
-      ],
-      "paths": [
-        "/*"
-      ]
-    },
-    {
-      "host": "mini-screens.yodawy.com",
-      "enabled": true,
-      "protocols": [
-        "https:"
-      ],
-      "paths": [
-        "/*"
-      ]
     }
   ]
 }

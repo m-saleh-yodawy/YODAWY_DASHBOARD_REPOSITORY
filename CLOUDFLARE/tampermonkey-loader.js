@@ -1,6 +1,7 @@
 // ==UserScript==
 // @name         YODAWY CLOUD LOADER
-// @match        *://*/*
+// @match        https://odoo.yodawy.com/*
+// @match        https://portal.yodawy.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue

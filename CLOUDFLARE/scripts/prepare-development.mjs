@@ -27,11 +27,9 @@ await fs.mkdir(publicRoot, { recursive: true });
 await fs.cp(path.join(cloudflareRoot, "public"), publicRoot, { recursive: true });
 const devSiteAccessPath = path.join(publicRoot, "site-access.json");
 const devSiteAccess = JSON.parse(await fs.readFile(devSiteAccessPath, "utf8"));
-const nicedeerSite = { host: "nicedeer.net", enabled: true, protocols: ["https:"], paths: ["/*"] };
-const existingNiceDeer = (devSiteAccess.sites || []).findIndex(site => site.host === nicedeerSite.host);
-if (existingNiceDeer >= 0) devSiteAccess.sites[existingNiceDeer] = nicedeerSite;
-else devSiteAccess.sites.push(nicedeerSite);
-await fs.writeFile(devSiteAccessPath, JSON.stringify(devSiteAccess, null, 2) + "\n");
+const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
+const actualHosts = (devSiteAccess.sites || []).map(site => site.host).sort();
+if (devSiteAccess.enabled !== true || JSON.stringify(actualHosts) !== JSON.stringify([...expectedHosts].sort()) || devSiteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) throw new Error("DEV site access must contain only enabled Odoo and Portal hosts.");
 
 const toolsRoot = path.join(repoRoot, "TOOLS");
 const legacyRoot = path.join(repoRoot, "LEGACY");
@@ -172,8 +170,6 @@ await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
 let devLoader = loaderSource
   .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
-  .replace("// @match        *://*/*", `// @match        https://mini-screens.yodawy.com/*
-// @match        https://nicedeer.net/*`)
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
   .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
@@ -184,8 +180,8 @@ devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
 const devLoaderIssues = [
   ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
   ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
-  ...(!devLoader.includes("// @match        https://mini-screens.yodawy.com/*") ? ["MiniScreens match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://nicedeer.net/*") ? ["NiceDeer match is missing"] : []),
+  ...(!devLoader.includes("// @match        https://odoo.yodawy.com/*") ? ["Odoo match is missing"] : []),
+  ...(!devLoader.includes("// @match        https://portal.yodawy.com/*") ? ["Portal match is missing"] : []),
   ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
   ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : [])
 ];
@@ -210,13 +206,12 @@ await verifyIsolation(publicRoot);
 
 const template = await fs.readFile(path.join(cloudflareRoot, "wrangler.development.template.jsonc"), "utf8");
 if (!template.includes("__DEV_D1_DATABASE_ID__")) throw new Error("Development Wrangler template is missing the D1 placeholder.");
-const devAllowedOrigins = [parsedWorkerUrl.origin, "https://mini-screens.yodawy.com", "https://nicedeer.net"].join(",");
-const generatedConfig = template.replace("__DEV_D1_DATABASE_ID__", databaseId).replace("__DEV_ALLOWED_ORIGINS__", devAllowedOrigins);
+const generatedConfig = template.replace("__DEV_D1_DATABASE_ID__", databaseId);
 await fs.writeFile(path.join(cloudflareRoot, "wrangler.development.generated.jsonc"), generatedConfig);
 
 process.stdout.write("Prepared isolated DEV Worker assets and configuration.\n");
 process.stdout.write("Worker: " + workerUrl + "\n");
 process.stdout.write("DEV D1: yodawy-dashboard-dev (" + databaseId + ")\n");
-process.stdout.write("DEV CORS origins: " + devAllowedOrigins + "\n");
+process.stdout.write("Allowed sites: https://odoo.yodawy.com, https://portal.yodawy.com\n");
 process.stdout.write("Production URL rewrites: " + replacements + "\n");
 process.stdout.write("DEV userscript: " + workerUrl + "/yodawy-dev-loader.user.js\n");
