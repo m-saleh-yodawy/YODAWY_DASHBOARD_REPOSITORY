@@ -3768,7 +3768,11 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 const blocked = !active || Boolean(pending || pendingUser || pendingPermissionBulk.has(userId));
                 const permissionDisabled = blocked || (!isSuperAdmin && forced);
                 const pendingBadge = '';
-                const userEnabled = isSuperAdmin && context.settings?.resolveUserToolState?.(context.userSettings, userId, tool.id) === 'ENABLED';
+                const userSettingsKey = Object.keys(context.userSettings || {}).find(id => String(id).trim().toUpperCase() === userId);
+                const userToolSettings = context.userSettings?.[userSettingsKey || userId] || {};
+                const resolvedUserToolState = context.settings?.resolveUserToolState?.(context.userSettings, userId, tool.id);
+                const userToolState = resolvedUserToolState || userToolSettings[tool.id] || (tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED');
+                const userEnabled = isSuperAdmin && userToolState === 'ENABLED';
                 const userEnabledControl = '<div class="yd-permission-control">' + (isSuperAdmin ? '<span class="yd-permission-status-dot ' + (userEnabled ? 'on' : '') + '" title="' + (userEnabled ? 'User Enabled' : 'User Disabled') + '" aria-label="' + (userEnabled ? 'User Enabled' : 'User Disabled') + '"></span>' : '<span class="yd-permission-status-dot" title="Not available for this role"></span>') + '</div>';
                 const permittedControl = '<div class="yd-permission-control">' + (!isSuperAdmin && forced ? '<span class="yd-pill yellow" title="Protected by Forced State">Protected</span>' : '<button type="button" class="yd-switch ' + (granted ? 'on' : '') + (pending?.permissionField === 'granted' || pendingUser ? ' is-loading' : '') + '" data-action="toggle-permission" data-field="granted" data-value="' + String(granted) + '" data-user="' + escapeHTML(userId) + '" data-tool="' + escapeHTML(tool.id) + '" role="switch" aria-checked="' + String(granted) + '" aria-label="Permit ' + escapeHTML(tool.name) + '"' + (permissionDisabled ? ' disabled' : '') + '><span class="yd-switch-knob"></span></button>') + '</div>';
                 const forcedControl = isSuperAdmin
