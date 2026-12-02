@@ -28,6 +28,7 @@ Single source repository for the YODAWY Dashboard, Cloudflare Worker, isolated D
 - Development supports Odoo, Portal, Mini Screens approval tasks, NiceDeer and NextCare PULSE. Production remains limited to Odoo and Portal.
 - The Dashboard tool list and tool manager filter each tool by the current page's manifest match patterns.
 - Multi Provider Approval uses the Loader's shared Tampermonkey-backed store and the standard Dashboard destroy lifecycle. No separate userscript installation is needed.
+- CSP-restricted provider sites use the existing Loader `GM_xmlhttpRequest` grant directly from the Dashboard bootstrap. The installed Development and Production Loader scripts and their grant contracts are not changed.
 
 ## Production release
 

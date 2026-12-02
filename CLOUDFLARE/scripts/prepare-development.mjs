@@ -218,10 +218,6 @@ devLoader = devLoader.replace(
   "(p,{get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key)})"
 );
 devLoader = devLoader.replace(
-  "remove:key=>GM_deleteValue('yd-dev:'+key)})",
-  "remove:key=>GM_deleteValue('yd-dev:'+key),request:(url,options={})=>new Promise((resolve,reject)=>{try{const target=new URL(url,a);if(target.origin!==a||!(target.pathname.startsWith('/api/')||target.pathname.startsWith('/runtime/')||target.pathname==='/system-messages.json'))throw new Error('DEV_NETWORK_ORIGIN_BLOCKED');GM_xmlhttpRequest({method:String(options.method||'GET').toUpperCase(),url:target.href,headers:options.headers||{},data:options.body,responseType:'arraybuffer',anonymous:true,nocache:true,timeout:15000,onload:resolve,onerror:reject,ontimeout:()=>reject(new Error('DEV_NETWORK_TIMEOUT')),onabort:()=>reject(new Error('DEV_NETWORK_ABORTED'))})}catch(error){reject(error)}})})"
-);
-devLoader = devLoader.replace(
   "// @match        https://portal.yodawy.com/*",
   "// @match        https://portal.yodawy.com/*\\n// @match        https://mini-screens.yodawy.com/approval-task-view/*\\n// @match        https://nicedeer.net/*\\n// @match        https://pulse-egp.nextcarehealth.com/*"
 );
@@ -229,6 +225,7 @@ const loaderFailureMarker = "catch{delete p[k];delete p[d]}})();";
 const loaderFailureHandler = 'catch(e){delete p[k];delete p[d];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
 if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
 devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
+if (!loaderSource.includes('// @grant        GM_xmlhttpRequest') || !loaderSource.includes('GM_xmlhttpRequest({') || !loaderSource.includes('// @connect      yodawy-dashboard.m-saleh-yodawy.workers.dev')) throw new Error('The existing Tampermonkey Loader must retain its current GM_xmlhttpRequest grant and Worker connection permission.');
 const devLoaderIssues = [
   ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
   ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
@@ -241,7 +238,6 @@ const devLoaderIssues = [
   ...(!devLoader.includes("// @match        https://pulse-egp.nextcarehealth.com/*") ? ["NextCare PULSE match is missing"] : []),
   ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
   ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : []),
-  ...(!devLoader.includes("request:(url,options={})") || !devLoader.includes("responseType:'arraybuffer'") || !devLoader.includes("DEV_NETWORK_ORIGIN_BLOCKED") ? ["DEV CSP network bridge is missing"] : [])
 ];
 if (devLoaderIssues.length) throw new Error("Failed to isolate DEV Tampermonkey Loader: " + devLoaderIssues.join(", "));
 await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);

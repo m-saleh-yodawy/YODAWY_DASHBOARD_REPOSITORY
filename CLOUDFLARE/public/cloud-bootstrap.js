@@ -198,24 +198,42 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
     const ASSET_VERSION = '20261203-nicedeer-gm-network-v1';
     const workerFetch = async (input, init = {}) => {
-        if (typeof STORE?.request !== 'function') return PAGE.fetch(input, init);
         const url = typeof input === 'string' ? input : input?.url || String(input);
         const target = new URL(url, API);
-        if (target.origin !== new URL(API).origin) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
-        const raw = await STORE.request(target.href, {
-            method: init.method || input?.method || 'GET',
-            headers: init.headers || {},
-            body: init.body,
-            responseType: 'arraybuffer'
+        if (target.origin !== new URL(API).origin || !(target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json')) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
+        if (ENVIRONMENT !== 'DEVELOPMENT' || typeof GM_xmlhttpRequest !== 'function') return PAGE.fetch(input, init);
+        const requestHeaders = {};
+        if (init.headers instanceof PAGE.Headers) init.headers.forEach((value, key) => { requestHeaders[key] = value; });
+        else if (Array.isArray(init.headers)) for (const [key, value] of init.headers) requestHeaders[key] = value;
+        else Object.assign(requestHeaders, init.headers || {});
+        const raw = await new Promise((resolve, reject) => {
+            try {
+                GM_xmlhttpRequest({
+                    method: String(init.method || input?.method || 'GET').toUpperCase(),
+                    url: target.href,
+                    headers: requestHeaders,
+                    data: init.body,
+                    responseType: 'arraybuffer',
+                    anonymous: true,
+                    nocache: true,
+                    timeout: 20000,
+                    onload: resolve,
+                    onerror: () => reject(new Error('DEV_GM_NETWORK_ERROR: ' + target.pathname)),
+                    ontimeout: () => reject(new Error('DEV_GM_NETWORK_TIMEOUT: ' + target.pathname)),
+                    onabort: () => reject(new Error('DEV_GM_NETWORK_ABORTED: ' + target.pathname))
+                });
+            } catch (error) {
+                reject(error);
+            }
         });
         const status = Number(raw.status);
-        if (!status) throw new Error('WORKER_NETWORK_EMPTY_RESPONSE');
+        if (!status) throw new Error('DEV_GM_NETWORK_EMPTY_RESPONSE: ' + target.pathname);
         const headers = new PAGE.Headers();
         for (const line of String(raw.responseHeaders || '').split(/\r?\n/)) {
             const index = line.indexOf(':');
             if (index <= 0) continue;
             const name = line.slice(0, index).trim();
-            if (!name || /^(?:set-cookie|set-cookie2)$/i.test(name)) continue;
+            if (!name || /^(?:set-cookie|set-cookie2|content-length|content-encoding|transfer-encoding|connection)$/i.test(name)) continue;
             try { headers.append(name, line.slice(index + 1).trim()); } catch {}
         }
         const body = [204, 205, 304].includes(status) ? null : raw.response ?? raw.responseText ?? '';
