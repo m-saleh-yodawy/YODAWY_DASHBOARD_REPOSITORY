@@ -163,7 +163,7 @@ const siteAccess = JSON.parse(await fs.readFile(path.join(cloudflareRoot, "publi
 const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
 const actualHosts = (siteAccess.sites || []).map(site => site.host).sort();
 if (siteAccess.enabled !== true || JSON.stringify(actualHosts) !== JSON.stringify([...expectedHosts].sort()) || siteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) failures.push("Canonical site access must retain only Odoo and Portal for Production.");
-const loaderMatches = loaderSource.split("\\n").map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+const loaderMatches = loaderSource.split("\n").map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
 if (loaderMatches.length !== 2 || !loaderMatches.includes("https://odoo.yodawy.com/*") || !loaderMatches.includes("https://portal.yodawy.com/*")) failures.push("Production loader source must remain restricted to Odoo and Portal.");
 const approvalHosts = ["mini-screens.yodawy.com", "nicedeer.net", "pulse-egp.nextcarehealth.com"];
 if (approvalHosts.some(host => !developmentPreparation.includes(host) || !workerSource.includes(host))) failures.push("Development Approval host configuration is incomplete.");
@@ -198,7 +198,7 @@ const developmentDeploymentWorkflow = await fs.readFile(path.join(repoRoot, ".gi
 const dashboardUIForApproval = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
 const approvalToolPath = path.join(repoRoot, "DEVELOPMENT", "TOOLS", "multi-provider-approval.js");
 const approvalToolSource = await fs.readFile(approvalToolPath, "utf8").catch(() => "");
-const approvalMatches = approvalToolSource.split(/\\r?\\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+const approvalMatches = approvalToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
 const expectedApprovalMatches = ["https://mini-screens.yodawy.com/approval-task-view/*", "https://nicedeer.net/*", "https://pulse-egp.nextcarehealth.com/*"];
 if (!approvalToolSource.includes("const TOOL_ID = 'TOOL-023'") || !approvalToolSource.includes("registry[TOOL_ID]") || !approvalToolSource.includes("PAGE.YODAWY_SHARED_STORE") || !approvalToolSource.includes("destroy: async")) failures.push("Multi Provider Approval must use dashboard registration, shared storage and destroy lifecycle.");
 if (JSON.stringify(approvalMatches) !== JSON.stringify(expectedApprovalMatches)) failures.push("Multi Provider Approval match patterns are invalid.");

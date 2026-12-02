@@ -544,6 +544,7 @@ const page = PAGE;
     if (!IS_MINI) return;
 
     await ready();
+    if (destroyed) return;
     let connecting = false;
     let selectedProvider = '';
     let selectedPkCount = 0;

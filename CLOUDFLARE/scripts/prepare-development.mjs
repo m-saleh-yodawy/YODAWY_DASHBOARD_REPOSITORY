@@ -91,7 +91,7 @@ for (const file of toolFiles) {
 
 const approvalToolFile = "multi-provider-approval.js";
 const approvalToolSource = await fs.readFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", approvalToolFile), "utf8");
-const approvalToolMatches = approvalToolSource.split(/\\r?\\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+const approvalToolMatches = approvalToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
 const expectedApprovalMatches = ["https://mini-screens.yodawy.com/approval-task-view/*", "https://nicedeer.net/*", "https://pulse-egp.nextcarehealth.com/*"];
 if (approvalToolMatches.length !== expectedApprovalMatches.length || JSON.stringify(approvalToolMatches) !== JSON.stringify(expectedApprovalMatches) || !approvalToolSource.includes("const TOOL_ID = 'TOOL-023'") || !approvalToolSource.includes("PAGE.YODAWY_SHARED_STORE")) throw new Error("Development Multi Provider Approval tool metadata or runtime bridge is invalid.");
 if (manifest.tools.some(tool => tool.id === "TOOL-023" || tool.file === approvalToolFile)) throw new Error("Development Multi Provider Approval identity already exists in the canonical manifest.");
