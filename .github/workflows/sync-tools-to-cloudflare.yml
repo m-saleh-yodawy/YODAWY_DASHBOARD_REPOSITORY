@@ -138,6 +138,9 @@ jobs:
           if (!dashboardUI.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("USER ENABLED: dashboard permissions view does not use the settings resolver.");
           if (!dashboardUI.includes("userToolSettings[tool.id]") || !dashboardUI.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("USER ENABLED: live-update compatibility fallback is missing.");
           if (!dashboardUI.includes("await context.api.refresh();")) failures.push("USER ENABLED: SUPER ADMIN tool changes do not refresh the displayed user settings.");
+          const confirmationSource = fs.readFileSync(path.join(root, "confirmation-type.js"), "utf8");
+          const confirmationWidthRules = confirmationSource.match(/#\$\{C\.I\}\{display:flex;flex:2 1 0%/g) || [];
+          if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-width:68px")) failures.push("Confirmation Type: dedicated toolbar width or readable equal button sizing is missing.");
           const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
           if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation: the run state is not safely finalized after errors.");
 
