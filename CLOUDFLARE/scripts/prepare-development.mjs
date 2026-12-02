@@ -120,7 +120,7 @@ for (const tool of manifest.tools) {
   delete tool.version;
 }
 
-const preservedAssets = new Set([...toolFiles, legacyFile]);
+const preservedAssets = new Set([...toolFiles, legacyFile, approvalToolFile]);
 for (const file of await fs.readdir(assetsRoot)) {
   if (file.endsWith(".js") && !preservedAssets.has(file)) await fs.unlink(path.join(assetsRoot, file));
 }

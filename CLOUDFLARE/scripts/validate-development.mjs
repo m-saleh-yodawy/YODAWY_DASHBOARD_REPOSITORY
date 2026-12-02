@@ -204,6 +204,7 @@ if (!approvalToolSource.includes("const TOOL_ID = 'TOOL-023'") || !approvalToolS
 if (JSON.stringify(approvalMatches) !== JSON.stringify(expectedApprovalMatches)) failures.push("Multi Provider Approval match patterns are invalid.");
 if (!developmentPreparationSource.includes('"DEVELOPMENT", "TOOLS", approvalToolFile') || !developmentPreparationSource.includes('"TOOL-023"')) failures.push("DEV preparation does not add Approval to its generated manifest and assets.");
 if (!developmentPreparationSource.includes("devPermissions.replaceAll") || !developmentPreparationSource.includes("devSettings.replace")) failures.push("DEV Approval permissions and User Enabled defaults are not configured.");
+if (!developmentPreparationSource.includes("new Set([...toolFiles, legacyFile, approvalToolFile])")) failures.push("DEV asset cleanup must preserve the Development-only Approval tool.");
 if (!developmentDeploymentWorkflow.includes('"DEVELOPMENT/**"')) failures.push("DEV tool changes do not trigger Development deployment.");
 if (productionDeploymentSource.includes("DEVELOPMENT/TOOLS") || productionDeploymentSource.includes("multi-provider-approval.js")) failures.push("Development-only Approval tool is referenced by Production deployment.");
 if (await fs.access(path.join(repoRoot, "DEVELOPMENT", "PROJECTS", "yodawy-multi-provider-approval.user.js")).then(() => true).catch(() => false)) failures.push("The obsolete standalone Approval project still exists.");
