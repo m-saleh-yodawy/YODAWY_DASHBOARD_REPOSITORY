@@ -33,10 +33,18 @@
     let context = null;
     let rootElement = null;
     let launcherItem = null;
+    let miniScreensLauncherItem = null;
     let launcherObserver = null;
     let launcherObserverTarget = null;
     let portalAccounts = null;
     let portalAccountsLoading = false;
+    let insurancePasswords = null;
+    let insurancePasswordsLoading = false;
+    let insurancePasswordsRequest = null;
+    let insurancePasswordsError = '';
+    const insurancePasswordDrafts = new Map();
+    const revealedInsuranceProviders = new Set();
+    const expandedPasswordProviders = new Set();
     let portalManagementAccounts = null;
     let portalManagementAccountsLoading = false;
     let portalManagementAccountsError = '';
@@ -203,10 +211,57 @@
         return response?.data ?? response;
     };
 
+    const getMiniScreensUserButton = () => {
+        const candidates = [...document.querySelectorAll('button')].filter(button => {
+            if (button.id === 'yd-miniscreens-dashboard-launcher' || button.closest('#yd-dashboard-root')) return false;
+            const rect = button.getBoundingClientRect();
+            const label = String(button.innerText || button.textContent || '').trim();
+            return rect.width > 0 && rect.height > 0 && rect.top >= -20 && rect.top < 140 &&
+                rect.right > page.innerWidth - 320 && label.length > 1 && label.length <= 100 && !/^dashboard$/i.test(label);
+        });
+        return candidates.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0] || null;
+    };
+
+    const mountMiniScreensLauncher = () => {
+        const userButton = getMiniScreensUserButton();
+        if (!miniScreensLauncherItem) {
+            const button = document.createElement('button');
+            button.id = 'yd-miniscreens-dashboard-launcher';
+            button.type = 'button';
+            button.textContent = 'Dashboard';
+            button.title = 'Open Yodawy Dashboard';
+            button.setAttribute('aria-label', 'Open Yodawy Dashboard');
+            button.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!context) return;
+                isOpen = !isOpen;
+                profileOpen = false;
+                render();
+            });
+            globalExclusionRegister(button);
+            miniScreensLauncherItem = button;
+        }
+        if (!userButton?.parentElement) {
+            miniScreensLauncherItem.style.cssText = 'position:fixed;top:8px;right:12px;z-index:2147483000;display:inline-flex;align-items:center;justify-content:center;appearance:none;border:1px solid #875a7b;border-radius:7px;background:#875a7b;color:#fff;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2;padding:7px 12px;margin:0;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0002';
+            if (miniScreensLauncherItem.parentElement !== document.body) document.body.appendChild(miniScreensLauncherItem);
+            return true;
+        }
+        miniScreensLauncherItem.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;appearance:none;border:0;border-radius:6px;background:transparent;color:#2875a8;font-family:inherit;font-size:12px;font-weight:600;line-height:1.2;padding:6px 10px;margin:0 8px 0 0;white-space:nowrap;cursor:pointer;vertical-align:middle';
+        if (miniScreensLauncherItem.parentElement !== userButton.parentElement || miniScreensLauncherItem.nextElementSibling !== userButton) {
+            userButton.parentElement.insertBefore(miniScreensLauncherItem, userButton);
+        }
+        return true;
+    };
+
     const mountLauncher = () => {
-        if (page.location?.hostname?.toLowerCase() !== 'odoo.yodawy.com') {
+        const host = page.location?.hostname?.toLowerCase();
+        if (host === 'mini-screens.yodawy.com') return mountMiniScreensLauncher();
+        if (host !== 'odoo.yodawy.com') {
             launcherItem?.remove();
             launcherItem = null;
+            miniScreensLauncherItem?.remove();
+            miniScreensLauncherItem = null;
             return false;
         }
         const menu = document.querySelector('.o_main_navbar ul.o_menu_sections[role="menu"]');
@@ -248,31 +303,42 @@
     };
 
     const watchLauncher = () => {
-        if (page.location?.hostname?.toLowerCase() !== 'odoo.yodawy.com') {
+        const host = page.location?.hostname?.toLowerCase();
+        if (host === 'mini-screens.yodawy.com') {
+            const target = document.body || document.documentElement;
+            if (!target) return false;
+            if (launcherObserverTarget !== target) {
+                launcherObserver?.disconnect();
+                launcherObserver = new MutationObserver(() => mountLauncher());
+                launcherObserver.observe(target, { childList: true, subtree: true });
+                launcherObserverTarget = target;
+            }
+            return mountLauncher();
+        }
+        if (host !== 'odoo.yodawy.com') {
             launcherObserver?.disconnect();
             launcherObserver = null;
             launcherObserverTarget = null;
             launcherItem?.remove();
             launcherItem = null;
+            miniScreensLauncherItem?.remove();
+            miniScreensLauncherItem = null;
             return false;
         }
         const navbar = document.querySelector('.o_main_navbar');
         if (!navbar) return false;
         if (launcherObserverTarget !== navbar) {
             launcherObserver?.disconnect();
-            launcherObserver = new MutationObserver(() => {
-                mountLauncher();
-            });
+            launcherObserver = new MutationObserver(() => mountLauncher());
             launcherObserver.observe(navbar, { childList: true, subtree: true });
             launcherObserverTarget = navbar;
         }
         return mountLauncher();
     };
-
     const ROLE_ACCESS = Object.freeze({
         USER: Object.freeze({
-            pages: Object.freeze(['tools', 'overview', 'announcements', 'accounts', 'account']),
-            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password']),
+            pages: Object.freeze(['tools', 'overview', 'announcements', 'accounts', 'passwords', 'account']),
+            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password']),
             canManageAnnouncements: false,
             canManageUsers: false,
             canEditUsers: false,
@@ -283,8 +349,8 @@
             canViewLogs: false
         }),
         ADMIN: Object.freeze({
-            pages: Object.freeze(['tools', 'overview', 'announcements', 'users', 'permissions', 'accounts', 'account']),
-            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'add-user', 'edit-user', 'delete-user', 'toggle-permission', 'add-announcement', 'edit-announcement', 'delete-announcement']),
+            pages: Object.freeze(['tools', 'overview', 'announcements', 'users', 'permissions', 'accounts', 'passwords', 'account']),
+            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password', 'add-user', 'edit-user', 'delete-user', 'toggle-permission', 'add-announcement', 'edit-announcement', 'delete-announcement']),
             canManageAnnouncements: true,
             canManageUsers: true,
             canEditUsers: true,
@@ -295,8 +361,8 @@
             canViewLogs: false
         }),
         SUPER_ADMIN: Object.freeze({
-            pages: Object.freeze(['tools', 'overview', 'announcements', 'users', 'permissions', 'visibility', 'logs', 'sites', 'accounts', 'account']),
-            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'add-user', 'edit-user', 'delete-user', 'view-user-password', 'toggle-permission', 'toggle-visibility-bulk', 'toggle-visibility', 'save-allowed-users', 'add-announcement', 'edit-announcement', 'delete-announcement', 'add-site', 'remove-site', 'save-site-access', 'reload-site-access']),
+            pages: Object.freeze(['tools', 'overview', 'announcements', 'users', 'permissions', 'visibility', 'logs', 'sites', 'accounts', 'passwords', 'account']),
+            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password', 'apply-all-insurance-passwords', 'add-user', 'edit-user', 'delete-user', 'view-user-password', 'toggle-permission', 'toggle-visibility-bulk', 'toggle-visibility', 'save-allowed-users', 'add-announcement', 'edit-announcement', 'delete-announcement', 'add-site', 'remove-site', 'save-site-access', 'reload-site-access']),
             canManageAnnouncements: true,
             canManageUsers: true,
             canEditUsers: true,
@@ -328,12 +394,32 @@
 
     const getVisibilityUsers = () => getUsers().filter(user => String(user.role || 'USER').trim().toUpperCase() !== 'SUPER_ADMIN');
 
+    const matchesCurrentPage = tool => {
+        const href = String(page.location?.href || '').toLowerCase();
+        if (!href || !Array.isArray(tool?.matches)) return false;
+        return tool.matches.some(pattern => {
+            const value = String(pattern || '').trim().toLowerCase();
+            if (!value) return false;
+            const parts = value.split('*');
+            let position = 0;
+            for (let index = 0; index < parts.length; index++) {
+                const found = href.indexOf(parts[index], position);
+                if (found < 0 || (!index && found !== 0)) return false;
+                position = found + parts[index].length;
+            }
+            return value.endsWith('*') || position === href.length;
+        });
+    };
+
     const getTools = () => {
         try {
             const tools = context.tools?.getManifest?.() || [];
-            const visible = context.userRole === 'ADMIN'
-                ? context.visibility?.getVisibleTools?.(tools) || []
+            const platformTools = page.location?.hostname?.toLowerCase() === 'mini-screens.yodawy.com'
+                ? tools.filter(matchesCurrentPage)
                 : tools;
+            const visible = context.userRole === 'ADMIN'
+                ? context.visibility?.getVisibleTools?.(platformTools) || []
+                : platformTools;
             return [...visible].sort((a, b) => String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true, sensitivity: 'base' }));
         } catch { return []; }
     };
@@ -1590,8 +1676,10 @@ body > .yd-modal-backdrop .yd-message-icon.success, #yd-dashboard-root .yd-messa
     vertical-align: middle;
 }
 
+#yd-dashboard-root .yd-tool-category-section + .yd-tool-category-section { margin-top: 16px; }
+#yd-dashboard-root .yd-tool-category-title { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 900; letter-spacing: .7px; text-transform: uppercase; }
 #yd-dashboard-root .yd-tool-accordion-list {
-    padding-bottom: 20px;
+    padding-bottom: 12px;
 }
 
 #yd-dashboard-root .yd-accordion-list,
@@ -3385,12 +3473,14 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const navItems = () => {
         const access = getRoleAccess();
-        const items = [['tools', 'fa-solid fa-toolbox', 'Tools'], ['overview', 'fa-solid fa-chart-pie', 'Overview'], ['announcements', 'fa-solid fa-bullhorn', 'Announcements'], ['accounts', 'fa-solid fa-globe', 'Portals']];
+        const items = [['tools', 'fa-solid fa-toolbox', 'Tools'], ['overview', 'fa-solid fa-chart-pie', 'Overview'], ['announcements', 'fa-solid fa-bullhorn', 'Announcements']];
+        if (page.location?.hostname?.toLowerCase() !== 'mini-screens.yodawy.com') items.push(['accounts', 'fa-solid fa-globe', 'Portals']);
         if (access.canManageUsers) items.push(['users', 'fa-solid fa-users', 'Users']);
         if (access.canManageUserPermissions || access.canManageSharedTools) items.push(['permissions', 'fa-solid fa-sliders', 'User Permissions']);
         if (access.canManageVisibility) items.push(['visibility', 'fa-solid fa-eye', 'Visibility']);
         if (access.canViewLogs) items.push(['logs', 'fa-solid fa-clock-rotate-left', 'Logs']);
         if (access.canManageSites) items.push(['sites', 'fa-solid fa-globe', 'Website Access']);
+        items.push(['passwords', 'fa-solid fa-key', 'PASSWORDS']);
         items.push(['account', 'fa-solid fa-gear', 'Settings']);
         return items;
     };
@@ -3566,7 +3656,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         const userId = context.userId || context.user?.id;
         const permittedCount = isSuperAdmin ? 0 : visibleTools.filter(tool => context.permissions?.canUse?.(userId, tool.id) === true).length;
         const onCount = visibleTools.filter(tool => (isSuperAdmin || context.permissions?.canUse?.(userId, tool.id) === true) && context.settings?.isEnabled?.(tool.id) === true).length;
-        const items = visibleTools.map(tool => {
+        const renderTool = tool => {
             const id = String(tool.id || '').trim();
             const allowed = isSuperAdmin || context.permissions?.canUse?.(userId, id) === true;
             const storedEnabled = allowed && context.settings?.isEnabled?.(id) === true;
@@ -3579,13 +3669,20 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 '<summary><span class="yd-tool-accordion-main">' + iconMarkup + '<span class="yd-tool-accordion-copy"><strong><span>' + escapeHTML(tool.name) + '</span></strong><small>' + escapeHTML(id) + '</small></span></span>' +
                 '<span class="yd-tool-accordion-actions">' + status + '<button type="button" class="yd-switch ' + (enabled ? 'on' : '') + (pending ? ' is-loading' : '') + '" data-action="toggle-my-tool" data-tool="' + escapeHTML(id) + '" data-enabled="' + String(enabled) + '" ' + (allowed && !pending ? '' : 'disabled') + ' role="switch" aria-checked="' + String(enabled) + '" aria-label="Toggle ' + escapeHTML(tool.name) + '"><span class="yd-switch-knob"></span></button></span></summary>' +
                 '<div class="yd-tool-accordion-body">' + (id === 'TOOL-003' ? renderSplitAccountSettings(context.settings?.getSettings?.() || {}) : '<div class="yd-tool-settings-placeholder"><span class="yd-settings-placeholder-icon"><i class="yd-fa-icon fa-solid fa-sliders"></i></span><span><strong>User Settings</strong><small>No additional settings are available.</small></span></div>') + '</div></details>';
-        }).join('');
+        };
+        const grouped = new Map();
+        visibleTools.forEach(tool => {
+            const category = String(tool.category || 'OTHER TOOLS').trim().toUpperCase() || 'OTHER TOOLS';
+            if (!grouped.has(category)) grouped.set(category, []);
+            grouped.get(category).push(tool);
+        });
+        const categories = [...grouped.entries()].sort(([a], [b]) => a === 'APPROVAL TOOLS' ? -1 : b === 'APPROVAL TOOLS' ? 1 : a.localeCompare(b));
+        const items = categories.map(([category, tools]) => '<section class="yd-tool-category-section"><h3 class="yd-tool-category-title">' + escapeHTML(category) + '</h3><div class="yd-tool-accordion-list">' + tools.map(renderTool).join('') + '</div></section>').join('');
         return '<section class="yd-welcome"><div><h1>Tools</h1><p>' + (isSuperAdmin ? 'Manage your personal tools and their availability.' : 'Expand a tool to access its personal settings and control its status.') + '</p></div></section>' +
             '<div class="yd-toolbar"><input class="yd-search" id="yd-tool-search" placeholder="Search tools by name or ID"></div>' +
-            '<div class="yd-tool-accordion-list">' + (items || '<div class="yd-card yd-empty">No tools available.</div>') + '</div>' +
+            '<div class="yd-tool-groups">' + (items || '<div class="yd-card yd-empty">No tools available.</div>') + '</div>' +
             '<div class="yd-tool-summary"><span>' + visibleTools.length + ' Tools</span><span>' + permittedCount + ' Permitted</span><span>' + onCount + ' Enabled</span></div>';
     };
-
     const editActionIcon = '<i class="yd-fa-icon fa-solid fa-pen-to-square"></i>';
     const deleteActionIcon = '<i class="yd-fa-icon fa-regular fa-trash-can"></i>';
     const viewPasswordActionIcon = '<i class="yd-fa-icon fa-solid fa-eye"></i>';
@@ -4037,6 +4134,75 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
     };
 
 
+    const loadInsurancePasswords = async (force = false, repaint = true) => {
+        if (insurancePasswordsRequest) return insurancePasswordsRequest;
+        if (insurancePasswords && !force) return insurancePasswords;
+        if (!context?.api?.getInsurancePasswords) throw new Error('Insurance password service is unavailable.');
+        insurancePasswordsLoading = true;
+        insurancePasswordsError = '';
+        if (repaint && activePage === 'passwords') render();
+        insurancePasswordsRequest = (async () => {
+            try {
+                const result = await context.api.getInsurancePasswords();
+                if (result?.success !== true || !Array.isArray(result.credentials)) throw new Error(result?.error || 'Unable to load insurance credentials.');
+                insurancePasswords = Object.fromEntries(result.credentials.map(item => [String(item.provider), item]));
+                return insurancePasswords;
+            } catch (error) {
+                insurancePasswordsError = error?.message || 'Unable to load insurance credentials.';
+                throw error;
+            } finally {
+                insurancePasswordsLoading = false;
+                insurancePasswordsRequest = null;
+                if (repaint && activePage === 'passwords') render();
+            }
+        })();
+        return insurancePasswordsRequest;
+    };
+
+    const renderPasswords = () => {
+        const providers = [
+            { id: 'NICE_DEER', label: 'NICE DEER', icon: 'fa-solid fa-user-shield', description: 'NiceDeer beneficiary and claim portal' },
+            { id: 'I_CARE', label: 'I CARE', icon: 'fa-solid fa-heart-pulse', description: 'I-Care insurance portal' },
+            { id: 'PULSE', label: 'PULSE', icon: 'fa-solid fa-wave-square', description: 'Pulse insurance portal' }
+        ];
+        const isSuperAdmin = context.userRole === 'SUPER_ADMIN';
+        const content = providers.map((provider, index) => {
+            const record = insurancePasswords?.[provider.id] || { username: '', password: '', source: 'EMPTY', hasSharedDefault: false, updatedAt: '' };
+            const draft = insurancePasswordDrafts.get(provider.id) || {};
+            const username = Object.prototype.hasOwnProperty.call(draft, 'username') ? draft.username : record.username || '';
+            const password = Object.prototype.hasOwnProperty.call(draft, 'password') ? draft.password : record.password || '';
+            const source = record.source === 'PERSONAL' ? 'PERSONAL OVERRIDE' : record.source === 'SHARED' ? 'SHARED DEFAULT' : 'NOT CONFIGURED';
+            const sourceColor = record.source === 'PERSONAL' ? '#875A7B' : record.source === 'SHARED' ? '#16815d' : '#777788';
+            const revealed = revealedInsuranceProviders.has(provider.id);
+            const expanded = expandedPasswordProviders.has(provider.id) || (!expandedPasswordProviders.size && index === 0);
+            const updated = record.updatedAt ? '<small style="color:#777788">Updated: ' + escapeHTML(formatDate(record.updatedAt)) + '</small>' : '';
+            return '<details class="yd-password-accordion" data-password-accordion data-provider="' + provider.id + '"' + (expanded ? ' open' : '') + ' style="background:#fff;border:1px solid #e7e1e7;border-radius:12px;overflow:hidden;margin-bottom:12px">' +
+                '<summary style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px;cursor:pointer;list-style:none;user-select:none">' +
+                    '<span style="display:flex;align-items:center;gap:12px;min-width:0"><span style="width:34px;height:34px;border-radius:9px;background:#f8f5f7;color:#875A7B;display:grid;place-items:center"><i class="yd-fa-icon ' + provider.icon + '"></i></span><span style="display:grid;gap:3px"><strong style="font-size:13px;color:#272848">' + provider.label + '</strong><small style="font-size:11px;color:#777788">' + provider.description + '</small></span></span>' +
+                    '<span style="display:flex;align-items:center;gap:10px;flex-shrink:0"><span style="border-radius:20px;padding:4px 8px;background:' + sourceColor + '14;color:' + sourceColor + ';font-size:10px;font-weight:800">' + source + '</span><i class="yd-fa-icon fa-solid fa-chevron-down" style="color:#777788"></i></span>' +
+                '</summary>' +
+                '<div style="border-top:1px solid #eee8ee;padding:16px 17px 18px">' +
+                    '<div class="yd-panel-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">' +
+                        '<div class="yd-field"><label for="yd-insurance-username-' + provider.id + '">Username</label><input class="yd-input" id="yd-insurance-username-' + provider.id + '" data-insurance-field="username" data-provider="' + provider.id + '" type="text" autocomplete="off" spellcheck="false" maxlength="160" value="' + escapeHTML(username) + '" placeholder="Enter username"></div>' +
+                        '<div class="yd-field"><label for="yd-insurance-password-' + provider.id + '">Password</label><div style="display:flex;align-items:center;gap:6px"><input class="yd-input" style="min-width:0;flex:1" id="yd-insurance-password-' + provider.id + '" data-insurance-field="password" data-provider="' + provider.id + '" type="' + (revealed ? 'text' : 'password') + '" autocomplete="new-password" spellcheck="false" maxlength="2000" value="' + escapeHTML(password) + '" placeholder="Enter password"><button type="button" class="yd-icon-btn" data-action="toggle-insurance-password" data-provider="' + provider.id + '" title="' + (revealed ? 'Hide password' : 'Show password') + '" aria-label="' + (revealed ? 'Hide password' : 'Show password') + '"><i class="yd-fa-icon fa-solid ' + (revealed ? 'fa-eye-slash' : 'fa-eye') + '"></i></button></div></div>' +
+                    '</div>' +
+                    '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:10px">' +
+                        '<div style="display:grid;gap:4px"><small style="color:#777788">Credentials are encrypted at rest. Your personal changes are private to your account.</small>' + updated + '</div>' +
+                        '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">' +
+                            (record.source === 'PERSONAL' && record.hasSharedDefault ? '<button type="button" class="yd-secondary" data-action="use-shared-insurance-password" data-provider="' + provider.id + '">Use Shared</button>' : '') +
+                            '<button type="button" class="yd-primary" data-action="save-insurance-password" data-provider="' + provider.id + '"><i class="yd-fa-icon fa-solid fa-floppy-disk"></i><span>Save For Me</span></button>' +
+                            (isSuperAdmin ? '<button type="button" class="yd-primary" style="background:#68465f;border-color:#68465f" data-action="apply-all-insurance-passwords" data-provider="' + provider.id + '"><i class="yd-fa-icon fa-solid fa-users"></i><span>Update For All Users</span></button>' : '') +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</details>';
+        }).join('');
+        return '<section class="yd-welcome"><div><h1>PASSWORDS</h1><p>Manage your personal insurance credentials. SUPER ADMIN can also publish shared credentials for everyone.</p></div><button type="button" class="yd-secondary" data-action="refresh-insurance-passwords"><i class="yd-fa-icon fa-solid fa-rotate"></i><span>Refresh</span></button></section>' +
+            (insurancePasswordsError ? '<div class="yd-alert yd-alert-error">' + escapeHTML(insurancePasswordsError) + '</div><button type="button" class="yd-secondary" data-action="refresh-insurance-passwords">Try Again</button>' : '') +
+            (insurancePasswordsLoading || !insurancePasswords ? '<div class="yd-card yd-empty"><span class="yd-control-spinner"></span> Loading your insurance credentials...</div>' : '<div class="yd-password-list">' + content + '</div>') +
+            '<div class="yd-card" style="margin-top:14px"><div class="yd-card-title"><span class="yd-title-icon"><i class="yd-fa-icon fa-solid fa-shield-halved"></i></span><span>Credential Privacy</span></div><p style="margin:0;color:#777788;font-size:12px;line-height:1.6">Each user can read and update only their own effective credentials. Shared defaults are visible to all users by design. Passwords are encrypted before they are stored in the Dashboard database.</p></div>';
+    };
+
     const renderSites = () => {
         if (!siteAccessLoaded || siteAccessLoading) return '<section class="yd-welcome"><div><h1>Website Access</h1><p>Loading centralized website rules...</p></div></section><div class="yd-card yd-empty"><span class="yd-control-spinner"></span> Loading site configuration</div>';
         const rows = (siteAccessSites || []).map((site, index) => {
@@ -4105,7 +4271,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const renderPage = () => {
         const access = getRoleAccess();
-        if (!access.pages.includes(activePage)) activePage = 'tools';
+        if (!access.pages.includes(activePage) || (page.location?.hostname?.toLowerCase() === 'mini-screens.yodawy.com' && activePage === 'accounts')) activePage = 'tools';
         const pages = {
             overview: renderOverview,
             tools: renderTools,
@@ -4116,6 +4282,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             visibility: renderVisibility,
             logs: renderLogs,
             sites: renderSites,
+            passwords: renderPasswords,
             account: renderAccount
         };
         return (pages[activePage] || renderOverview)();
@@ -4152,13 +4319,13 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
     const captureFocusState = root => {
         const active = document.activeElement;
         if (!active || !root?.contains(active)) return null;
-        return { id: active.id || '', action: active.dataset?.action || '', page: active.dataset?.page || '', user: active.dataset?.user || '', tool: active.dataset?.tool || '', field: active.dataset?.field || '', bulk: active.dataset?.bulk || '', permissionUser: active.closest?.('details[data-user-accordion]')?.dataset.user || '' };
+        return { id: active.id || '', action: active.dataset?.action || '', page: active.dataset?.page || '', user: active.dataset?.user || '', tool: active.dataset?.tool || '', field: active.dataset?.field || '', bulk: active.dataset?.bulk || '', provider: active.dataset?.provider || '', permissionUser: active.closest?.('details[data-user-accordion]')?.dataset.user || '' };
     };
 
     const restoreFocusState = (root, state) => {
         if (!root || !state) return;
         let target = state.id ? root.querySelector('#' + state.id) : null;
-        if (!target && state.action) target = [...root.querySelectorAll('[data-action]')].find(item => item.dataset.action === state.action && item.dataset.page === state.page && item.dataset.user === state.user && item.dataset.tool === state.tool && item.dataset.field === state.field && item.dataset.bulk === state.bulk);
+        if (!target && state.action) target = [...root.querySelectorAll('[data-action]')].find(item => item.dataset.action === state.action && item.dataset.page === state.page && item.dataset.user === state.user && item.dataset.tool === state.tool && item.dataset.field === state.field && item.dataset.bulk === state.bulk && item.dataset.provider === state.provider);
         if (!target && state.permissionUser) target = [...root.querySelectorAll('details[data-user-accordion]')].find(item => item.dataset.user === state.permissionUser)?.querySelector('.yd-permission-search');
         try { target?.focus({ preventScroll: true }); } catch {}
     };
@@ -4179,10 +4346,15 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             if (item.open) expandedTools.add(item.dataset.tool);
             else expandedTools.delete(item.dataset.tool);
         });
+        root.querySelectorAll('details[data-password-accordion]').forEach(item => {
+            if (item.open) expandedPasswordProviders.add(item.dataset.provider);
+            else expandedPasswordProviders.delete(item.dataset.provider);
+        });
         closeDropdowns(null);
         openVisibilityToolId = null;
         root.innerHTML = renderShell(renderPage());
         root.querySelectorAll('i.fa-solid, i.fas, i.fa-regular, i.far, i.fa-brands, i.fab').forEach(icon => icon.classList.add('yd-fa-icon'));
+        root.querySelectorAll('details[data-password-accordion]').forEach(item => { item.open = expandedPasswordProviders.has(item.dataset.provider) || (!expandedPasswordProviders.size && item.dataset.provider === 'NICE_DEER'); });
         syncInputSurfaceBackgrounds(root);
         restoreRenderSearchState(root, searchState);
         const nextMain = root.querySelector('#yd-main');
@@ -4196,6 +4368,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         profileOpen,
         expandedUsers: [...document.querySelectorAll('#' + CONFIG.ID + ' details[data-user-accordion][open]')].map(item => item.dataset.user),
         expandedTools: [...document.querySelectorAll('#' + CONFIG.ID + ' details[data-tool-accordion][open]')].map(item => item.dataset.tool),
+        expandedPasswordProviders: [...document.querySelectorAll('#' + CONFIG.ID + ' details[data-password-accordion][open]')].map(item => item.dataset.provider),
         searches: captureRenderSearchState(rootElement),
         notice: noticeMessage || '',
         noticeType: 'success'
@@ -4795,7 +4968,89 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             if (action === 'toggle-permission' && button?.dataset.field === 'forcedState' && context.userRole !== 'SUPER_ADMIN') {
                 throw new Error('Forced State can only be managed by SUPER ADMIN.');
             }
-            if (action === 'add-site') {
+            if (action === 'refresh-insurance-passwords') {
+                insurancePasswords = null;
+                await loadInsurancePasswords(true, false);
+                render();
+                showNotice('Insurance credentials refreshed.');
+                return;
+            } else if (action === 'toggle-insurance-password') {
+                const provider = String(button?.dataset.provider || '');
+                const input = document.getElementById('yd-insurance-password-' + provider);
+                if (!input) return;
+                input.type = input.type === 'password' ? 'text' : 'password';
+                revealedInsuranceProviders[input.type === 'text' ? 'add' : 'delete'](provider);
+                button.innerHTML = '<i class="yd-fa-icon fa-solid ' + (input.type === 'text' ? 'fa-eye-slash' : 'fa-eye') + '"></i>';
+                button.title = input.type === 'text' ? 'Hide password' : 'Show password';
+                button.setAttribute('aria-label', button.title);
+                return;
+            } else if (action === 'save-insurance-password' || action === 'apply-all-insurance-passwords') {
+                const provider = String(button?.dataset.provider || '').trim();
+                const username = String(document.getElementById('yd-insurance-username-' + provider)?.value || '').trim();
+                const password = String(document.getElementById('yd-insurance-password-' + provider)?.value || '');
+                const applyToAll = action === 'apply-all-insurance-passwords';
+                if (applyToAll && context.userRole !== 'SUPER_ADMIN') throw new Error('Only SUPER ADMIN can update insurance credentials for all users.');
+                if (!provider || !username || !password) throw new Error('Username and password are required.');
+                if (applyToAll) {
+                    const accepted = await showDashboardConfirm({
+                        title: 'Update For All Users',
+                        message: 'This will replace the shared ' + provider.replaceAll('_', ' ') + ' credentials for every user and remove existing personal overrides for this company. Continue?',
+                        confirmLabel: 'Update For All Users',
+                        cancelLabel: 'Cancel',
+                        danger: true
+                    });
+                    if (!accepted) return;
+                }
+                const original = button?.innerHTML || '';
+                setButtonLoading(button, applyToAll ? 'Updating' : 'Saving');
+                try {
+                    const result = await context.api.saveInsurancePassword({ provider, username, password, applyToAll });
+                    if (result?.success !== true) throw new Error(result?.error || 'Insurance credentials were not saved.');
+                    insurancePasswordDrafts.delete(provider);
+                    revealedInsuranceProviders.delete(provider);
+                    await loadInsurancePasswords(true, false);
+                    render();
+                    showNotice(applyToAll ? provider.replaceAll('_', ' ') + ' credentials updated for ' + result.affectedUsers + ' users.' : provider.replaceAll('_', ' ') + ' personal credentials saved.');
+                } catch (error) {
+                    if (button?.isConnected) {
+                        button.disabled = false;
+                        button.removeAttribute('aria-busy');
+                        button.classList.remove('yd-button-loading');
+                        button.innerHTML = original;
+                    }
+                    throw error;
+                }
+                return;
+            } else if (action === 'use-shared-insurance-password') {
+                const provider = String(button?.dataset.provider || '').trim();
+                const accepted = await showDashboardConfirm({
+                    title: 'Use Shared Credentials',
+                    message: 'Your personal ' + provider.replaceAll('_', ' ') + ' override will be removed. You will use the shared credentials instead.',
+                    confirmLabel: 'Use Shared',
+                    cancelLabel: 'Cancel'
+                });
+                if (!accepted) return;
+                const original = button?.innerHTML || '';
+                setButtonLoading(button, 'Updating');
+                try {
+                    const result = await context.api.resetInsurancePasswordToShared(provider);
+                    if (result?.success !== true) throw new Error(result?.error || 'Unable to switch to shared credentials.');
+                    insurancePasswordDrafts.delete(provider);
+                    revealedInsuranceProviders.delete(provider);
+                    await loadInsurancePasswords(true, false);
+                    render();
+                    showNotice(result.hasSharedDefault ? 'Shared credentials are now active.' : 'Personal credentials removed. No shared default is configured.');
+                } catch (error) {
+                    if (button?.isConnected) {
+                        button.disabled = false;
+                        button.removeAttribute('aria-busy');
+                        button.classList.remove('yd-button-loading');
+                        button.innerHTML = original;
+                    }
+                    throw error;
+                }
+                return;
+            } else if (action === 'add-site') {
                 if (!Array.isArray(siteAccessSites)) siteAccessSites = [];
                 if (siteAccessLoaded) siteAccessSites = collectSiteAccessForm().sites;
                 siteAccessSites.push({ host: '', enabled: true, protocols: ['https:'], paths: ['/*'] });
@@ -5663,9 +5918,10 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 if (nextPage !== activePage) {
                     expandedUsers.clear();
                     expandedTools.clear();
+                    expandedPasswordProviders.clear();
                     visibilityExpandedUsers.clear();
                     visibilityExpandedTools.clear();
-                    root.querySelectorAll('details[data-user-accordion], details[data-tool-accordion], details[data-visibility-user], details[data-visibility-tool]').forEach(item => {
+                    root.querySelectorAll('details[data-user-accordion], details[data-tool-accordion], details[data-password-accordion], details[data-visibility-user], details[data-visibility-tool]').forEach(item => {
                         item.open = false;
                     });
                 }
@@ -5675,6 +5931,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 if (activePage !== 'visibility') { visibilityDraft = null; openVisibilityToolId = null; }
                 render();
                 if (activePage === 'sites' && !siteAccessLoaded) void loadSiteAccess();
+                if (activePage === 'passwords') void loadInsurancePasswords().catch(() => {});
                 if (activePage === 'logs') void loadUserLogs();
                 return;
             }
@@ -5683,7 +5940,12 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         });
 
         root.addEventListener('input', event => {
-            if (event.target.id === 'yd-portal-search') {
+            if (event.target.matches('[data-insurance-field][data-provider]')) {
+                const provider = String(event.target.dataset.provider || '');
+                const field = String(event.target.dataset.insuranceField || '');
+                const current = insurancePasswordDrafts.get(provider) || {};
+                if (field === 'username' || field === 'password') insurancePasswordDrafts.set(provider, { ...current, [field]: event.target.value });
+            } else if (event.target.id === 'yd-portal-search') {
                 const query = event.target.value.trim().toLocaleLowerCase();
                 const source = context?.userRole === 'SUPER_ADMIN' ? portalManagementAccounts : portalAccounts;
                 const passwordSearch = new Map((source || []).map(account => [String(account.id), String(account.password || '').toLocaleLowerCase()]));
@@ -5710,6 +5972,9 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 const query = event.target.value.toLowerCase();
                 root.querySelectorAll('tbody tr, .yd-tool-accordion-item').forEach(row => {
                     row.hidden = !row.textContent.toLowerCase().includes(query);
+                });
+                if (event.target.id === 'yd-tool-search') root.querySelectorAll('.yd-tool-category-section').forEach(section => {
+                    section.hidden = !section.querySelector('.yd-tool-accordion-item:not([hidden])');
                 });
             } else if (event.target.matches('.yd-permission-search')) {
                 const body = event.target.closest('.yd-accordion-body');
@@ -5791,7 +6056,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 return true;
             }
         }
-        loadPortalAccounts();
+        if (page.location?.hostname?.toLowerCase() !== 'mini-screens.yodawy.com') loadPortalAccounts();
         const uiState = options.uiState && typeof options.uiState === 'object' ? options.uiState : {};
         const defaultPage = context.settings?.getSettings?.()?.startPage;
         const requestedPage = String(uiState.activePage || '');
@@ -5804,8 +6069,10 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         userLogsLoading = false;
         expandedUsers.clear();
         expandedTools.clear();
+        expandedPasswordProviders.clear();
         (Array.isArray(uiState.expandedUsers) ? uiState.expandedUsers : []).forEach(id => expandedUsers.add(String(id)));
         (Array.isArray(uiState.expandedTools) ? uiState.expandedTools : []).forEach(id => expandedTools.add(String(id)));
+        (Array.isArray(uiState.expandedPasswordProviders) ? uiState.expandedPasswordProviders : []).forEach(id => expandedPasswordProviders.add(String(id)));
         restorePendingTransactions();
         restorePendingAnnouncements();
         isOpen = uiState.isOpen === true;
@@ -5825,6 +6092,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         const main = root.querySelector('#yd-main');
         if (main) { main.scrollTop = Number(uiState.scrollTop) || 0; main.scrollLeft = Number(uiState.scrollLeft) || 0; }
         resumePendingTransactions();
+        if (activePage === 'passwords') void loadInsurancePasswords().catch(() => {});
         if (activePage === 'logs') void loadUserLogs();
         refreshTimer = null;
         return true;
@@ -5846,12 +6114,19 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         launcherObserverTarget = null;
         launcherItem?.remove();
         launcherItem = null;
+        miniScreensLauncherItem?.remove();
+        miniScreensLauncherItem = null;
         rootElement?.remove();
         if (document.getElementById(CONFIG.STYLE_ID)) document.getElementById(CONFIG.STYLE_ID).remove();
         rootElement = null;
         context = null;
         portalAccounts = null;
         portalAccountsLoading = false;
+        insurancePasswords = null;
+        insurancePasswordsError = '';
+        insurancePasswordDrafts.clear();
+        revealedInsuranceProviders.clear();
+        expandedPasswordProviders.clear();
         notice = null;
         isOpen = false;
         profileOpen = false;
@@ -5875,7 +6150,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
     const getHotState = () => {
         const root = rootElement;
         const main = root?.querySelector('#yd-main');
-        return { activePage, expandedUsers: [...expandedUsers], expandedTools: [...expandedTools], selectedLogUserId, userLogsPage, searches: captureRenderSearchState(root), isOpen, profileOpen, scrollTop: main?.scrollTop || 0, scrollLeft: main?.scrollLeft || 0 };
+        return { activePage, expandedUsers: [...expandedUsers], expandedTools: [...expandedTools], expandedPasswordProviders: [...expandedPasswordProviders], selectedLogUserId, userLogsPage, searches: captureRenderSearchState(root), isOpen, profileOpen, scrollTop: main?.scrollTop || 0, scrollLeft: main?.scrollLeft || 0 };
     };
 
     const dashboardUI = Object.freeze({

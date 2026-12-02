@@ -43,6 +43,7 @@ for (const relative of [
   "CORE/tools-manager.js",
   "CORE/module-loader.js",
   "CLOUDFLARE/public/runtime/core-tools-manager.js",
+  "CLOUDFLARE/public/runtime/core-settings-engine.js",
   "CLOUDFLARE/public/runtime/tool-icons-engine.js",
   "CLOUDFLARE/public/runtime/core-module-loader.js",
   "CLOUDFLARE/public/runtime/dashboard-ui.js",
@@ -50,6 +51,38 @@ for (const relative of [
 ]) {
   checkFile(path.join(repoRoot, relative));
 }
+
+const settingsEnginePath = path.join(cloudflareRoot, "public", "runtime", "core-settings-engine.js");
+const settingsEngineSource = await fs.readFile(settingsEnginePath, "utf8");
+const dashboardSourceForSettings = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
+const noItemsSource = await fs.readFile(path.join(toolsRoot, "no-items-automation.js"), "utf8");
+if (!settingsEngineSource.includes("const enqueueMutation") || !settingsEngineSource.includes("const mergeSettings") || !settingsEngineSource.includes("const resolveUserToolState")) failures.push("Personal settings engine is missing serialized updates or shared User Enabled state resolution.");
+if (!dashboardSourceForSettings.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("User Permissions does not use the same default-state resolver as the personal settings engine.");
+if (!dashboardSourceForSettings.includes("userToolSettings[tool.id]") || !dashboardSourceForSettings.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("User Permissions does not preserve User Enabled state during live UI updates or legacy engine sessions.");
+if (!dashboardSourceForSettings.includes("await context.api.refresh();")) failures.push("SUPER ADMIN User Enabled status is not refreshed after personal tool updates.");
+const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
+if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation does not guarantee cleanup of its running state after errors.");
+const legacyPath = path.join(repoRoot, "LEGACY", "portal-tool-old.js");
+try {
+  const legacySource = await fs.readFile(legacyPath, "utf8");
+  const legacyLines = legacySource.split(/\r?\n/).map(line => line.trim());
+  const legacyMetadata = tag => {
+    const line = legacyLines.find(item => item.startsWith("// @" + tag + " "));
+    return line ? line.slice(("// @" + tag).length).trim() : "";
+  };
+  const legacyMatches = legacyLines.filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+  const expectedLegacyMatches = ["https://odoo.yodawy.com/*", "https://portal.yodawy.com/*"];
+  if (legacyMetadata("name") !== "PORTAL TOOL OLD" || legacyMetadata("version") !== "1" || legacyMetadata("author") !== "Mohamed Saleh") failures.push("TOOL-017 metadata does not match its lifecycle contract.");
+  if (JSON.stringify(legacyMatches) !== JSON.stringify(expectedLegacyMatches)) failures.push("TOOL-017 must match Odoo and Portal only.");
+  if (!legacySource.includes("TOOL-017") || !legacySource.includes("registry[TOOL_ID]") || !/destroy\s*\(/.test(legacySource) && !/destroy\s*:/.test(legacySource)) failures.push("TOOL-017 identity, registry, or destroy lifecycle is missing.");
+  checkFile(legacyPath);
+} catch {
+  failures.push("TOOL-017 source file is missing.");
+}
+const settingsTestPath = path.join(cloudflareRoot, "scripts", "test-user-settings.mjs");
+checkFile(settingsTestPath);
+const settingsTest = spawnSync(process.execPath, [settingsTestPath], { encoding: "utf8" });
+if (settingsTest.status !== 0) failures.push("USER ENABLED settings regression tests failed: " + (settingsTest.stderr || settingsTest.stdout || "Unknown test failure").trim());
 
 const stockTestPath = path.join(cloudflareRoot, "scripts", "test-stock-checker.mjs");
 checkFile(stockTestPath);
@@ -122,10 +155,39 @@ const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-war
 if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
 if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
 
+const developmentPreparation = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
+const developmentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");
+const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
+const cloudBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"), "utf8");
+const siteAccess = JSON.parse(await fs.readFile(path.join(cloudflareRoot, "public", "site-access.json"), "utf8"));
+const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
+const actualHosts = (siteAccess.sites || []).map(site => site.host).sort();
+if (siteAccess.enabled !== true || JSON.stringify(actualHosts) !== JSON.stringify([...expectedHosts].sort()) || siteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) failures.push("Site access must contain only enabled Odoo and Portal hosts.");
+const loaderMatches = loaderSource.split("\n").map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+if (loaderMatches.length !== 2 || !loaderMatches.includes("https://odoo.yodawy.com/*") || !loaderMatches.includes("https://portal.yodawy.com/*")) failures.push("Loader must match Odoo and Portal only.");
+if (["mini-screens.yodawy.com", "nicedeer.net", "i-care.globemedegypt.com"].some(host => developmentPreparation.includes(host) || cloudBootstrapSource.includes(host))) failures.push("DEV runtime still contains a third-party site integration.");
+if (!developmentPreparation.includes('const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"]')) failures.push("DEV preparation does not validate the two approved hosts.");
+if (!developmentWorkflow.includes("https://odoo.yodawy.com") || !developmentWorkflow.includes("https://portal.yodawy.com") || !developmentWorkflow.includes("https://nicedeer.net") || !developmentWorkflow.includes("blocked_headers")) failures.push("DEV deployment must verify both approved CORS origins and reject other origins.");
+if (workerSource.includes("mini-screens.yodawy.com") || workerSource.includes("nicedeer.net") || workerSource.includes("i-care.globemedegypt.com") || workerSource.includes("ALLOWED_ORIGINS")) failures.push("Worker CORS or site access contains a third-party host.");
+if (!workerSource.includes('new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com"])') || !workerSource.includes("SITE_HOST_SET")) failures.push("Worker host allowlist is not restricted to Odoo and Portal.");
+if (["TOOL-007", "TOOL-021", "TOOL-022"].some(id => manifest.tools.find(tool => tool.id === id)?.enabled !== false)) failures.push("Tools targeting sites outside Odoo and Portal must be disabled.");
+for (const tool of activeTools) if ((tool.matches || []).some(match => !["https://odoo.yodawy.com/", "https://portal.yodawy.com/"].some(host => match.startsWith(host)))) failures.push(tool.id + ": active tools may only target Odoo or Portal.");
+
+const insuranceMigration = await fs.readFile(path.join(cloudflareRoot, "migrations", "0027_insurance_passwords.sql"), "utf8").catch(() => "");
+if (!insuranceMigration.includes("CREATE TABLE insurance_password_defaults") || !insuranceMigration.includes("CREATE TABLE insurance_password_overrides")) failures.push("Insurance password migration is missing required credential tables.");
+if (!workerSource.includes("INSURANCE_PASSWORD_PROVIDERS") || !workerSource.includes("encryptInsurancePassword") || !workerSource.includes("decryptInsurancePassword") || !workerSource.includes("UPDATE_INSURANCE_CREDENTIALS_ALL")) failures.push("Insurance credential API or encrypted shared-default workflow is missing.");
+if (!workerSource.includes('"insurance_password_defaults"') || !workerSource.includes('"insurance_password_overrides"')) failures.push("DEV readiness check does not include insurance credential tables.");
+const dashboardUIForPasswords = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
+const dashboardApiForPasswords = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "cloud-api-engine.js"), "utf8");
+if (!dashboardUIForPasswords.includes("PASSWORDS") || !dashboardUIForPasswords.includes("renderPasswords") || !dashboardUIForPasswords.includes("apply-all-insurance-passwords") || !dashboardUIForPasswords.includes("data-password-accordion")) failures.push("PASSWORDS dashboard tab or its personal/shared credential controls are missing.");
+if (!dashboardApiForPasswords.includes("getInsurancePasswords") || !dashboardApiForPasswords.includes("saveInsurancePassword") || !dashboardApiForPasswords.includes("resetInsurancePasswordToShared")) failures.push("Cloud API engine is missing insurance credential methods.");
 
 const confirmationSource = await fs.readFile(path.join(toolsRoot, "confirmation-type.js"), "utf8").catch(() => "");
 const confirmationWidthRules = confirmationSource.match(/#\$\{C\.I\}\{display:flex;flex:2 1 0%/g) || [];
 if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-width:68px")) failures.push("Confirmation Type: dedicated toolbar width or readable equal button sizing is missing.");
+
+if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.includes("nativeCount > 0") || !confirmationSource.includes("rect.width > 0")) failures.push("Confirmation Type: visible Odoo statistics toolbar selection is missing.");
+if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");

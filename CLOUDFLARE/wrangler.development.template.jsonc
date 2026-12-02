@@ -12,7 +12,6 @@
   },
   "vars": {
     "YODAWY_ENVIRONMENT": "DEVELOPMENT",
-    "ALLOWED_ORIGINS": "__DEV_ALLOWED_ORIGINS__",
     "DEV_ALLOW_EXTERNAL_MUTATIONS": "false"
   },
   "assets": {

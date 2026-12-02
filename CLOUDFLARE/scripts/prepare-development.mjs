@@ -25,6 +25,11 @@ if (validation.status !== 0) throw new Error((validation.stderr || validation.st
 await fs.rm(buildRoot, { recursive: true, force: true });
 await fs.mkdir(publicRoot, { recursive: true });
 await fs.cp(path.join(cloudflareRoot, "public"), publicRoot, { recursive: true });
+const devSiteAccessPath = path.join(publicRoot, "site-access.json");
+const devSiteAccess = JSON.parse(await fs.readFile(devSiteAccessPath, "utf8"));
+const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
+const actualHosts = (devSiteAccess.sites || []).map(site => site.host).sort();
+if (devSiteAccess.enabled !== true || JSON.stringify(actualHosts) !== JSON.stringify([...expectedHosts].sort()) || devSiteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) throw new Error("DEV site access must contain only enabled Odoo and Portal hosts.");
 
 const toolsRoot = path.join(repoRoot, "TOOLS");
 const legacyRoot = path.join(repoRoot, "LEGACY");
@@ -102,9 +107,9 @@ await fs.writeFile(path.join(buildRoot, "manifest.json"), JSON.stringify(manifes
 
 const quote = value => "'" + String(value ?? "").replace(/'/g, "''") + "'";
 const statements = activeTools.map(tool =>
-  "INSERT INTO tools (tool_id, name, description, version, asset_path, sha256, enabled, match_patterns, icon) VALUES (" +
-  [tool.id, tool.name, tool.description, "1", "TOOLS/" + tool.file, tool.sha256, 1, JSON.stringify(tool.matches), tool.icon || ""].map(quote).join(", ") +
-  ") ON CONFLICT(tool_id) DO UPDATE SET name=excluded.name, description=excluded.description, version=excluded.version, asset_path=excluded.asset_path, sha256=excluded.sha256, enabled=1, match_patterns=excluded.match_patterns, icon=excluded.icon, updated_at=CURRENT_TIMESTAMP;"
+  "INSERT INTO tools (tool_id, name, description, version, asset_path, sha256, enabled, match_patterns, icon, category) VALUES (" +
+  [tool.id, tool.name, tool.description, "1", "TOOLS/" + tool.file, tool.sha256, 1, JSON.stringify(tool.matches), tool.icon || "", tool.category || "OTHER TOOLS"].map(quote).join(", ") +
+  ") ON CONFLICT(tool_id) DO UPDATE SET name=excluded.name, description=excluded.description, version=excluded.version, asset_path=excluded.asset_path, sha256=excluded.sha256, enabled=1, match_patterns=excluded.match_patterns, icon=excluded.icon, category=excluded.category, updated_at=CURRENT_TIMESTAMP;"
 );
 
 if (legacySha) statements.push("UPDATE tools SET sha256=" + quote(legacySha) + ", match_patterns=" + quote(JSON.stringify(legacyMatches)) + ", updated_at=CURRENT_TIMESTAMP WHERE tool_id=" + quote("TOOL-017") + ";");
@@ -168,7 +173,19 @@ let devLoader = loaderSource
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
   .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
-if (devLoader.includes(productionUrl) || !devLoader.includes(workerUrl)) throw new Error("Failed to isolate the DEV Tampermonkey loader.");
+const loaderFailureMarker = "catch{delete p[k]}})();";
+const loaderFailureHandler = 'catch(e){delete p[k];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
+if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
+devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
+const devLoaderIssues = [
+  ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
+  ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
+  ...(!devLoader.includes("// @match        https://odoo.yodawy.com/*") ? ["Odoo match is missing"] : []),
+  ...(!devLoader.includes("// @match        https://portal.yodawy.com/*") ? ["Portal match is missing"] : []),
+  ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
+  ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : [])
+];
+if (devLoaderIssues.length) throw new Error("Failed to isolate DEV Tampermonkey Loader: " + devLoaderIssues.join(", "));
 await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);
 
 const verifyIsolation = async directory => {
@@ -189,11 +206,12 @@ await verifyIsolation(publicRoot);
 
 const template = await fs.readFile(path.join(cloudflareRoot, "wrangler.development.template.jsonc"), "utf8");
 if (!template.includes("__DEV_D1_DATABASE_ID__")) throw new Error("Development Wrangler template is missing the D1 placeholder.");
-const generatedConfig = template.replace("__DEV_D1_DATABASE_ID__", databaseId).replace("__DEV_ALLOWED_ORIGINS__", parsedWorkerUrl.origin);
+const generatedConfig = template.replace("__DEV_D1_DATABASE_ID__", databaseId);
 await fs.writeFile(path.join(cloudflareRoot, "wrangler.development.generated.jsonc"), generatedConfig);
 
 process.stdout.write("Prepared isolated DEV Worker assets and configuration.\n");
 process.stdout.write("Worker: " + workerUrl + "\n");
 process.stdout.write("DEV D1: yodawy-dashboard-dev (" + databaseId + ")\n");
+process.stdout.write("Allowed sites: https://odoo.yodawy.com, https://portal.yodawy.com\n");
 process.stdout.write("Production URL rewrites: " + replacements + "\n");
 process.stdout.write("DEV userscript: " + workerUrl + "/yodawy-dev-loader.user.js\n");

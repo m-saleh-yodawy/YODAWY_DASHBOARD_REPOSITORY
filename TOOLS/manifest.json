@@ -164,6 +164,36 @@
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
+    },
+    {
+      "id": "TOOL-021",
+      "file": "nicedeer-direct-approval.js",
+      "name": "NiceDeer Direct Approval",
+      "description": "Open the active MiniScreens approval task in NiceDeer and verify the beneficiary reference.",
+      "enabled": false,
+      "sha256": "",
+      "matches": [
+        "https://mini-screens.yodawy.com/approval-task-view/*",
+        "https://nicedeer.net/Account/Login*",
+        "https://nicedeer.net/Account/SwitchDomain*",
+        "https://nicedeer.net/Apps/NewPharmacy/Beneficiary/Search*"
+      ],
+      "icon": "fa-solid fa-user-check",
+      "category": "APPROVAL TOOLS"
+    },
+    {
+      "id": "TOOL-022",
+      "file": "nicedeer-receipt-bridge.js",
+      "name": "NiceDeer Receipt Bridge",
+      "description": "Transfer and verify the A4 NiceDeer receipt PDF on the active MiniScreens approval task.",
+      "enabled": false,
+      "sha256": "",
+      "matches": [
+        "https://nicedeer.net/Apps/NewPharmacy/Claim/*",
+        "https://mini-screens.yodawy.com/approval-task-view/*"
+      ],
+      "icon": "fa-solid fa-file-pdf",
+      "category": "APPROVAL TOOLS"
     }
   ]
 }

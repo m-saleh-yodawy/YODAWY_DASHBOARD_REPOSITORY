@@ -1,9 +1,99 @@
 return (async function (PAGE, STORE) {
     'use strict';
+    PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'STARTING', timestamp: Date.now() };
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
+    const pollListeners = new Map();
+    const STORE_INDEX_KEY = 'yd_shared_store_keys_v1';
+    let listenerSequence = 0;
+    let indexQueue = Promise.resolve();
+    const serializeValue = value => {
+        try { return JSON.stringify(value); } catch { return String(value); }
+    };
+    const readStoreIndex = async () => {
+        const keys = await STORE.get(STORE_INDEX_KEY, []);
+        return Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string' && key && key !== STORE_INDEX_KEY))] : [];
+    };
+    const trackStoreKey = (key, add) => {
+        if (typeof key !== 'string' || !key || key === STORE_INDEX_KEY) return Promise.resolve();
+        const operation = indexQueue.then(async () => {
+            const keys = await readStoreIndex();
+            const exists = keys.includes(key);
+            const next = add ? exists ? keys : [...keys, key] : exists ? keys.filter(item => item !== key) : keys;
+            if (next.length !== keys.length) await STORE.set(STORE_INDEX_KEY, next);
+        });
+        indexQueue = operation.catch(() => {});
+        return operation;
+    };
+    const sharedStore = Object.freeze({
+        get: async (key, fallback = null) => await STORE.get(key, fallback),
+        set: async (key, value) => {
+            const result = await STORE.set(key, value);
+            await trackStoreKey(key, true);
+            return result;
+        },
+        remove: async key => {
+            const result = await STORE.remove(key);
+            await trackStoreKey(key, false);
+            return result;
+        },
+        list: async () => {
+            if (typeof STORE.list === 'function') return await STORE.list();
+            await indexQueue;
+            return await readStoreIndex();
+        },
+        listen: (key, callback) => {
+            if (typeof STORE.listen === 'function' && typeof STORE.unlisten === 'function') {
+                return STORE.listen(key, callback);
+            }
+            const listenerId = 'YD_SHARED_POLL_' + (++listenerSequence);
+            let active = true;
+            let busy = false;
+            let initialized = false;
+            let previousState;
+            let previousValue;
+            const poll = async () => {
+                if (!active || busy) return;
+                busy = true;
+                try {
+                    const value = await STORE.get(key, null);
+                    const state = serializeValue(value);
+                    if (!initialized) {
+                        initialized = true;
+                        previousState = state;
+                        previousValue = value;
+                    } else if (state !== previousState) {
+                        const oldValue = previousValue;
+                        previousState = state;
+                        previousValue = value;
+                        try { callback(key, oldValue, value, true); } catch {}
+                    }
+                } catch {
+                } finally {
+                    busy = false;
+                }
+            };
+            const timer = PAGE.setInterval(() => { void poll(); }, 500);
+            void poll();
+            pollListeners.set(listenerId, () => {
+                active = false;
+                PAGE.clearInterval(timer);
+                pollListeners.delete(listenerId);
+            });
+            return listenerId;
+        },
+        unlisten: listenerId => {
+            const stop = pollListeners.get(listenerId);
+            if (stop) {
+                stop();
+                return true;
+            }
+            return typeof STORE.unlisten === 'function' ? STORE.unlisten(listenerId) : false;
+        }
+    });
+    Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261129-native-fontawesome-stock-cart-v25';
+    const ASSET_VERSION = '20261201-page-context-fetch-v33';
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;
@@ -14,7 +104,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         (PAGE.document.head || PAGE.document.documentElement).appendChild(style);
     };
     installToolBoxSizing();
-    const messages = await fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
+    const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
     const showError = failure => {
         if (PAGE.document.getElementById('yd-cloud-error')) return;
         const detail = String(failure?.message || failure || '').trim();
@@ -42,7 +132,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const request = async (path, options = {}) => {
         let response;
         try {
-            response = await fetch(API + path, {
+            response = await PAGE.fetch(API + path, {
                 method: options.method || 'GET',
                 headers: { 'content-type': 'application/json', ...(options.token ? { authorization: 'Bearer ' + options.token } : {}) },
                 body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -268,9 +358,32 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         await PAGE.YODAWY_LIVE_UPDATE_ENGINE?.start?.();
         const toolSyncFailures = YODAWY.tools.getSyncFailures?.() || [];
         if (toolSyncFailures.length) PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-tools-sync-error', { detail: { failures: toolSyncFailures } }));
+        PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'READY', timestamp: Date.now() };
         PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-cloud-ready', { detail: { user, data } }));
     } catch (error) {
+        PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'FAILED', timestamp: Date.now(), message: String(error?.message || error || 'Unknown bootstrap error') };
         showError(error);
         throw error;
     }
-})(PAGE, STORE);
+})(PAGE, STORE).catch(error => {
+    const message = String(error?.message || error || 'Unknown bootstrap error');
+    try {
+        PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'FAILED', timestamp: Date.now(), message };
+        const display = () => {
+            const document = PAGE.document;
+            const host = document.body || document.documentElement;
+            if (!host) return;
+            if (document.getElementById('yd-cloud-bootstrap-failure')) return;
+            if (document.getElementById('yd-cloud-error')) return;
+            const node = document.createElement('div');
+            node.id = 'yd-cloud-bootstrap-failure';
+            node.setAttribute('data-yd-screenshot-exclude', 'true');
+            node.style.cssText = 'position:fixed;z-index:2147483647;top:14px;right:14px;max-width:min(520px,calc(100% - 28px));padding:12px 15px;border-left:4px solid #dc4343;border-radius:9px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 5px 20px #0004;white-space:pre-wrap';
+            node.textContent = 'YODAWY DASHBOARD FAILED TO START\n' + message;
+            host.appendChild(node);
+        };
+        if (PAGE.document.body || PAGE.document.documentElement) display();
+        else PAGE.document.addEventListener('DOMContentLoaded', display, { once: true });
+    } catch {}
+    throw error;
+});
