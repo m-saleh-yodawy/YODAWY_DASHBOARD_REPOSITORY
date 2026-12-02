@@ -117,7 +117,7 @@
             const hash = String(options.sha256 || '').trim().toLowerCase();
             const version = /^[a-f0-9]{64}$/.test(hash) ? hash : 'latest';
             const deployment = encodeURIComponent(String(context()?.assetVersion || 'latest'));
-            const response = await fetch('https://yodawy-dashboard.m-saleh-yodawy.workers.dev/api/tools/assets/' + encodeURIComponent(name) + '?v=' + version + '&d=' + deployment, { cache: 'no-store', credentials: 'omit' });
+            const response = await (context()?.fetch || fetch)('https://yodawy-dashboard.m-saleh-yodawy.workers.dev/api/tools/assets/' + encodeURIComponent(name) + '?v=' + version + '&d=' + deployment, { cache: 'no-store', credentials: 'omit' });
             if (!response.ok) throw fail('Tool asset unavailable: ' + name, response.status);
             return response.text();
         }
@@ -125,7 +125,7 @@
             const name = clean.split('/').pop();
             if (!/^[a-z0-9-]+\.js$/i.test(name)) throw fail('Invalid runtime asset path', 400);
             const version = encodeURIComponent(String(context()?.assetVersion || 'latest'));
-            const response = await fetch(RUNTIME_ASSETS + encodeURIComponent(name) + '?v=' + version, { cache: 'no-store', credentials: 'omit' });
+            const response = await (context()?.fetch || fetch)(RUNTIME_ASSETS + encodeURIComponent(name) + '?v=' + version, { cache: 'no-store', credentials: 'omit' });
             if (!response.ok) throw fail('Runtime asset unavailable: ' + name, response.status);
             return response.text();
         }

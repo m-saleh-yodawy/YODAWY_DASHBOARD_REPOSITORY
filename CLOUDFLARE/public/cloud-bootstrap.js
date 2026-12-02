@@ -196,7 +196,31 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261201-page-context-fetch-v33';
+    const ASSET_VERSION = '20261203-nicedeer-gm-network-v1';
+    const workerFetch = async (input, init = {}) => {
+        if (typeof STORE?.request !== 'function') return PAGE.fetch(input, init);
+        const url = typeof input === 'string' ? input : input?.url || String(input);
+        const target = new URL(url, API);
+        if (target.origin !== new URL(API).origin) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
+        const raw = await STORE.request(target.href, {
+            method: init.method || input?.method || 'GET',
+            headers: init.headers || {},
+            body: init.body,
+            responseType: 'arraybuffer'
+        });
+        const status = Number(raw.status);
+        if (!status) throw new Error('WORKER_NETWORK_EMPTY_RESPONSE');
+        const headers = new PAGE.Headers();
+        for (const line of String(raw.responseHeaders || '').split(/\r?\n/)) {
+            const index = line.indexOf(':');
+            if (index <= 0) continue;
+            const name = line.slice(0, index).trim();
+            if (!name || /^(?:set-cookie|set-cookie2)$/i.test(name)) continue;
+            try { headers.append(name, line.slice(index + 1).trim()); } catch {}
+        }
+        const body = [204, 205, 304].includes(status) ? null : raw.response ?? raw.responseText ?? '';
+        return new PAGE.Response(body, { status, statusText: raw.statusText || '', headers });
+    };
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;
@@ -207,7 +231,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         (PAGE.document.head || PAGE.document.documentElement).appendChild(style);
     };
     installToolBoxSizing();
-    const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
+    const messages = await workerFetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
     const showError = failure => {
         if (PAGE.document.getElementById('yd-cloud-error')) return;
         const detail = String(failure?.message || failure || '').trim();
@@ -235,7 +259,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const request = async (path, options = {}) => {
         let response;
         try {
-            response = await PAGE.fetch(API + path, {
+            response = await workerFetch(API + path, {
                 method: options.method || 'GET',
                 headers: { 'content-type': 'application/json', ...(options.token ? { authorization: 'Bearer ' + options.token } : {}) },
                 body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -258,28 +282,36 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         }
         return data;
     };
-    const loadStyle = path => new Promise(resolve => {
+    const loadStyle = async path => {
         const id = 'yd-fa-icons-style';
         const href = runtime + path + '?v=' + ASSET_VERSION;
-        const existing = PAGE.document.getElementById(id);
-        if (existing?.href === href && existing.sheet) return resolve(true);
-        const link = existing || PAGE.document.createElement('link');
-        link.id = id;
-        link.rel = 'stylesheet';
-        link.crossOrigin = 'anonymous';
-        link.href = href;
-        link.onload = () => resolve(true);
-        link.onerror = () => resolve(false);
-        if (!existing) (PAGE.document.head || PAGE.document.documentElement).append(link);
-    });
-    const loadScript = path => new Promise((resolve, reject) => {
+        try {
+            const existing = PAGE.document.getElementById(id);
+            if (existing?.dataset.workerHref === href && existing.sheet) return true;
+            const response = await workerFetch(href, { cache: 'no-store', credentials: 'omit' });
+            if (!response.ok) return false;
+            const style = existing?.tagName === 'STYLE' ? existing : PAGE.document.createElement('style');
+            style.id = id;
+            style.dataset.workerHref = href;
+            style.textContent = (await response.text()).replace(/@font-face\{[^}]*\}/g, '');
+            if (!style.isConnected) (PAGE.document.head || PAGE.document.documentElement).append(style);
+            return Boolean(style.sheet);
+        } catch {
+            return false;
+        }
+    };
+    const loadScript = async path => {
+        const response = await workerFetch(runtime + path + '?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
+        if (!response.ok) throw new Error('RUNTIME_ASSET_FAILED: ' + path + ' (HTTP ' + response.status + ')');
         const script = PAGE.document.createElement('script');
-        script.src = runtime + path + '?v=' + ASSET_VERSION;
-        script.async = false;
-        script.onload = () => { script.remove(); resolve(true); };
-        script.onerror = () => { script.remove(); reject(new Error('RUNTIME_ASSET_FAILED: ' + path)); };
-        (PAGE.document.head || PAGE.document.documentElement).append(script);
-    });
+        script.textContent = await response.text();
+        try {
+            (PAGE.document.head || PAGE.document.documentElement).append(script);
+        } finally {
+            script.remove();
+        }
+        return true;
+    };
     let accessToken = '';
     let user = null;
     let context = null;
@@ -363,6 +395,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             data,
             assetVersion: ASSET_VERSION,
             request: authorizedRequest,
+            fetch: workerFetch,
             logout: async () => {
                 try { await request('/api/auth/logout', { method: 'POST', token: accessToken }); }
                 finally { accessToken = ''; user = null; await save(''); PAGE.location.reload(); }
@@ -388,7 +421,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         ];
         await Promise.all(fontAssets.map(async asset => {
             try {
-                const response = await PAGE.fetch(runtime + asset.path + '?v=' + ASSET_VERSION, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
+                const response = await workerFetch(runtime + asset.path + '?v=' + ASSET_VERSION, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.arrayBuffer();
                 const signature = new Uint8Array(data).slice(0, 4).reduce((value, byte) => value + byte.toString(16).padStart(2, '0'), '');

@@ -1099,10 +1099,12 @@
             if (typeof document === 'undefined' || !document.fonts?.check) return;
             if (document.fonts.check('900 16px "YD Font Awesome 6 Free"')) return;
             const styleEl = document.getElementById('yd-fa-icons-style');
-            if (!styleEl?.href) return;
-            const fontUrl = new URL('./webfonts/6.7.2/fa-solid-900.woff2', styleEl.href).toString();
-            if (typeof page.FontFace !== 'function' || typeof page.fetch !== 'function') return;
-            page.fetch(fontUrl, { mode: 'cors', credentials: 'omit' })
+            const fontBase = styleEl?.dataset?.workerHref || styleEl?.href;
+            if (!fontBase) return;
+            const fontUrl = new URL('./webfonts/6.7.2/fa-solid-900.woff2', fontBase).toString();
+            const fetchAsset = page.YODAWY_CLOUD_CONTEXT?.fetch || page.fetch?.bind(page);
+            if (typeof page.FontFace !== 'function' || typeof fetchAsset !== 'function') return;
+            fetchAsset(fontUrl, { mode: 'cors', credentials: 'omit' })
                 .then(res => res.ok ? res.arrayBuffer() : null)
                 .then(buf => {
                     if (!buf) return null;
