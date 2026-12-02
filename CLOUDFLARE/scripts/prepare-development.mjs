@@ -181,8 +181,8 @@ devLoader = devLoader.replace(
   "(p,{get:GM_getValue,set:GM_setValue,remove:GM_deleteValue})",
   "(p,{get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key)})"
 );
-const loaderFailureMarker = "catch{delete p[k]}})();";
-const loaderFailureHandler = 'catch(e){delete p[k];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
+const loaderFailureMarker = "catch{delete p[k];delete p[d]}})();";
+const loaderFailureHandler = 'catch(e){delete p[k];delete p[d];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
 if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
 devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
 const devLoaderIssues = [

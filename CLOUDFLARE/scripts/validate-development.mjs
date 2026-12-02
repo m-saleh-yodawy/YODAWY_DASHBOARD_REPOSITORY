@@ -190,7 +190,7 @@ if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.inclu
 if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
 const developmentPreparationSource = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
-const cloudBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"), "utf8");
+
 const productionDeploymentPath = path.join(repoRoot, ".github", "workflows", "sync-tools-to-cloudflare.yml");
 const productionDeploymentSource = await fs.readFile(productionDeploymentPath, "utf8");
 if (!developmentPreparationSource.includes("databaseId.toLowerCase() === productionDatabaseId.toLowerCase()")) failures.push("DEV preparation does not reject the Production D1 database ID.");
