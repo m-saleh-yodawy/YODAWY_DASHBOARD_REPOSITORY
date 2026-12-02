@@ -136,6 +136,7 @@ jobs:
           const noItemsSource = fs.readFileSync("TOOLS/no-items-automation.js", "utf8");
           if (!settingsEngine.includes("const enqueueMutation") || !settingsEngine.includes("const mergeSettings") || !settingsEngine.includes("const resolveUserToolState")) failures.push("USER ENABLED: settings mutation queue or shared state resolver is missing.");
           if (!dashboardUI.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("USER ENABLED: dashboard permissions view does not use the settings resolver.");
+          if (!dashboardUI.includes("userToolSettings[tool.id]") || !dashboardUI.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("USER ENABLED: live-update compatibility fallback is missing.");
           if (!dashboardUI.includes("await context.api.refresh();")) failures.push("USER ENABLED: SUPER ADMIN tool changes do not refresh the displayed user settings.");
           const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
           if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation: the run state is not safely finalized after errors.");
