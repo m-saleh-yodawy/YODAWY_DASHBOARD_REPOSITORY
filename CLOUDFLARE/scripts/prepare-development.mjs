@@ -11,11 +11,15 @@ const publicRoot = path.join(buildRoot, "public");
 const productionUrl = "https://yodawy-dashboard.m-saleh-yodawy.workers.dev";
 const databaseId = String(process.env.CLOUDFLARE_DEV_D1_DATABASE_ID || "").trim();
 const workerUrl = String(process.env.CLOUDFLARE_DEV_WORKER_URL || "").trim().replace(/\/+$/, "");
+const productionConfig = await fs.readFile(path.join(cloudflareRoot, "wrangler.jsonc"), "utf8");
+const productionDatabaseId = productionConfig.match(/"database_name"\s*:\s*"yodawy-dashboard"\s*,\s*"database_id"\s*:\s*"([0-9a-f-]{36})"/i)?.[1] || "";
 
 if (!/^[0-9a-f-]{36}$/i.test(databaseId)) throw new Error("CLOUDFLARE_DEV_D1_DATABASE_ID must contain the DEV D1 database UUID.");
+if (!productionDatabaseId) throw new Error("Could not determine the Production D1 database ID from wrangler.jsonc.");
+if (databaseId.toLowerCase() === productionDatabaseId.toLowerCase()) throw new Error("Development cannot use the Production D1 database.");
 if (!workerUrl) throw new Error("CLOUDFLARE_DEV_WORKER_URL is required.");
 const parsedWorkerUrl = new URL(workerUrl);
-if (parsedWorkerUrl.protocol !== "https:" || !parsedWorkerUrl.hostname.startsWith("yodawy-dashboard-dev.") || !parsedWorkerUrl.hostname.endsWith(".workers.dev") || workerUrl === productionUrl) {
+if (parsedWorkerUrl.protocol !== "https:" || !parsedWorkerUrl.hostname.startsWith("yodawy-dashboard-dev.") || !parsedWorkerUrl.hostname.endsWith(".workers.dev") || parsedWorkerUrl.hostname === new URL(productionUrl).hostname || parsedWorkerUrl.username || parsedWorkerUrl.password || parsedWorkerUrl.port || parsedWorkerUrl.pathname !== "/" || parsedWorkerUrl.search || parsedWorkerUrl.hash || workerUrl === productionUrl) {
   throw new Error("CLOUDFLARE_DEV_WORKER_URL must be the isolated HTTPS DEV workers.dev URL, not Production.");
 }
 
@@ -153,7 +157,7 @@ if (!runtimeConfig.includes("VERSION: 1")) throw new Error("Could not mark the D
 runtimeConfig = runtimeConfig.replace("VERSION: 1", "ENVIRONMENT: 'DEVELOPMENT',\n        VERSION: 1");
 await fs.writeFile(runtimeConfigPath, runtimeConfig);
 
-const banner = '<div id="yodawy-dev-mode-banner" data-yd-screenshot-exclude="true" title="YODAWY DEVELOPMENT — TEST ENVIRONMENT" aria-label="YODAWY DEVELOPMENT — TEST ENVIRONMENT" style="position:fixed;z-index:2147483647;top:4px;left:50%;transform:translateX(-50%);width:10px;height:10px;min-width:10px;min-height:10px;box-sizing:border-box;padding:0;margin:0;border:0;border-radius:50%;background:#d97706;box-shadow:0 1px 4px #0005;pointer-events:auto;cursor:help"></div>';
+const banner = '<div id="yodawy-dev-mode-banner" data-yd-screenshot-exclude="true" title="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED" aria-label="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED" style="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none">YODAWY DEVELOPMENT — LIVE WRITES BLOCKED</div>';
 const indexPath = path.join(publicRoot, "index.html");
 let html = await fs.readFile(indexPath, "utf8");
 if (!html.includes("yodawy-dev-mode-banner")) {
@@ -164,15 +168,19 @@ await fs.writeFile(indexPath, html);
 
 const bootstrapPath = path.join(publicRoot, "cloud-bootstrap.js");
 let bootstrap = await fs.readFile(bootstrapPath, "utf8");
-const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT — TEST ENVIRONMENT";e.setAttribute("aria-label","YODAWY DEVELOPMENT — TEST ENVIRONMENT");e.style.cssText="position:fixed;z-index:2147483647;top:4px;left:50%;transform:translateX(-50%);width:10px;height:10px;min-width:10px;min-height:10px;box-sizing:border-box;padding:0;margin:0;border:0;border-radius:50%;background:#d97706;box-shadow:0 1px 4px #0005;pointer-events:auto;cursor:help";d.body.append(e)}catch{}})();\n';
+const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED";e.setAttribute("aria-label","YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED");e.textContent="YODAWY DEVELOPMENT — LIVE WRITES BLOCKED";e.style.cssText="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none";d.body.append(e)}catch{}})();\n';
 await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
 let devLoader = loaderSource
   .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
   .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
-  .replace("'__YD_CLOUD_LOADER__'", "'__YD_DEV_CLOUD_LOADER__'")
+  .replace("k='__YD_CLOUD_LOADER__',d='__YD_DEV_CLOUD_LOADER__'", "k='__YD_DEV_CLOUD_LOADER__',d='__YD_CLOUD_LOADER__'")
   .split(productionUrl).join(workerUrl);
+devLoader = devLoader.replace(
+  "(p,{get:GM_getValue,set:GM_setValue,remove:GM_deleteValue})",
+  "(p,{get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key)})"
+);
 const loaderFailureMarker = "catch{delete p[k]}})();";
 const loaderFailureHandler = 'catch(e){delete p[k];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
 if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
@@ -180,6 +188,8 @@ devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
 const devLoaderIssues = [
   ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
   ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
+  ...(!devLoader.includes("k='__YD_DEV_CLOUD_LOADER__',d='__YD_CLOUD_LOADER__'") || !devLoader.includes("p[k]||p[d]") ? ["DEV and Production Loader mutual exclusion is missing"] : []),
+  ...(!devLoader.includes("yd-dev:'+key") ? ["DEV Tampermonkey storage namespace is missing"] : []),
   ...(!devLoader.includes("// @match        https://odoo.yodawy.com/*") ? ["Odoo match is missing"] : []),
   ...(!devLoader.includes("// @match        https://portal.yodawy.com/*") ? ["Portal match is missing"] : []),
   ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
@@ -197,7 +207,7 @@ const verifyIsolation = async directory => {
     }
     if (!/\.(js|html|json|css)$/i.test(entry.name)) continue;
     const content = await fs.readFile(target, "utf8");
-    if (content.includes(productionUrl) || content.includes("7a4fd7ce-fdef-4f99-8927-97bdeb8c5083")) {
+    if (content.includes(productionUrl) || content.includes(productionDatabaseId)) {
       throw new Error("Isolation violation: Production reference found in " + path.relative(publicRoot, target));
     }
   }

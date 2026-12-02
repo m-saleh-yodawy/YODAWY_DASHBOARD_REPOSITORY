@@ -1,26 +1,53 @@
 # YODAWY Dashboard
 
-Single source repository for the YODAWY Dashboard, Cloudflare Worker, D1 migrations, runtime engines, official Tampermonkey tools, and personal repository templates.
+Single source repository for the YODAWY Dashboard, Cloudflare Worker, isolated D1 environments, runtime engines, official Tampermonkey tools, and personal repository templates.
 
 ## Repository layout
 
 - `CLOUDFLARE/`: Worker source, D1 migrations, static runtime, and deployed tool assets.
 - `TOOLS/`: canonical source for active tools and the tool manifest.
-- `LEGACY/`: retained legacy tools that are still referenced by the runtime.
+- `LEGACY/`: retained legacy tools referenced by the runtime.
 - `TEMPLATE/`: baseline files and workflow distributed to personal repositories.
-- `ARCHIVE/`: retained legacy repository configuration and historical workflows. Archived files are not loaded by the Worker.
+- `ARCHIVE/`: retained historical repository configuration and workflows.
 
-## Deployment
+## Development
 
-- `.github/workflows/deploy-cloudflare-worker.yml` applies pending D1 migrations and deploys the Worker when `CLOUDFLARE/**` changes.
-- `.github/workflows/sync-tools-to-cloudflare.yml` validates the tool source, regenerates the manifest and SHA-256 registry, updates Cloudflare assets, and synchronizes the D1 tool records.
-- `.github/workflows/sync-personal-repositories.yml` distributes `TEMPLATE/` to personal repositories. It requires the `YODAWY_REPOSITORIES_SYNC_TOKEN` Actions secret on this repository.
+- All new code and fixes are developed on `develop`.
+- Pushes to `develop` run Development Checks and deploy only to the dedicated `yodawy-dashboard-dev` Worker and `yodawy-dashboard-dev` D1 database.
+- The DEV pipeline uses DEV-only Cloudflare API tokens, D1 token, authentication secret, portal encryption key, and setup secret.
+- DEV build assets are generated under `CLOUDFLARE/.dev-build/`; canonical Production assets are not rewritten.
+- DEV Loader uses separate Tampermonkey storage, separate Odoo local/session storage namespaces, and a mutual-exclusion lock with the Production Loader.
+- DEV mode displays a persistent environment badge and blocks direct Odoo write RPCs, Odoo button actions, Odoo uploads, and browser-originated Portal mutations by default.
+- The DEV Worker separately rejects Portal mutation operations unless its explicit external-mutation setting is deliberately changed.
+- DEV and Production users, sessions, portal accounts, insurance credentials, and D1 records are not synchronized.
 
-## Required GitHub Actions secret
+## Production release
 
-- `CLOUDFLARE_API_TOKEN`: deploys the Worker and static assets.
-- `CLOUDFLARE_D1_API_TOKEN`: applies D1 migrations and synchronizes the tool registry. Grant this token D1 Edit access for the configured account.
-- `YODAWY_REPOSITORIES_SYNC_TOKEN`: reads and updates the personal repositories used by the template workflow.
+- Production deployment is manual only. There is no automatic Production deployment on push or merge to `main`.
+- The sole Production release pipeline is `.github/workflows/sync-tools-to-cloudflare.yml`.
+- Run it manually from the `main` branch and explicitly select `YES` for `confirm_production`.
+- The job uses the `production` GitHub Environment, requires the Production D1 token, applies migrations, synchronizes the tool registry, deploys the Worker, and verifies health, readiness, site access, and CORS.
+- The old duplicate `deploy-cloudflare-worker.yml` workflow has been removed to avoid bypassing the full release pipeline.
+
+## Required GitHub configuration
+
+Create separate GitHub Environments named `development` and `production`.
+
+The `development` environment must contain only:
+- `CLOUDFLARE_DEV_API_TOKEN`
+- `CLOUDFLARE_DEV_D1_API_TOKEN`
+- `CLOUDFLARE_DEV_AUTH_SECRET`
+- `CLOUDFLARE_DEV_PORTALS_ENCRYPTION_KEY`
+- `CLOUDFLARE_DEV_SETUP_SECRET`
+- `CLOUDFLARE_DEV_D1_DATABASE_ID` (environment variable)
+- `CLOUDFLARE_DEV_WORKER_URL` (environment variable)
+
+The `production` environment must contain:
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_D1_API_TOKEN`
+
+Configure required reviewers for the `production` Environment. Restrict its deployment branches to `main`. Protect `main` with pull requests, required status checks, and at least one approval. Protect `develop` with the Development Checks status check and pull-request review if direct pushes should be disallowed.
+
+Cloudflare DEV tokens should have access only to DEV Worker and DEV D1 resources. Production tokens must not be stored in the `development` Environment. Keep DEV and Production D1 database IDs different; the preparation script rejects the Production ID.
 
 Never store API tokens, passwords, or personal portal credentials in repository files. Portal credentials belong in the encrypted Cloudflare D1 account store.
-

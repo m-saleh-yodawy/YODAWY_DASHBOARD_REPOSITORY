@@ -189,6 +189,19 @@ if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-wid
 if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.includes("nativeCount > 0") || !confirmationSource.includes("rect.width > 0")) failures.push("Confirmation Type: visible Odoo statistics toolbar selection is missing.");
 if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
+const developmentPreparationSource = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
+const cloudBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"), "utf8");
+const productionDeploymentPath = path.join(repoRoot, ".github", "workflows", "sync-tools-to-cloudflare.yml");
+const productionDeploymentSource = await fs.readFile(productionDeploymentPath, "utf8");
+if (!developmentPreparationSource.includes("databaseId.toLowerCase() === productionDatabaseId.toLowerCase()")) failures.push("DEV preparation does not reject the Production D1 database ID.");
+if (!developmentPreparationSource.includes("yd-dev:'+key") || !developmentPreparationSource.includes("__YD_DEV_CLOUD_LOADER__") || !developmentPreparationSource.includes("__YD_CLOUD_LOADER__")) failures.push("DEV Loader does not isolate Tampermonkey session storage and mutually exclude Production.");
+if (!cloudBootstrapSource.includes("installDevelopmentMutationGuard") || !cloudBootstrapSource.includes("DEV_ODOO_MUTATION_BLOCKED") || !cloudBootstrapSource.includes("DEV_ODOO_ACTION_BLOCKED")) failures.push("DEV runtime does not block direct Odoo writes and action calls.");
+if (!cloudBootstrapSource.includes("isolateStorage('localStorage'") || !cloudBootstrapSource.includes("isolateStorage('sessionStorage'")) failures.push("DEV runtime does not isolate Odoo localStorage and sessionStorage.");
+if (!cloudBootstrapSource.includes("safeMethods.has(rpcMethod)") || !cloudBootstrapSource.includes("DEV_EXTERNAL_MUTATION_BLOCKED")) failures.push("DEV runtime mutation allowlist or external Portal protection is missing.");
+if (/^\s{2}push:/m.test(productionDeploymentSource)) failures.push("Production deployment must not run automatically on push.");
+if (!productionDeploymentSource.includes("confirm_production") || !productionDeploymentSource.includes("github.event.inputs.confirm_production == 'YES'")) failures.push("Production deployment does not require an explicit dispatch confirmation.");
+if (!productionDeploymentSource.includes("environment: production") || !productionDeploymentSource.includes('if [ -z "$CLOUDFLARE_D1_API_TOKEN" ]')) failures.push("Production deployment must require its protected environment and D1 credentials.");
+if (await fs.access(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-worker.yml")).then(() => true).catch(() => false)) failures.push("The duplicate Production deployment workflow is still present.");
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
