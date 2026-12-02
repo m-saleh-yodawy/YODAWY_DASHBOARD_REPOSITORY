@@ -84,6 +84,11 @@ checkFile(settingsTestPath);
 const settingsTest = spawnSync(process.execPath, [settingsTestPath], { encoding: "utf8" });
 if (settingsTest.status !== 0) failures.push("USER ENABLED settings regression tests failed: " + (settingsTest.stderr || settingsTest.stdout || "Unknown test failure").trim());
 
+const stockTestPath = path.join(cloudflareRoot, "scripts", "test-stock-checker.mjs");
+checkFile(stockTestPath);
+const stockTest = spawnSync(process.execPath, [stockTestPath], { encoding: "utf8" });
+if (stockTest.status !== 0) failures.push("Stock Checker regression tests failed: " + (stockTest.stderr || stockTest.stdout || "Unknown test failure").trim());
+
 for (const relative of ["CLOUDFLARE/migrations", "CLOUDFLARE/public", "CLOUDFLARE/src"]) {
   try {
     await fs.access(path.join(repoRoot, relative));
