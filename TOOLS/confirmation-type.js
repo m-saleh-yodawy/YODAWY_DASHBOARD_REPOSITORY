@@ -42,6 +42,7 @@
         activeTicketId: 0,
         activeValue: 0,
         observer: null,
+        renderFrame: 0,
         layoutBox: null,
         request: null,
         toastTimers: new Set(),
@@ -283,6 +284,28 @@
     };
 
     const ui = {
+        findButtonBox() {
+            const candidates = [...document.querySelectorAll('.o_form_view .oe_button_box, .o_form_renderer .oe_button_box, .oe_button_box')]
+                .filter(box => box.isConnected && !box.closest('.modal,.o_dialog'))
+                .map(box => {
+                    const nativeCount = [...box.children].filter(element => element.matches?.('.oe_stat_button')).length;
+                    const rect = box.getBoundingClientRect();
+                    const style = getComputedStyle(box);
+                    return { box, nativeCount, rect, style };
+                })
+                .filter(item => item.nativeCount > 0 && item.rect.width > 0 && item.rect.height > 0 && item.style.display !== 'none' && item.style.visibility !== 'hidden')
+                .sort((left, right) => right.nativeCount - left.nativeCount || right.rect.width - left.rect.width);
+            return candidates[0]?.box || null;
+        },
+
+        scheduleRender() {
+            if (state.destroyed || !state.initialized || state.renderFrame) return;
+            state.renderFrame = requestAnimationFrame(() => {
+                state.renderFrame = 0;
+                if (!state.destroyed && state.initialized) this.render();
+            });
+        },
+
         addStyle() {
             document.getElementById(C.STYLE)?.remove();
             const style = utils.element('style', { id: C.STYLE });
@@ -344,7 +367,7 @@
             }
             const rtl = getComputedStyle(box).direction === 'rtl';
             const nativeButtons = [...box.children].filter(element =>
-                element.matches?.('button.oe_stat_button') && element.id !== 'ydDirectSplitButton'
+                element.matches?.('.oe_stat_button') && element.id !== 'ydDirectSplitButton'
             );
             if (rtl) {
                 const lastNative = nativeButtons[nativeButtons.length - 1];
@@ -364,15 +387,19 @@
                 this.removeButtons();
                 return;
             }
-            const box = [...document.querySelectorAll('.o_not_full.oe_button_box, .oe_button_box')].find(element => element.isConnected);
+            const box = this.findButtonBox();
             if (!box) return;
-            let container = box.querySelector(':scope > #' + C.I);
+            let container = document.getElementById(C.I);
             if (!container) {
                 container = this.createContainer();
                 container.setAttribute('data-yd-screenshot-exclude', 'true');
                 window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(container, { toolId: TOOL_ID });
             }
-            this.normalizeLegacyLayout(box, container);
+            if (container.parentElement !== box || !box.classList.contains(C.NO_WRAP_CLASS) || box.querySelector(':scope > #yd-ticket-action-bar')) {
+                this.normalizeLegacyLayout(box, container);
+            } else {
+                state.layoutBox = box;
+            }
             if (state.activeTicketId === utils.ticketId()) this.active(state.activeValue);
         },
 
@@ -437,6 +464,8 @@
         },
 
         destroy() {
+            if (state.renderFrame) cancelAnimationFrame(state.renderFrame);
+            state.renderFrame = 0;
             this.removeButtons();
             document.querySelectorAll('.tm-confirm-toast').forEach(toast => toast.remove());
             document.getElementById(C.STYLE)?.remove();
@@ -520,12 +549,16 @@
             });
 
             state.observer = new MutationObserver(records => {
-                if (state.destroyed || !state.initialized || !utils.isTicket() || document.getElementById(C.I)) return;
-                const boxAdded = records.some(record => [...record.addedNodes].some(node =>
-                    node.nodeType === Node.ELEMENT_NODE &&
-                    (node.matches('.oe_button_box') || node.querySelector('.oe_button_box'))
-                ));
-                if (boxAdded) ui.render();
+                if (state.destroyed || !state.initialized || !utils.isTicket()) return;
+                const relevant = records.some(record => {
+                    const target = record.target instanceof Element ? record.target : record.target.parentElement;
+                    if (target?.closest('.oe_button_box')) return true;
+                    return [...record.addedNodes, ...record.removedNodes].some(node =>
+                        node.nodeType === Node.ELEMENT_NODE &&
+                        (node.matches('.oe_button_box, .oe_stat_button') || node.querySelector('.oe_button_box, .oe_stat_button'))
+                    );
+                });
+                if (relevant) ui.scheduleRender();
             });
 
             state.observer.observe(document.body, {
@@ -576,6 +609,8 @@
 
             state.observer?.disconnect();
             state.observer = null;
+            if (state.renderFrame) cancelAnimationFrame(state.renderFrame);
+            state.renderFrame = 0;
             ui.destroy();
 
             return true;
