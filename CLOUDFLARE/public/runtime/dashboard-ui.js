@@ -3671,7 +3671,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 const blocked = !active || Boolean(pending || pendingUser || pendingPermissionBulk.has(userId));
                 const permissionDisabled = blocked || (!isSuperAdmin && forced);
                 const pendingBadge = '';
-                const userEnabled = isSuperAdmin && context.userSettings?.[userId]?.[tool.id] === 'ENABLED';
+                const userEnabled = isSuperAdmin && context.settings?.resolveUserToolState?.(context.userSettings, userId, tool.id) === 'ENABLED';
                 const userEnabledControl = '<div class="yd-permission-control">' + (isSuperAdmin ? '<span class="yd-permission-status-dot ' + (userEnabled ? 'on' : '') + '" title="' + (userEnabled ? 'User Enabled' : 'User Disabled') + '" aria-label="' + (userEnabled ? 'User Enabled' : 'User Disabled') + '"></span>' : '<span class="yd-permission-status-dot" title="Not available for this role"></span>') + '</div>';
                 const permittedControl = '<div class="yd-permission-control">' + (!isSuperAdmin && forced ? '<span class="yd-pill yellow" title="Protected by Forced State">Protected</span>' : '<button type="button" class="yd-switch ' + (granted ? 'on' : '') + (pending?.permissionField === 'granted' || pendingUser ? ' is-loading' : '') + '" data-action="toggle-permission" data-field="granted" data-value="' + String(granted) + '" data-user="' + escapeHTML(userId) + '" data-tool="' + escapeHTML(tool.id) + '" role="switch" aria-checked="' + String(granted) + '" aria-label="Permit ' + escapeHTML(tool.name) + '"' + (permissionDisabled ? ' disabled' : '') + '><span class="yd-switch-knob"></span></button>') + '</div>';
                 const forcedControl = isSuperAdmin
@@ -4922,6 +4922,9 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                         if (nextEnabled) await context.settings.enableTool(toolId);
                         else await context.settings.disableTool(toolId);
                         await context.tools.syncTool(toolId);
+                        if (context.userRole === 'SUPER_ADMIN') {
+                            try { await context.api.refresh(); } catch {}
+                        }
                         try {
                             const toolName = getTools().find(tool => String(tool.id) === String(toolId))?.name || toolId;
                             await appendNetworkActivity({
