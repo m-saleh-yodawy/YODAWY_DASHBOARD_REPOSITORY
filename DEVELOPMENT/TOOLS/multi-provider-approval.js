@@ -72,6 +72,10 @@ const page = PAGE;
     const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
     const normalizeDigits = value => String(value || '').replace(/\D/g, '');
     const normalizeCard = value => String(value || '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const NICE_DEER_PAYERS = Object.freeze({
+        misrhealthcare: Object.freeze({ id: '8', name: 'Misr Healthcare' }),
+        egycare: Object.freeze({ id: '2', name: 'EGYCare' })
+    });
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const storageKey = id => `${KEY_PREFIX}${id}`;
     const authKey = batchId => `${AUTH_PREFIX}${batchId}`;
@@ -169,6 +173,27 @@ const page = PAGE;
         return String(valueNode?.textContent || '').trim().replace(/\s+/g, ' ');
     };
 
+    const getMiniVCNs = (root = getMiniRoot()) => {
+        const values = [];
+        const add = value => {
+            const normalized = normalizeCard(value);
+            if (normalized.length >= 5 && normalized.length <= 14 && !values.includes(normalized)) values.push(normalized);
+        };
+        for (const label of root.querySelectorAll('span.text-gray-600')) {
+            const key = normalize(label.textContent).replace(/:$/, '');
+            if (!/^(?:(?:other|additional)(?:vcn|vsn)s?|(?:vcn|vsn)(?:number)?\d*)$/.test(key)) continue;
+            const row = label.closest('div.flex') || label.parentElement;
+            if (!row) continue;
+            const source = String(row.textContent || '').replace(label.textContent, ' ');
+            for (const match of source.match(/[A-Z0-9][A-Z0-9-]{4,13}/gi) || []) add(match);
+        }
+        for (const input of root.querySelectorAll('input,textarea')) {
+            const key = normalize([input.id, input.name, input.getAttribute('aria-label')].join(' '));
+            if (/vcn|vsn/.test(key)) add(input.value);
+        }
+        return values;
+    };
+
     const getPrescriptionKeys = (root = getMiniRoot()) => {
         const labels = [...root.querySelectorAll('span.text-gray-600')];
         const keyLabels = labels.filter(node => /^prescriptionkey\d*$/.test(normalize(node.textContent).replace(/:$/, '')));
@@ -196,10 +221,8 @@ const page = PAGE;
         const root = getMiniRoot();
         const payer = getMiniValue('Payer', root);
         const secReference = getMiniValue('Sec. Reference', root);
-        const reference = secReference || getMiniValue('Reference', root) || getMiniValue('Partner Card', root);
         if (!payer) throw new Error('Payer was not found in Mini Screens.');
-        const isNextCare = normalize(payer).includes('nextcare');
-        if (isNextCare) {
+        if (normalize(payer).includes('nextcare')) {
             const normalizedCard = normalizeCard(secReference);
             if (!/^[A-Z0-9 -]{8,32}$/i.test(secReference) || normalizedCard.length < 8 || normalizedCard.length > 24) throw new Error('A valid Sec. Reference is required for NextCare PULSE.');
             const prescriptionKeys = getPrescriptionKeys(root);
@@ -215,11 +238,20 @@ const page = PAGE;
                 stage: 'start'
             };
         }
-        if (!/^\d{5,20}$/.test(normalizeDigits(reference))) throw new Error('A valid patient Reference was not found.');
+        const payerConfig = NICE_DEER_PAYERS[normalize(payer)];
+        if (!payerConfig) throw new Error('NiceDeer automation currently supports Misr Health Care and EGY CARE only.');
+        const vcns = getMiniVCNs(root);
+        const reference = ['Reference', 'Partner Card', 'Sec. Reference']
+            .map(label => normalizeDigits(getMiniValue(label, root)))
+            .find(value => /^\d{5,20}$/.test(value)) || '';
+        if (!vcns.length && !reference) throw new Error('No VCN or valid patient Reference was found in Mini Screens.');
         return {
             provider: 'nicedeer',
             payer,
+            payerId: payerConfig.id,
+            payerName: payerConfig.name,
             reference,
+            vcns,
             createdAt: Date.now(),
             updatedAt: Date.now(),
             stage: 'start'
@@ -235,6 +267,14 @@ const page = PAGE;
         const label = [...document.querySelectorAll('.ColumnToRowTablet > label')]
             .find(node => normalize(node.textContent).replace(/:$/, '') === 'cardno');
         return normalizeDigits(label?.parentElement?.querySelector('label.NDClaimIDResult')?.textContent);
+    };
+
+    const getNiceDeerSearchError = () => {
+        const selectors = '.sweet-alert.visible p, .sweet-alert.visible h2, .swal2-container.swal2-shown .swal2-html-container, .toast-message, .toast-body, .alert-danger, .validation-summary-errors';
+        return [...document.querySelectorAll(selectors)]
+            .filter(node => node.offsetParent !== null)
+            .map(node => String(node.textContent || '').trim().replace(/\s+/g, ' '))
+            .find(value => value.length > 2) || '';
     };
 
     const runNiceDeer = async () => {
@@ -271,13 +311,17 @@ const page = PAGE;
         try {
             if (pending.stage === 'submitted') {
                 const expected = normalizeDigits(pending.reference);
-                const matched = await waitFor(() => {
+                const result = await waitFor(() => {
                     const actual = getNiceDeerSearchResultCard();
-                    return actual && actual === expected ? actual : null;
+                    if (actual) return { card: actual };
+                    const error = getNiceDeerSearchError();
+                    return error ? { error } : null;
                 }, 25000, 300).catch(() => null);
                 await gmDelete();
-                if (!matched) throw new Error('Search completed, but the beneficiary Card Number could not be verified. The page was left unchanged.');
-                await toast(`Patient found successfully.\nPayer: ${pending.payer}\nCard No: ${matched}\n\nSelect the required Pre-Approval manually.`, 'success');
+                if (result?.error) throw new Error(`NiceDeer rejected ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}: ${result.error}`);
+                if (!result?.card) throw new Error('Search completed, but no beneficiary Card Number or provider result was detected.');
+                if (expected && result.card !== expected) throw new Error(`The returned Card Number ${result.card} does not match Mini Screens Reference ${expected}. The page was left unchanged.`);
+                await toast(`Patient found successfully.\nPayer: ${pending.payerName || pending.payer}\nSearch: ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}\nCard No: ${result.card}\n\nSelect the required Pre-Approval manually.`, 'success');
                 return;
             }
             const form = document.querySelector('#searchForm');
@@ -286,25 +330,25 @@ const page = PAGE;
             const beneficiaryId = form?.querySelector('#BeneficiaryId[name="BeneficiaryId"]');
             const vcn = form?.querySelector('#VCN[name="VCN"]');
             if (!form || !payerSelect || !searchCode) throw new Error('Original NiceDeer search form was not found.');
-            const payerKey = normalize(pending.payer);
-            const options = [...payerSelect.options].filter(option => option.value);
-            let payerOption = options.find(option => normalize(option.textContent) === payerKey);
-            if (!payerOption) {
-                const matches = options.filter(option => normalize(option.textContent).includes(payerKey) || payerKey.includes(normalize(option.textContent)));
-                if (matches.length === 1) payerOption = matches[0];
-            }
-            if (!payerOption) throw new Error(`Payer not found: ${pending.payer}`);
-            payerSelect.value = payerOption.value;
-            searchCode.value = pending.reference;
-            if (beneficiaryId) beneficiaryId.value = '';
-            if (vcn) {
-                vcn.value = '';
-                vcn.disabled = false;
+            const payerOption = options.find(option => option.value === String(pending.payerId));
+            if (!payerOption || normalize(payerOption.textContent) !== normalize(pending.payerName)) throw new Error(`NiceDeer Payer ID ${pending.payerId} does not match ${pending.payerName || pending.payer}.`);
+            await setValue(payerSelect, pending.payerId);
+            if (beneficiaryId) await setValue(beneficiaryId, '');
+            if (pending.vcn) {
+                if (!vcn) throw new Error('NiceDeer VCN field was not found.');
+                await setValue(searchCode, '');
+                await setValue(vcn, pending.vcn);
+            } else {
+                if (!pending.reference) throw new Error('No valid Mini Screens Reference is available for NiceDeer search.');
+                if (vcn) await setValue(vcn, '');
+                await setValue(searchCode, pending.reference);
             }
             form.method = 'post';
             form.action = NICE_SEARCH;
-            await updatePending({ stage: 'submitted' });
-            await toast(`Searching ${payerOption.textContent.trim()} | ${pending.reference}`);
+            await updatePending({ stage: 'submitted', searchMode: pending.vcn ? 'vcn' : 'reference' });
+            await toast(pending.vcn
+                ? `Searching ${payerOption.textContent.trim()} | VCN: ${pending.vcn}`
+                : `Searching ${payerOption.textContent.trim()} | Reference: ${pending.reference}`);
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
             if (destroyed) return;
@@ -548,10 +592,11 @@ const page = PAGE;
     let connecting = false;
     let selectedProvider = '';
     let selectedPkCount = 0;
+    let selectedVcnCount = 0;
 
     const buttonText = provider => provider === 'nextcare'
         ? `OPEN NEXTCARE PULSE APPROVAL${selectedPkCount > 1 ? ` (${selectedPkCount} PKS)` : ''}`
-        : provider === 'nicedeer' ? 'OPEN NICE DEER APPROVAL' : 'OPEN PROVIDER APPROVAL';
+        : provider === 'nicedeer' ? `OPEN NICE DEER APPROVAL${selectedVcnCount > 1 ? ` (${selectedVcnCount} VCNS)` : ''}` : 'OPEN PROVIDER APPROVAL';
 
     const setButtonState = (loading, provider = selectedProvider) => {
         if (destroyed) return;
@@ -581,7 +626,11 @@ const page = PAGE;
                     prescriptionIndex: index + 1,
                     totalPrescriptions: task.prescriptionKeys.length
                 }))
-                : [task];
+                : task.provider === 'nicedeer'
+                    ? task.vcns.length
+                        ? task.vcns.map((vcn, index) => ({ ...task, vcn, vcnIndex: index + 1, totalVCNs: task.vcns.length }))
+                        : [{ ...task, vcn: '', vcnIndex: 1, totalVCNs: 1 }]
+                    : [task];
 
             for (const item of tasks) {
                 const sessionId = randomId();
@@ -596,6 +645,7 @@ const page = PAGE;
 
             connecting = true;
             selectedPkCount = task.provider === 'nextcare' ? task.prescriptionKeys.length : 0;
+            selectedVcnCount = task.provider === 'nicedeer' ? task.vcns.length : 0;
             setButtonState(true, task.provider);
             await Promise.all(opened.map(async entry => {
                 await gmSet(entry.item, entry.sessionId);
@@ -607,7 +657,9 @@ const page = PAGE;
 
             await toast(task.provider === 'nextcare'
                 ? `Opened ${opened.length} NextCare PULSE page${opened.length === 1 ? '' : 's'}.\nCard: ${task.cardNumber}\nPKs: ${task.prescriptionKeys.join(', ')}\nLog in once; the other tabs will continue automatically.`
-                : `Connecting to NiceDeer.\nPayer: ${task.payer}\nReference: ${task.reference}`,
+                : task.vcns.length
+                    ? `Opened ${opened.length} NiceDeer search page${opened.length === 1 ? '' : 's'}.\nPayer: ${task.payerName}\nUnique VCNs: ${task.vcns.join(', ')}`
+                    : `Opened one NiceDeer search page.\nPayer: ${task.payerName}\nReference: ${task.reference}`,
             'success');
         } catch (error) {
             opened.forEach(entry => { try { if (!entry.target.closed) entry.target.close(); } catch {} });
