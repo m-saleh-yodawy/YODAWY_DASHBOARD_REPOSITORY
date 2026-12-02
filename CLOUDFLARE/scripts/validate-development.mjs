@@ -189,6 +189,29 @@ if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-wid
 if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.includes("nativeCount > 0") || !confirmationSource.includes("rect.width > 0")) failures.push("Confirmation Type: visible Odoo statistics toolbar selection is missing.");
 if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
+const developmentPreparationSource = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
+
+const productionDeploymentPath = path.join(repoRoot, ".github", "workflows", "sync-tools-to-cloudflare.yml");
+const productionDeploymentSource = await fs.readFile(productionDeploymentPath, "utf8");
+const developmentProjectPath = path.join(repoRoot, "DEVELOPMENT", "PROJECTS", "yodawy-multi-provider-approval.user.js");
+const developmentProjectSource = await fs.readFile(developmentProjectPath, "utf8").catch(() => "");
+const developmentDeploymentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");
+if (!developmentProjectSource.startsWith("// ==UserScript==")) failures.push("Multi Provider Approval must remain a standalone Tampermonkey project.");
+for (const metadata of ["// @name         Yodawy - Multi Provider Approval", "// @version      1", "// @author       Mohamed Saleh", "// @match        https://mini-screens.yodawy.com/approval-task-view/*", "// @match        https://nicedeer.net/*", "// @match        https://pulse-egp.nextcarehealth.com/*"]) if (!developmentProjectSource.includes(metadata)) failures.push("Multi Provider Approval project metadata is missing: " + metadata);
+if (!developmentProjectSource.includes("const mountDashboardButton =") || !developmentProjectSource.includes("#nav-wrapper") || !developmentProjectSource.includes("yd-mini-dashboard-link")) failures.push("Mini Screens Dashboard button is missing from Multi Provider Approval.");
+if (!developmentProjectSource.includes("const DASHBOARD_URL = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev'")) failures.push("Multi Provider Approval must point to Production URL in canonical source so the DEV build can rewrite it safely.");
+if (!developmentPreparationSource.includes('"DEVELOPMENT", "PROJECTS"') || !developmentPreparationSource.includes("yodawy-multi-provider-approval.user.js")) failures.push("DEV build does not copy the standalone project into its isolated assets.");
+if (!developmentDeploymentWorkflow.includes('"DEVELOPMENT/**"')) failures.push("DEV project changes do not trigger a Development deployment.");
+if (productionDeploymentSource.includes("DEVELOPMENT/PROJECTS") || productionDeploymentSource.includes("yodawy-multi-provider-approval.user.js")) failures.push("Development-only Multi Provider Approval is referenced by the Production deployment pipeline.");
+if (!developmentPreparationSource.includes("databaseId.toLowerCase() === productionDatabaseId.toLowerCase()")) failures.push("DEV preparation does not reject the Production D1 database ID.");
+if (!developmentPreparationSource.includes("yd-dev:'+key") || !developmentPreparationSource.includes("__YD_DEV_CLOUD_LOADER__") || !developmentPreparationSource.includes("__YD_CLOUD_LOADER__")) failures.push("DEV Loader does not isolate Tampermonkey session storage and mutually exclude Production.");
+if (!cloudBootstrapSource.includes("installDevelopmentMutationGuard") || !cloudBootstrapSource.includes("DEV_ODOO_MUTATION_BLOCKED") || !cloudBootstrapSource.includes("DEV_ODOO_ACTION_BLOCKED")) failures.push("DEV runtime does not block direct Odoo writes and action calls.");
+if (!cloudBootstrapSource.includes("isolateStorage('localStorage'") || !cloudBootstrapSource.includes("isolateStorage('sessionStorage'")) failures.push("DEV runtime does not isolate Odoo localStorage and sessionStorage.");
+if (!cloudBootstrapSource.includes("safeMethods.has(rpcMethod)") || !cloudBootstrapSource.includes("DEV_EXTERNAL_MUTATION_BLOCKED")) failures.push("DEV runtime mutation allowlist or external Portal protection is missing.");
+if (/^\s{2}push:/m.test(productionDeploymentSource)) failures.push("Production deployment must not run automatically on push.");
+if (!productionDeploymentSource.includes("confirm_production") || !productionDeploymentSource.includes("github.event.inputs.confirm_production == 'YES'")) failures.push("Production deployment does not require an explicit dispatch confirmation.");
+if (!productionDeploymentSource.includes("environment: production") || !productionDeploymentSource.includes('if [ -z "$CLOUDFLARE_D1_API_TOKEN" ]')) failures.push("Production deployment must require its protected environment and D1 credentials.");
+if (await fs.access(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-worker.yml")).then(() => true).catch(() => false)) failures.push("The duplicate Production deployment workflow is still present.");
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

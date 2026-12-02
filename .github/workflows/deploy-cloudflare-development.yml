@@ -10,6 +10,7 @@ on:
       - "ENGINES/**"
       - "TOOLS/**"
       - "LEGACY/**"
+      - "DEVELOPMENT/**"
       - ".github/workflows/deploy-cloudflare-development.yml"
       - ".github/workflows/development-checks.yml"
   workflow_dispatch:
@@ -126,6 +127,13 @@ jobs:
           printf '%s' "$loader" | grep -Fq '// @match        https://odoo.yodawy.com/*'
           printf '%s' "$loader" | grep -Fq '// @match        https://portal.yodawy.com/*'
           if printf '%s' "$loader" | grep -Fq '// @match        *://*/*'; then echo "::error::Wildcard Loader match is not allowed."; exit 1; fi
+          project="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-multi-provider-approval.user.js")"
+          printf '%s' "$project" | grep -Fq '// @name         Yodawy - Multi Provider Approval'
+          printf '%s' "$project" | grep -Fq "// @downloadURL   $CLOUDFLARE_DEV_WORKER_URL/yodawy-multi-provider-approval.user.js"
+          printf '%s' "$project" | grep -Fq "// @updateURL     $CLOUDFLARE_DEV_WORKER_URL/yodawy-multi-provider-approval.user.js"
+          printf '%s' "$project" | grep -Fq 'yd-mini-dashboard-link'
+          printf '%s' "$project" | grep -Fq "const DASHBOARD_URL = '$CLOUDFLARE_DEV_WORKER_URL'"
+          if printf '%s' "$project" | grep -Fq 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev'; then echo "::error::DEV project contains a Production Worker URL."; exit 1; fi
           for origin in https://odoo.yodawy.com https://portal.yodawy.com; do
             preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
             printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Preflight CORS missing for $origin."; exit 1; }

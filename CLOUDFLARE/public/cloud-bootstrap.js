@@ -92,6 +92,109 @@ return (async function (PAGE, STORE) {
     });
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
+    const ENVIRONMENT = new URL(API).hostname.startsWith('yodawy-dashboard-dev.') ? 'DEVELOPMENT' : 'PRODUCTION';
+    const installDevelopmentMutationGuard = () => {
+        if (PAGE.__YD_DEV_MUTATION_GUARD__) return;
+        const safeMethods = new Set(['search', 'search_read', 'read', 'web_read', 'web_search_read', 'web_read_group', 'read_group', 'fields_get', 'name_search', 'default_get', 'check_access_rights', 'check_access_rule', 'has_group', 'get_views', 'get_view', 'load_views', 'search_count', 'search_panel_select_range', 'search_panel_select_multi_range', 'message_fetch', 'get_activity_data']);
+        const externalHosts = new Set(['portal.yodawy.com', 'chronicapi.yodawy.com', 'aws.yodawy.com']);
+        const blockReason = (url, method, body) => {
+            let target;
+            try { target = new URL(url, PAGE.location.href); } catch { return ''; }
+            const verb = String(method || 'GET').toUpperCase();
+            if (['GET', 'HEAD', 'OPTIONS'].includes(verb)) return '';
+            if (externalHosts.has(target.hostname)) return 'DEV_EXTERNAL_MUTATION_BLOCKED';
+            if (target.origin !== PAGE.location.origin) return '';
+            if (/\/web\/dataset\/call_button(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_ACTION_BLOCKED';
+            if (/\/web\/binary\/(?:upload_attachment|saveas_ajax)(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_UPLOAD_BLOCKED';
+            if (/\/web\/dataset\/call_kw(?:\/|$)/.test(target.pathname)) {
+                let payload = body;
+                if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
+                const routeMethod = target.pathname.match(/\/call_kw\/[^/]+\/([^/]+)$/)?.[1] || '';
+                const rpcMethod = String(payload?.params?.method || routeMethod).toLowerCase();
+                if (!safeMethods.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED';
+            }
+            return '';
+        };
+        const blockedBody = reason => JSON.stringify({ error: { code: 403, message: reason, data: { message: 'Development safety mode blocked a live Odoo or Portal mutation.' } } });
+        const originalFetch = PAGE.fetch.bind(PAGE);
+        PAGE.fetch = async (input, init = {}) => {
+            const url = typeof input === 'string' ? input : input?.url || String(input);
+            const method = init.method || input?.method || 'GET';
+            let body = init.body;
+            if (body === undefined && typeof input?.clone === 'function') {
+                try { body = await input.clone().text(); } catch {}
+            }
+            const reason = blockReason(url, method, body);
+            if (reason) return new PAGE.Response(blockedBody(reason), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+            return originalFetch(input, init);
+        };
+        const xhr = PAGE.XMLHttpRequest?.prototype;
+        if (!xhr || typeof xhr.open !== 'function' || typeof xhr.send !== 'function') throw new Error('DEV_MUTATION_GUARD_XHR_UNAVAILABLE');
+        if (!xhr.__ydDevGuardInstalled) {
+            const originalOpen = xhr.open;
+            const originalSend = xhr.send;
+            xhr.open = function (method, url) {
+                this.__ydDevRequest = { method, url };
+                return originalOpen.apply(this, arguments);
+            };
+            xhr.send = function (body) {
+                const request = this.__ydDevRequest;
+                const reason = request ? blockReason(request.url, request.method, body) : '';
+                if (!reason) return originalSend.apply(this, arguments);
+                const responseText = blockedBody(reason);
+                const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: () => value }); } catch {} };
+                setValue('readyState', 4);
+                setValue('status', 403);
+                setValue('statusText', 'Forbidden');
+                setValue('responseText', responseText);
+                setValue('response', responseText);
+                PAGE.queueMicrotask(() => {
+                    try { this.dispatchEvent(new PAGE.Event('readystatechange')); } catch {}
+                    try { this.dispatchEvent(new PAGE.Event('error')); } catch {}
+                    try { this.dispatchEvent(new PAGE.Event('loadend')); } catch {}
+                });
+                return undefined;
+            };
+            Object.defineProperty(xhr, '__ydDevGuardInstalled', { value: true });
+        }
+        const isolateStorage = (name, prefix) => {
+            const storage = PAGE[name];
+            if (!storage) throw new Error('DEV_STORAGE_UNAVAILABLE_' + name);
+            const keys = () => {
+                const result = [];
+                for (let index = 0; index < storage.length; index++) {
+                    const key = storage.key(index);
+                    if (key?.startsWith(prefix)) result.push(key.slice(prefix.length));
+                }
+                return result;
+            };
+            const proxy = new Proxy(storage, {
+                get(target, property) {
+                    if (property === 'length') return keys().length;
+                    if (property === 'key') return index => keys()[Number(index)] ?? null;
+                    if (property === 'getItem') return key => target.getItem(prefix + String(key));
+                    if (property === 'setItem') return (key, value) => target.setItem(prefix + String(key), String(value));
+                    if (property === 'removeItem') return key => target.removeItem(prefix + String(key));
+                    if (property === 'clear') return () => keys().forEach(key => target.removeItem(prefix + key));
+                    const value = Reflect.get(target, property, target);
+                    return typeof value === 'function' ? value.bind(target) : value;
+                },
+                set(target, property, value) {
+                    if (typeof property === 'string') { target.setItem(prefix + property, String(value)); return true; }
+                    return Reflect.set(target, property, value, target);
+                },
+                deleteProperty(target, property) {
+                    if (typeof property === 'string') { target.removeItem(prefix + property); return true; }
+                    return Reflect.deleteProperty(target, property);
+                }
+            });
+            Object.defineProperty(PAGE, name, { configurable: true, value: proxy });
+        };
+        isolateStorage('localStorage', '__YD_DEV__:local:');
+        isolateStorage('sessionStorage', '__YD_DEV__:session:');
+        PAGE.__YD_DEV_MUTATION_GUARD__ = true;
+    };
+    if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
     const ASSET_VERSION = '20261201-page-context-fetch-v33';
     const installToolBoxSizing = () => {
