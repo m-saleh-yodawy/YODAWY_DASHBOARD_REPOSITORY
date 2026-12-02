@@ -58,6 +58,7 @@ const dashboardSourceForSettings = await fs.readFile(path.join(cloudflareRoot, "
 const noItemsSource = await fs.readFile(path.join(toolsRoot, "no-items-automation.js"), "utf8");
 if (!settingsEngineSource.includes("const enqueueMutation") || !settingsEngineSource.includes("const mergeSettings") || !settingsEngineSource.includes("const resolveUserToolState")) failures.push("Personal settings engine is missing serialized updates or shared User Enabled state resolution.");
 if (!dashboardSourceForSettings.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("User Permissions does not use the same default-state resolver as the personal settings engine.");
+if (!dashboardSourceForSettings.includes("userToolSettings[tool.id]") || !dashboardSourceForSettings.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("User Permissions does not preserve User Enabled state during live UI updates or legacy engine sessions.");
 if (!dashboardSourceForSettings.includes("await context.api.refresh();")) failures.push("SUPER ADMIN User Enabled status is not refreshed after personal tool updates.");
 const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
 if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation does not guarantee cleanup of its running state after errors.");
