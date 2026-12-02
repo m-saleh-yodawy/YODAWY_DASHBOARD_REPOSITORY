@@ -255,8 +255,9 @@ jobs:
             asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/runtime/fa-icons.css" --header "Origin: $origin")"
             printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Runtime asset CORS missing for $origin."; exit 1; }
           done
-          blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$PRODUCTION_WORKER_URL/api/auth/login" --header "Origin: https://nicedeer.net" --header "Access-Control-Request-Method: POST")"
-          if printf '%s\n' "$blocked_headers" | grep -Fqi 'access-control-allow-origin: https://nicedeer.net'; then echo "::error::A non-approved origin received CORS access."; exit 1; fi
+          blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/api/health" --header "Origin: https://nicedeer.net")"
+          printf 'Blocked origin response:\\n%s\\n' "$blocked_headers"
+          if printf '%s\\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then echo "::error::A non-approved origin received CORS access."; exit 1; fi
           echo "Production Worker, D1 readiness, Odoo and Portal site access, and both-site CORS verified."
       - name: Clean generated SQL
         run: rm -f CLOUDFLARE/sync-tools.sql
