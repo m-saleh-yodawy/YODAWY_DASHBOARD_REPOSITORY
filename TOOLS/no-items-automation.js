@@ -1190,39 +1190,38 @@ const run=async()=>{
     confirmToggle.disabled=true;
 
     panel.classList.add('open');
-
     updateStats();
 
-    if(!isListView()){
-        setStatus('OPEN LIST VIEW OR TICKET');
-        finish();
-        return;
+    try{
+        if(!isListView()){
+            setStatus('OPEN LIST VIEW OR TICKET');
+            return;
+        }
+
+        const tickets=getVisibleTickets();
+        state.total=tickets.length;
+        updateStats();
+
+        if(!tickets.length){
+            setStatus('NO TICKETS');
+            return;
+        }
+
+        setStatus(`FETCHING ${tickets.length} TICKETS`);
+        const targets=await runListAutomation(tickets);
+        if(state.destroyed)return;
+
+        setStatus(
+            state.confirm
+                ?`DONE • ${targets.length} NO ITEMS • CONFIRMED`
+                :`DONE • ${targets.length} NO ITEMS • LOGGED ONLY`
+        );
+        downloadExcelReport();
+    }catch(error){
+        if(!state.destroyed)setStatus('AUTOMATION FAILED • '+String(error?.message||error||'Unknown error').slice(0,180));
+    }finally{
+        if(!state.destroyed)finish();
     }
-
-    const tickets=getVisibleTickets();
-
-    state.total=tickets.length;
-    updateStats();
-
-    if(!tickets.length){
-        setStatus('NO TICKETS');
-        finish();
-        return;
-    }
-
-    setStatus(`FETCHING ${tickets.length} TICKETS`);
-
-    const targets=await runListAutomation(tickets);
-    if(state.destroyed)return;
-
-    setStatus(
-        state.confirm
-            ?`DONE • ${targets.length} NO ITEMS • CONFIRMED`
-            :`DONE • ${targets.length} NO ITEMS • LOGGED ONLY`
-    );
-
-    downloadExcelReport();
-    finish();
 };
 
 const registry=window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
