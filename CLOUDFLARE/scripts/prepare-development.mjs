@@ -29,6 +29,8 @@ if (validation.status !== 0) throw new Error((validation.stderr || validation.st
 await fs.rm(buildRoot, { recursive: true, force: true });
 await fs.mkdir(publicRoot, { recursive: true });
 await fs.cp(path.join(cloudflareRoot, "public"), publicRoot, { recursive: true });
+const developmentProjectPath = path.join(repoRoot, "DEVELOPMENT", "PROJECTS", "yodawy-multi-provider-approval.user.js");
+await fs.copyFile(developmentProjectPath, path.join(publicRoot, "yodawy-multi-provider-approval.user.js"));
 const devSiteAccessPath = path.join(publicRoot, "site-access.json");
 const devSiteAccess = JSON.parse(await fs.readFile(devSiteAccessPath, "utf8"));
 const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
@@ -145,6 +147,9 @@ const patchAssets = async directory => {
 };
 await patchAssets(publicRoot);
 
+const providerApprovalProject = await fs.readFile(path.join(publicRoot, "yodawy-multi-provider-approval.user.js"), "utf8");
+if (!providerApprovalProject.includes("Yodawy - Multi Provider Approval") || !providerApprovalProject.includes(workerUrl + "/yodawy-multi-provider-approval.user.js") || !providerApprovalProject.includes("const DASHBOARD_URL = '" + workerUrl + "'") || providerApprovalProject.includes(productionUrl)) throw new Error("The DEV Multi Provider Approval project was not isolated correctly.");
+
 for (const relative of ["runtime-config.js", "cloud-bootstrap.js"]) {
   const target = path.join(publicRoot, relative);
   const source = await fs.readFile(target, "utf8");
@@ -225,3 +230,4 @@ process.stdout.write("DEV D1: yodawy-dashboard-dev (" + databaseId + ")\n");
 process.stdout.write("Allowed sites: https://odoo.yodawy.com, https://portal.yodawy.com\n");
 process.stdout.write("Production URL rewrites: " + replacements + "\n");
 process.stdout.write("DEV userscript: " + workerUrl + "/yodawy-dev-loader.user.js\n");
+process.stdout.write("DEV Multi Provider Approval: " + workerUrl + "/yodawy-multi-provider-approval.user.js\n");

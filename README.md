@@ -21,6 +21,13 @@ Single source repository for the YODAWY Dashboard, Cloudflare Worker, isolated D
 - The DEV Worker separately rejects Portal mutation operations unless its explicit external-mutation setting is deliberately changed.
 - DEV and Production users, sessions, portal accounts, insurance credentials, and D1 records are not synchronized.
 
+## Development-only projects
+
+- `DEVELOPMENT/PROJECTS/` stores standalone development userscripts that require Tampermonkey grants and must not be loaded through the regular page-context tool manager.
+- `yodawy-multi-provider-approval.user.js` is copied only into the DEV Worker build at `/yodawy-multi-provider-approval.user.js`.
+- The project adds a Dashboard link beside the signed-in Mini Screens username. Its Dashboard URL is rewritten to DEV during the DEV build, and Production deployment does not package this project.
+- Install or update the DEV userscript from `https://yodawy-dashboard-dev.m-saleh-yodawy.workers.dev/yodawy-multi-provider-approval.user.js`.
+
 ## Production release
 
 - Production deployment is manual only. There is no automatic Production deployment on push or merge to `main`.

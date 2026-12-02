@@ -193,6 +193,16 @@ const developmentPreparationSource = await fs.readFile(path.join(cloudflareRoot,
 
 const productionDeploymentPath = path.join(repoRoot, ".github", "workflows", "sync-tools-to-cloudflare.yml");
 const productionDeploymentSource = await fs.readFile(productionDeploymentPath, "utf8");
+const developmentProjectPath = path.join(repoRoot, "DEVELOPMENT", "PROJECTS", "yodawy-multi-provider-approval.user.js");
+const developmentProjectSource = await fs.readFile(developmentProjectPath, "utf8").catch(() => "");
+const developmentDeploymentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");
+if (!developmentProjectSource.startsWith("// ==UserScript==")) failures.push("Multi Provider Approval must remain a standalone Tampermonkey project.");
+for (const metadata of ["// @name         Yodawy - Multi Provider Approval", "// @version      1", "// @author       Mohamed Saleh", "// @match        https://mini-screens.yodawy.com/approval-task-view/*", "// @match        https://nicedeer.net/*", "// @match        https://pulse-egp.nextcarehealth.com/*"]) if (!developmentProjectSource.includes(metadata)) failures.push("Multi Provider Approval project metadata is missing: " + metadata);
+if (!developmentProjectSource.includes("const mountDashboardButton =") || !developmentProjectSource.includes("#nav-wrapper") || !developmentProjectSource.includes("yd-mini-dashboard-link")) failures.push("Mini Screens Dashboard button is missing from Multi Provider Approval.");
+if (!developmentProjectSource.includes("const DASHBOARD_URL = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev'")) failures.push("Multi Provider Approval must point to Production URL in canonical source so the DEV build can rewrite it safely.");
+if (!developmentPreparationSource.includes('"DEVELOPMENT", "PROJECTS"') || !developmentPreparationSource.includes("yodawy-multi-provider-approval.user.js")) failures.push("DEV build does not copy the standalone project into its isolated assets.");
+if (!developmentDeploymentWorkflow.includes('"DEVELOPMENT/**"')) failures.push("DEV project changes do not trigger a Development deployment.");
+if (productionDeploymentSource.includes("DEVELOPMENT/PROJECTS") || productionDeploymentSource.includes("yodawy-multi-provider-approval.user.js")) failures.push("Development-only Multi Provider Approval is referenced by the Production deployment pipeline.");
 if (!developmentPreparationSource.includes("databaseId.toLowerCase() === productionDatabaseId.toLowerCase()")) failures.push("DEV preparation does not reject the Production D1 database ID.");
 if (!developmentPreparationSource.includes("yd-dev:'+key") || !developmentPreparationSource.includes("__YD_DEV_CLOUD_LOADER__") || !developmentPreparationSource.includes("__YD_CLOUD_LOADER__")) failures.push("DEV Loader does not isolate Tampermonkey session storage and mutually exclude Production.");
 if (!cloudBootstrapSource.includes("installDevelopmentMutationGuard") || !cloudBootstrapSource.includes("DEV_ODOO_MUTATION_BLOCKED") || !cloudBootstrapSource.includes("DEV_ODOO_ACTION_BLOCKED")) failures.push("DEV runtime does not block direct Odoo writes and action calls.");
