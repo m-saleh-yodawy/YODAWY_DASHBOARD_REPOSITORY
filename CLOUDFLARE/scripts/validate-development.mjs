@@ -92,7 +92,6 @@ for (const [toolId, file, marker] of [
 }
 const workerSource = await fs.readFile(path.join(cloudflareRoot, "src", "index.js"), "utf8");
 if (workerSource.includes("TOOL_ICON_FALLBACKS")) failures.push("Worker contains a duplicate tool icon map.");
-if (!workerSource.includes('env.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? ["https://mini-screens.yodawy.com", "https://nicedeer.net"] : []')) failures.push("MiniScreens and NiceDeer CORS must be enabled only for the DEVELOPMENT Worker.");
 
 const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8");
 const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
@@ -126,11 +125,11 @@ const siteAccess = JSON.parse(await fs.readFile(path.join(cloudflareRoot, "publi
 const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
 const actualHosts = (siteAccess.sites || []).map(site => site.host).sort();
 if (siteAccess.enabled !== true || JSON.stringify(actualHosts) !== JSON.stringify([...expectedHosts].sort()) || siteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) failures.push("Site access must contain only enabled Odoo and Portal hosts.");
-const loaderMatches = loaderSource.split(/\\r?\\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
-if (JSON.stringify(loaderMatches) !== JSON.stringify(["https://odoo.yodawy.com/*", "https://portal.yodawy.com/*"])) failures.push("Loader must match Odoo and Portal only.");
-if (/mini-screens|nicedeer\\.net|i-care\\.globemedegypt/.test(developmentPreparation + cloudBootstrapSource)) failures.push("DEV runtime still contains a third-party site integration.");
+const loaderMatches = loaderSource.split("\n").map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+if (loaderMatches.length !== 2 || !loaderMatches.includes("https://odoo.yodawy.com/*") || !loaderMatches.includes("https://portal.yodawy.com/*")) failures.push("Loader must match Odoo and Portal only.");
+if (["mini-screens.yodawy.com", "nicedeer.net", "i-care.globemedegypt.com"].some(host => developmentPreparation.includes(host) || cloudBootstrapSource.includes(host))) failures.push("DEV runtime still contains a third-party site integration.");
 if (!developmentPreparation.includes('const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"]')) failures.push("DEV preparation does not validate the two approved hosts.");
-if (!developmentWorkflow.includes("Origin: https://odoo.yodawy.com") || !developmentWorkflow.includes("Origin: https://portal.yodawy.com") || !developmentWorkflow.includes("https://nicedeer.net")) failures.push("DEV deployment must verify both approved CORS origins and reject other origins.");
+if (!developmentWorkflow.includes("https://odoo.yodawy.com") || !developmentWorkflow.includes("https://portal.yodawy.com") || !developmentWorkflow.includes("https://nicedeer.net") || !developmentWorkflow.includes("blocked_headers")) failures.push("DEV deployment must verify both approved CORS origins and reject other origins.");
 if (workerSource.includes("mini-screens.yodawy.com") || workerSource.includes("nicedeer.net") || workerSource.includes("i-care.globemedegypt.com") || workerSource.includes("ALLOWED_ORIGINS")) failures.push("Worker CORS or site access contains a third-party host.");
 if (!workerSource.includes('new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com"])') || !workerSource.includes("SITE_HOST_SET")) failures.push("Worker host allowlist is not restricted to Odoo and Portal.");
 if (["TOOL-007", "TOOL-021", "TOOL-022"].some(id => manifest.tools.find(tool => tool.id === id)?.enabled !== false)) failures.push("Tools targeting sites outside Odoo and Portal must be disabled.");
