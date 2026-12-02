@@ -99,6 +99,50 @@ jobs:
             if (syntax.status !== 0) failures.push(file + ": JavaScript syntax check failed: " + (syntax.stderr || syntax.stdout).trim());
           }
 
+          const legacyFile = path.resolve("LEGACY/portal-tool-old.js");
+          if (!fs.existsSync(legacyFile)) {
+            failures.push("TOOL-017: legacy source file is missing.");
+          } else {
+            const source = fs.readFileSync(legacyFile, "utf8");
+            const lines = source.split(/\r?\n/).map(line => line.trim());
+            const metadata = tag => {
+              const line = lines.find(item => item.startsWith("// @" + tag + " "));
+              return line ? line.slice(("// @" + tag).length).trim() : "";
+            };
+            const matches = lines.filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+            const expected = ["https://odoo.yodawy.com/*", "https://portal.yodawy.com/*"];
+            if (metadata("name") !== "PORTAL TOOL OLD") failures.push("TOOL-017: @name does not match.");
+            if (metadata("version") !== "1") failures.push("TOOL-017: @version must be 1.");
+            if (metadata("author") !== "Mohamed Saleh") failures.push("TOOL-017: @author does not match.");
+            if (source.includes("TOOL-017") === false || !source.includes("registry[TOOL_ID]")) failures.push("TOOL-017: identity or registry is missing.");
+            if (!/destroy\s*\(/.test(source) && !/destroy\s*:/.test(source)) failures.push("TOOL-017: destroy lifecycle is missing.");
+            if (JSON.stringify(matches) !== JSON.stringify(expected)) failures.push("TOOL-017: only Odoo and Portal matches are allowed.");
+            const syntax = spawnSync(process.execPath, ["--check", legacyFile], { encoding: "utf8" });
+            if (syntax.status !== 0) failures.push("TOOL-017: JavaScript syntax check failed: " + (syntax.stderr || syntax.stdout).trim());
+          }
+
+          for (const file of [
+            "CLOUDFLARE/public/runtime/core-settings-engine.js",
+            "CLOUDFLARE/public/runtime/dashboard-ui.js",
+            "TOOLS/no-items-automation.js",
+            "CLOUDFLARE/scripts/test-user-settings.mjs"
+          ]) {
+            const syntax = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+            if (syntax.status !== 0) failures.push(file + ": JavaScript syntax check failed: " + (syntax.stderr || syntax.stdout).trim());
+          }
+
+          const settingsEngine = fs.readFileSync("CLOUDFLARE/public/runtime/core-settings-engine.js", "utf8");
+          const dashboardUI = fs.readFileSync("CLOUDFLARE/public/runtime/dashboard-ui.js", "utf8");
+          const noItemsSource = fs.readFileSync("TOOLS/no-items-automation.js", "utf8");
+          if (!settingsEngine.includes("const enqueueMutation") || !settingsEngine.includes("const mergeSettings") || !settingsEngine.includes("const resolveUserToolState")) failures.push("USER ENABLED: settings mutation queue or shared state resolver is missing.");
+          if (!dashboardUI.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("USER ENABLED: dashboard permissions view does not use the settings resolver.");
+          if (!dashboardUI.includes("await context.api.refresh();")) failures.push("USER ENABLED: SUPER ADMIN tool changes do not refresh the displayed user settings.");
+          const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
+          if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation: the run state is not safely finalized after errors.");
+
+          const settingsTests = spawnSync(process.execPath, ["CLOUDFLARE/scripts/test-user-settings.mjs"], { encoding: "utf8" });
+          if (settingsTests.status !== 0) failures.push("USER ENABLED regression tests failed: " + (settingsTests.stderr || settingsTests.stdout || "Unknown test failure").trim());
+
           if (failures.length) {
             for (const failure of failures) console.error("::error::" + failure);
             process.exit(1);
