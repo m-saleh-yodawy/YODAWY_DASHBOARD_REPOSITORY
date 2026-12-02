@@ -62,9 +62,12 @@ function cleanFloat(value){
 function floatRound(value,precisionRounding){
     const clean=cleanFloat(value);
     const prec=Number(precisionRounding||0);
-    if(!(prec>0)||prec>=1)return clean;
+    if(!(prec>0))return clean;
     const inv=1/prec;
-    if(Number.isFinite(inv))return cleanFloat(Math.round(clean*inv)/inv);
+    if(Number.isFinite(inv)&&Math.abs(inv-Math.round(inv))<1e-9){
+        const roundedInv=Math.round(inv);
+        return cleanFloat(Math.round(clean*roundedInv)/roundedInv);
+    }
     return cleanFloat(Math.round(clean/prec)*prec);
 }
 
@@ -97,6 +100,27 @@ async function rpc(model,method,kwargs={},signal=requestController.signal,args=[
     return d.result;
 }
 
+async function searchReadAll(model,domain,fields,{order='',pageSize=500,signal=requestController.signal,context=null}={}){
+    const countKw=context?{context}:{};
+    const totalRaw=await rpc(model,'search_count',countKw,signal,[domain]);
+    const total=Number(totalRaw);
+    if(!Number.isInteger(total)||total<0)throw Error(`Invalid ${model} count response`);
+    if(!total)return [];
+    const records=[];
+    let offset=0;
+    while(offset<total){
+        const kw={domain,fields,limit:pageSize,offset};
+        if(order)kw.order=order;
+        if(context)kw.context=context;
+        const batch=await rpc(model,'search_read',kw,signal);
+        if(!Array.isArray(batch)||!batch.length)break;
+        records.push(...batch);
+        offset+=batch.length;
+    }
+    if(records.length!==total)throw Error(`Incomplete ${model} response (${records.length}/${total})`);
+    return records;
+}
+
 async function getLocations(){
     if(locationsCache)return locationsCache;
     if(locationsPromise)return locationsPromise;
@@ -106,18 +130,22 @@ async function getLocations(){
         for(let i=0;i<STOCK_LOCATIONS.length-1;i++)domain.push('|');
         for(const name of STOCK_LOCATIONS)domain.push(['complete_name','=ilike',name]);
 
-        const rootCandidates=await rpc('stock.location','search_read',{
+        const rootCandidates=await searchReadAll(
+            'stock.location',
             domain,
-            fields:['id','name','complete_name','location_id','parent_path','usage'],
-            limit:100
-        },requestController.signal);
+            ['id','name','complete_name','location_id','parent_path','usage','company_id'],
+            {pageSize:100,signal:requestController.signal}
+        );
 
         const byKey=new Map();
         for(const target of STOCK_LOCATIONS){
             const lower=target.toLowerCase();
-            const matches=(rootCandidates||[]).filter(loc=>String(loc?.complete_name||'').trim().toLowerCase()===lower);
-            const exact=matches.find(loc=>String(loc.complete_name).trim()===target);
-            const chosen=exact||matches[0]||null;
+            const matches=rootCandidates.filter(loc=>loc?.usage==='internal'&&String(loc?.complete_name||'').trim().toLowerCase()===lower);
+            const exact=matches.filter(loc=>String(loc.complete_name).trim()===target);
+            if(exact.length>1||(exact.length===0&&matches.length>1)){
+                throw Error(`Duplicate stock location root found: ${target}`);
+            }
+            const chosen=exact[0]||matches[0]||null;
             if(chosen?.id)byKey.set(target,chosen);
         }
 
@@ -127,23 +155,26 @@ async function getLocations(){
         const rootIds=[];
         const rootById=new Map();
         for(const [key,loc] of byKey.entries()){
+            if(rootById.has(loc.id))throw Error(`Overlapping stock location root ID: ${loc.id}`);
             rootIds.push(loc.id);
             rootById.set(loc.id,{key,prefix:`${String(loc.complete_name||key).trim().toLowerCase()}/`});
         }
 
-        const hierarchyRows=await rpc('stock.location','search_read',{
-            domain:[['id','child_of',rootIds],['usage','=','internal']],
-            fields:['id','name','complete_name','location_id','parent_path','usage'],
-            limit:1000
-        },requestController.signal);
+        const hierarchyRows=await searchReadAll(
+            'stock.location',
+            [['id','child_of',rootIds],['usage','=','internal']],
+            ['id','name','complete_name','location_id','parent_path','usage','company_id'],
+            {pageSize:500,signal:requestController.signal}
+        );
 
         const descendantIdsByKey=new Map(STOCK_LOCATIONS.map(key=>[key,new Set([byKey.get(key).id])]));
-        const rowById=new Map((hierarchyRows||[]).filter(r=>r?.id).map(r=>[r.id,r]));
+        const rowById=new Map(hierarchyRows.filter(r=>r?.id).map(r=>[r.id,r]));
 
-        for(const row of hierarchyRows||[]){
+        for(const row of hierarchyRows){
             if(!row?.id||rootById.has(row.id))continue;
             const pathSegments=String(row.parent_path||'').split('/').filter(Boolean);
             const fullLower=String(row.complete_name||'').trim().toLowerCase();
+            const matchedKeys=[];
 
             for(const [rootId,info] of rootById.entries()){
                 const inParentPath=pathSegments.includes(String(rootId));
@@ -159,20 +190,20 @@ async function getLocations(){
                     cur=rowById.get(cur.location_id[0]);
                 }
                 if((inParentPath||inParentChain)&&fullLower.startsWith(info.prefix)){
-                    descendantIdsByKey.get(info.key).add(row.id);
-                    break;
+                    matchedKeys.push(info.key);
                 }
             }
+            if(matchedKeys.length>1)throw Error(`Ambiguous location hierarchy for ${row.complete_name||row.id}`);
+            if(matchedKeys.length===1)descendantIdsByKey.get(matchedKeys[0]).add(row.id);
         }
 
         const locationToKey=new Map();
         const allLocationIds=[];
         for(const key of STOCK_LOCATIONS){
             for(const id of descendantIdsByKey.get(key)){
-                if(!locationToKey.has(id)){
-                    locationToKey.set(id,key);
-                    allLocationIds.push(id);
-                }
+                if(locationToKey.has(id))throw Error(`Duplicate location mapping for ID ${id}`);
+                locationToKey.set(id,key);
+                allLocationIds.push(id);
             }
         }
 
@@ -190,25 +221,26 @@ async function getUoms(ids,signal){
     const uniqueIds=[...new Set((ids||[]).map(Number).filter(id=>Number.isInteger(id)&&id>0))];
     const missing=uniqueIds.filter(id=>!uomCache.has(id));
     if(missing.length){
-        const rows=await rpc('uom.uom','search_read',{
-            domain:[['id','in',missing]],
-            fields:['id','name','category_id','uom_type','factor','factor_inv','rounding'],
-            limit:missing.length
-        },signal);
-        for(const row of rows||[]){
+        const rows=await searchReadAll(
+            'uom.uom',
+            [['id','in',missing]],
+            ['id','name','category_id','uom_type','factor','factor_inv','rounding'],
+            {pageSize:200,signal,context:{active_test:false}}
+        );
+        for(const row of rows){
             if(row?.id)uomCache.set(row.id,row);
         }
     }
+    const stillMissing=uniqueIds.filter(id=>!uomCache.has(id));
+    if(stillMissing.length)throw Error(`UOM record not found: ${stillMissing.join(', ')}`);
     const result=new Map();
-    for(const id of uniqueIds){
-        if(uomCache.has(id))result.set(id,uomCache.get(id));
-    }
+    for(const id of uniqueIds)result.set(id,uomCache.get(id));
     return result;
 }
 
-function convertUomQty(qty,fromUom,toUom){
+function convertUomQty(qty,fromUom,toUom,roundOutput=true){
     const num=Number(qty||0);
-    if(!fromUom||!toUom||fromUom.id===toUom.id)return cleanFloat(num);
+    if(!fromUom||!toUom||fromUom.id===toUom.id)return roundOutput?floatRound(num,toUom?.rounding):num;
     const fromCat=fromUom.category_id?.[0];
     const toCat=toUom.category_id?.[0];
     if(!fromCat||!toCat||fromCat!==toCat){
@@ -225,7 +257,7 @@ function convertUomQty(qty,fromUom,toUom){
     const converted=toUom.uom_type==='bigger'&&Number(toUom.factor_inv)>0
         ?inRef/Number(toUom.factor_inv)
         :inRef*toFactor;
-    return floatRound(converted,toUom.rounding);
+    return roundOutput?floatRound(converted,toUom.rounding):converted;
 }
 
 function productData(p){
@@ -247,44 +279,53 @@ async function searchStockProducts(value,signal){
     const locations=await getLocations();
     const locationIds=locations.allLocationIds;
 
-    const [quantRows,directRows]=await Promise.all([
-        rpc('stock.quant','search_read',{
-            domain:['&',['location_id','in',locationIds],['product_id','ilike',text]],
-            fields:['product_id','location_id'],
-            limit:2000
-        },signal),
+    const [exactRows,quantGroups,catalogRows]=await Promise.all([
+        searchReadAll(
+            'product.product',
+            ['|','|',['hb_id','=',text],['default_code','=',text],['barcode','=',text]],
+            PRODUCT_FIELDS,
+            {pageSize:100,signal}
+        ),
+        rpc('stock.quant','read_group',{limit:200},signal,[
+            ['&',['location_id','in',locationIds],['product_id','ilike',text]],
+            ['product_id'],
+            ['product_id']
+        ]),
         rpc('product.product','search_read',{
             domain:[
-                '|','|','|',
-                ['hb_id','=',text],
-                ['hb_id','ilike',text],
-                ['default_code','ilike',text],
-                ['barcode','ilike',text]
+                '&',
+                '|',['type','=','product'],['hb_id','!=',false],
+                '|','|',['hb_id','=ilike',`${text}%`],['default_code','=ilike',`${text}%`],['name','ilike',text]
             ],
             fields:PRODUCT_FIELDS,
-            limit:100
+            limit:100,
+            order:'name asc'
         },signal)
     ]);
 
     const byId=new Map();
-    for(const row of directRows||[]){
+    for(const row of exactRows){
         if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
     }
 
     const missingQuantIds=[...new Set(
-        (quantRows||[]).map(x=>x.product_id?.[0]).filter(id=>id&&!byId.has(id))
+        (quantGroups||[]).map(x=>x.product_id?.[0]).filter(id=>id&&!byId.has(id))
     )];
 
     if(missingQuantIds.length){
-        const rows=await rpc('product.product','search_read',{
-            domain:[['id','in',missingQuantIds]],
-            fields:PRODUCT_FIELDS,
-            limit:1000,
-            order:'name asc'
-        },signal);
-        for(const row of rows||[]){
+        const rows=await searchReadAll(
+            'product.product',
+            [['id','in',missingQuantIds]],
+            PRODUCT_FIELDS,
+            {pageSize:200,order:'name asc',signal}
+        );
+        for(const row of rows){
             if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
         }
+    }
+
+    for(const row of catalogRows||[]){
+        if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
     }
 
     if(!byId.size){
@@ -306,30 +347,36 @@ async function searchStockProducts(value,signal){
 
     const lower=text.toLowerCase();
     return [...byId.values()].sort((a,b)=>{
-        const aExactHzb=String(a.hb_id||'').trim().toLowerCase()===lower?0:1;
-        const bExactHzb=String(b.hb_id||'').trim().toLowerCase()===lower?0:1;
-        if(aExactHzb!==bExactHzb)return aExactHzb-bExactHzb;
+        const aHzb=String(a.hb_id||'').trim().toLowerCase();
+        const bHzb=String(b.hb_id||'').trim().toLowerCase();
+        const aRank=aHzb===lower?0:(aHzb.startsWith(lower)?1:(aHzb?2:3));
+        const bRank=bHzb===lower?0:(bHzb.startsWith(lower)?1:(bHzb?2:3));
+        if(aRank!==bRank)return aRank-bRank;
         return a.display_name.localeCompare(b.display_name,undefined,{numeric:true,sensitivity:'base'});
     });
 }
 
 async function stocksForProduct(product,signal){
-    const productId=typeof product==='object'?product.id:product;
+    const productId=Number(typeof product==='object'?product?.id:product);
+    if(!Number.isInteger(productId)||productId<=0)throw Error('Invalid product ID');
     const locations=await getLocations();
 
     const [rows,productRows]=await Promise.all([
-        rpc('stock.quant','search_read',{
-            domain:[
+        searchReadAll(
+            'stock.quant',
+            [
                 ['location_id','in',locations.allLocationIds],
                 ['product_id','=',productId]
             ],
-            fields:['product_id','quantity','reserved_quantity','location_id','product_uom_id'],
-            limit:5000
-        },signal),
+            ['product_id','quantity','reserved_quantity','location_id','product_uom_id'],
+            {pageSize:1000,signal}
+        ),
         typeof product==='object'&&product.uom_id?.[0]
             ?Promise.resolve(null)
-            :rpc('product.product','read',{fields:['uom_id']},signal,[[productId]])
+            :rpc('product.product','read',{fields:['id','uom_id']},signal,[[productId]])
     ]);
+
+    if(productRows&&!productRows[0]?.id)throw Error(`Product record (${productId}) not found`);
 
     const resolvedProductUom=typeof product==='object'&&product.uom_id?.[0]
         ?product.uom_id
@@ -339,7 +386,7 @@ async function stocksForProduct(product,signal){
     let targetUomName=resolvedProductUom?.[1]||'';
 
     if(!targetUomId){
-        const quantUom=(rows||[]).find(r=>Array.isArray(r.product_uom_id)&&r.product_uom_id[0])?.product_uom_id;
+        const quantUom=rows.find(r=>Array.isArray(r.product_uom_id)&&r.product_uom_id[0])?.product_uom_id;
         if(quantUom){
             targetUomId=quantUom[0];
             targetUomName=quantUom[1]||'';
@@ -348,7 +395,7 @@ async function stocksForProduct(product,signal){
 
     const neededUomIds=new Set();
     if(targetUomId)neededUomIds.add(targetUomId);
-    for(const row of rows||[]){
+    for(const row of rows){
         if(row.product_uom_id?.[0])neededUomIds.add(row.product_uom_id[0]);
     }
 
@@ -358,9 +405,9 @@ async function stocksForProduct(product,signal){
     const targetUom=targetUomId?uoms.get(targetUomId):null;
     if(targetUom?.name)targetUomName=targetUom.name;
 
-    const perLocation=new Map(STOCK_LOCATIONS.map(key=>[key,0]));
+    const perLocationRaw=new Map(STOCK_LOCATIONS.map(key=>[key,0]));
 
-    for(const row of rows||[]){
+    for(const row of rows){
         const key=locations.locationToKey.get(row.location_id?.[0]);
         if(!key)continue;
         const available=Number(row.quantity||0)-Number(row.reserved_quantity||0);
@@ -369,18 +416,21 @@ async function stocksForProduct(product,signal){
             throw Error(`Quant UOM record (${quantUomId}) not found`);
         }
         const fromUom=quantUomId?uoms.get(quantUomId):targetUom;
-        const converted=convertUomQty(available,fromUom,targetUom);
-        perLocation.set(key,cleanFloat((perLocation.get(key)||0)+converted));
+        const converted=convertUomQty(available,fromUom,targetUom,false);
+        perLocationRaw.set(key,(perLocationRaw.get(key)||0)+converted);
     }
 
+    const rounding=targetUom?.rounding;
     const warehouseRows=WAREHOUSE_ROWS.map(spec=>{
         const locationName=locations.actualNames.get(spec.location)||spec.location;
-        const ownQuantity=cleanFloat(perLocation.get(spec.location)||0);
+        const rawOwn=perLocationRaw.get(spec.location)||0;
+        const ownQuantity=floatRound(rawOwn,rounding);
 
         if(spec.mode==='combined'){
             const pairedLocationName=locations.actualNames.get(spec.pairedLocation)||spec.pairedLocation;
-            const pairedQuantity=cleanFloat(perLocation.get(spec.pairedLocation)||0);
-            const quantity=cleanFloat(ownQuantity+pairedQuantity);
+            const rawPaired=perLocationRaw.get(spec.pairedLocation)||0;
+            const pairedQuantity=floatRound(rawPaired,rounding);
+            const quantity=floatRound(rawOwn+rawPaired,rounding);
             return {
                 ...spec,
                 locationName,
@@ -702,6 +752,7 @@ function createUI(){
     let activeSearchController=null;
     let products=[];
     let selectedProduct=null;
+    let selectedQueryText='';
     let activeIndex=-1;
 
     const isAbortError=err=>destroyed||err?.name==='AbortError';
@@ -720,11 +771,15 @@ function createUI(){
         dropdown.classList.remove('open');
         dropdown.innerHTML='';
         input.setAttribute('aria-expanded','false');
+        products=[];
         activeIndex=-1;
     };
 
     const resetSearch=()=>{
         clearTimeout(lookupTimer);
+        lookupTimer=null;
+        clearTimeout(blurTimer);
+        blurTimer=null;
         lookupId++;
         searchId++;
         activeLookupController?.abort();
@@ -736,7 +791,7 @@ function createUI(){
         button.textContent='SEARCH';
         input.value='';
         selectedProduct=null;
-        products=[];
+        selectedQueryText='';
         closeDropdown();
         showStatus('Search for a product or HZB');
     };
@@ -768,8 +823,8 @@ function createUI(){
         const qtyStr=formatFetchQty(stock.quantity);
         const uomHTML=stock.uomName?` <span class="ms-stock-row-uom">${escapeHTML(stock.uomName)}</span>`:'';
         const oosHTML=stock.quantity<=0?'<span class="ms-stock-row-oos">Out of Stock</span>':'';
-        const locationHTML=stock.group==='Engy'?'':`<span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>`;
-        const breakdownHTML=stock.group==='Engy'?'':stock.mode==='combined'
+        const locationHTML=`<span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>`;
+        const breakdownHTML=stock.mode==='combined'
             ?`<small class="ms-stock-row-breakdown">${escapeHTML(stock.locationName)}: ${escapeHTML(formatComponentQty(stock.ownQuantity))} + ${escapeHTML(stock.pairedLocationName)}: ${escapeHTML(formatComponentQty(stock.pairedQuantity))}</small>`
             :'';
 
@@ -794,7 +849,7 @@ function createUI(){
             <section class="ms-stock-group">
                 <div class="ms-stock-group-header">
                     <span class="ms-stock-group-name">${escapeHTML(name)}</span>
-                    <span class="ms-stock-group-count">${items.length} LOCATIONS</span>
+                    <span class="ms-stock-group-count">${name==='Engy'?'3 COMBINED':`${items.length} LOCATIONS`}</span>
                 </div>
                 <div class="ms-stock-group-rows">${items.map(renderRowHTML).join('')}</div>
             </section>
@@ -826,6 +881,8 @@ function createUI(){
 
         clearTimeout(lookupTimer);
         lookupTimer=null;
+        clearTimeout(blurTimer);
+        blurTimer=null;
         lookupId++;
         activeLookupController?.abort();
         activeLookupController=null;
@@ -842,15 +899,18 @@ function createUI(){
         showStatus('Checking 6 warehouses (Abu Rawash + Engy)...');
 
         try{
-            let targetProduct=selectedProduct;
+            let targetProduct=selectedProduct&&value===selectedQueryText?selectedProduct:null;
 
             if(!targetProduct){
+                selectedProduct=null;
+                selectedQueryText='';
                 const list=await searchStockProducts(value,searchCtrl.signal);
                 if(destroyed||id!==searchId)return;
 
                 if(list.length===1){
                     targetProduct=list[0];
                     selectedProduct=targetProduct;
+                    selectedQueryText=value;
                 }else if(list.length>1){
                     renderProducts(list);
                     showStatus('Select a matching product from the list');
@@ -882,11 +942,15 @@ function createUI(){
     const selectProduct=product=>{
         if(!product)return;
         clearTimeout(lookupTimer);
+        lookupTimer=null;
+        clearTimeout(blurTimer);
+        blurTimer=null;
         lookupId++;
         activeLookupController?.abort();
         activeLookupController=null;
         selectedProduct=product;
         input.value=product.display_name||'';
+        selectedQueryText=input.value.trim();
         closeDropdown();
         search();
     };
@@ -904,6 +968,8 @@ function createUI(){
         const {controller:lookupCtrl,cleanup:cleanupLookupSignal}=createScopedAbort();
         activeLookupController=lookupCtrl;
 
+        products=[];
+        activeIndex=-1;
         dropdown.innerHTML='<div class="ms-stock-dropdown-status">Searching products...</div>';
         dropdown.classList.add('open');
         input.setAttribute('aria-expanded','true');
@@ -914,6 +980,8 @@ function createUI(){
             renderProducts(list);
         }catch(err){
             if(isAbortError(err)||id!==lookupId)return;
+            products=[];
+            activeIndex=-1;
             dropdown.innerHTML=`<div class="ms-stock-dropdown-status error">${escapeHTML(err?.message||'Search error')}</div>`;
             dropdown.classList.add('open');
             input.setAttribute('aria-expanded','true');
@@ -926,7 +994,12 @@ function createUI(){
     input.addEventListener('input',e=>{
         e.stopPropagation();
         selectedProduct=null;
+        selectedQueryText='';
         clearTimeout(lookupTimer);
+        lookupTimer=null;
+        lookupId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
 
         const value=input.value.trim();
 
