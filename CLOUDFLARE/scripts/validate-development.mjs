@@ -155,6 +155,7 @@ const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-war
 if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
 if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
 
+<<<<<<< HEAD
 const developmentPreparation = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
 const developmentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
@@ -181,15 +182,20 @@ const dashboardUIForPasswords = await fs.readFile(path.join(cloudflareRoot, "pub
 const dashboardApiForPasswords = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "cloud-api-engine.js"), "utf8");
 if (!dashboardUIForPasswords.includes("PASSWORDS") || !dashboardUIForPasswords.includes("renderPasswords") || !dashboardUIForPasswords.includes("apply-all-insurance-passwords") || !dashboardUIForPasswords.includes("data-password-accordion")) failures.push("PASSWORDS dashboard tab or its personal/shared credential controls are missing.");
 if (!dashboardApiForPasswords.includes("getInsurancePasswords") || !dashboardApiForPasswords.includes("saveInsurancePassword") || !dashboardApiForPasswords.includes("resetInsurancePasswordToShared")) failures.push("Cloud API engine is missing insurance credential methods.");
+=======
+>>>>>>> origin/main
 
 const confirmationSource = await fs.readFile(path.join(toolsRoot, "confirmation-type.js"), "utf8").catch(() => "");
 const confirmationWidthRules = confirmationSource.match(/#\$\{C\.I\}\{display:flex;flex:2 1 0%/g) || [];
 if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-width:68px")) failures.push("Confirmation Type: dedicated toolbar width or readable equal button sizing is missing.");
 
+<<<<<<< HEAD
 
 if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.includes("nativeCount > 0") || !confirmationSource.includes("rect.width > 0")) failures.push("Confirmation Type: visible Odoo statistics toolbar selection is missing.");
 if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
+=======
+>>>>>>> origin/main
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

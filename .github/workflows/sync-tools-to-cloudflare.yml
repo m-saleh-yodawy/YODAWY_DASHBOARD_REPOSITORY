@@ -99,6 +99,54 @@ jobs:
             if (syntax.status !== 0) failures.push(file + ": JavaScript syntax check failed: " + (syntax.stderr || syntax.stdout).trim());
           }
 
+          const legacyFile = path.resolve("LEGACY/portal-tool-old.js");
+          if (!fs.existsSync(legacyFile)) {
+            failures.push("TOOL-017: legacy source file is missing.");
+          } else {
+            const source = fs.readFileSync(legacyFile, "utf8");
+            const lines = source.split(/\r?\n/).map(line => line.trim());
+            const metadata = tag => {
+              const line = lines.find(item => item.startsWith("// @" + tag + " "));
+              return line ? line.slice(("// @" + tag).length).trim() : "";
+            };
+            const matches = lines.filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+            const expected = ["https://odoo.yodawy.com/*", "https://portal.yodawy.com/*"];
+            if (metadata("name") !== "PORTAL TOOL OLD") failures.push("TOOL-017: @name does not match.");
+            if (metadata("version") !== "1") failures.push("TOOL-017: @version must be 1.");
+            if (metadata("author") !== "Mohamed Saleh") failures.push("TOOL-017: @author does not match.");
+            if (source.includes("TOOL-017") === false || !source.includes("registry[TOOL_ID]")) failures.push("TOOL-017: identity or registry is missing.");
+            if (!/destroy\s*\(/.test(source) && !/destroy\s*:/.test(source)) failures.push("TOOL-017: destroy lifecycle is missing.");
+            if (JSON.stringify(matches) !== JSON.stringify(expected)) failures.push("TOOL-017: only Odoo and Portal matches are allowed.");
+            const syntax = spawnSync(process.execPath, ["--check", legacyFile], { encoding: "utf8" });
+            if (syntax.status !== 0) failures.push("TOOL-017: JavaScript syntax check failed: " + (syntax.stderr || syntax.stdout).trim());
+          }
+
+          for (const file of [
+            "CLOUDFLARE/public/runtime/core-settings-engine.js",
+            "CLOUDFLARE/public/runtime/dashboard-ui.js",
+            "TOOLS/no-items-automation.js",
+            "CLOUDFLARE/scripts/test-user-settings.mjs"
+          ]) {
+            const syntax = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+            if (syntax.status !== 0) failures.push(file + ": JavaScript syntax check failed: " + (syntax.stderr || syntax.stdout).trim());
+          }
+
+          const settingsEngine = fs.readFileSync("CLOUDFLARE/public/runtime/core-settings-engine.js", "utf8");
+          const dashboardUI = fs.readFileSync("CLOUDFLARE/public/runtime/dashboard-ui.js", "utf8");
+          const noItemsSource = fs.readFileSync("TOOLS/no-items-automation.js", "utf8");
+          if (!settingsEngine.includes("const enqueueMutation") || !settingsEngine.includes("const mergeSettings") || !settingsEngine.includes("const resolveUserToolState")) failures.push("USER ENABLED: settings mutation queue or shared state resolver is missing.");
+          if (!dashboardUI.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("USER ENABLED: dashboard permissions view does not use the settings resolver.");
+          if (!dashboardUI.includes("userToolSettings[tool.id]") || !dashboardUI.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("USER ENABLED: live-update compatibility fallback is missing.");
+          if (!dashboardUI.includes("await context.api.refresh();")) failures.push("USER ENABLED: SUPER ADMIN tool changes do not refresh the displayed user settings.");
+          const confirmationSource = fs.readFileSync(path.join(root, "confirmation-type.js"), "utf8");
+          const confirmationWidthRules = confirmationSource.match(/#\$\{C\.I\}\{display:flex;flex:2 1 0%/g) || [];
+          if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-width:68px")) failures.push("Confirmation Type: dedicated toolbar width or readable equal button sizing is missing.");
+          const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
+          if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation: the run state is not safely finalized after errors.");
+
+          const settingsTests = spawnSync(process.execPath, ["CLOUDFLARE/scripts/test-user-settings.mjs"], { encoding: "utf8" });
+          if (settingsTests.status !== 0) failures.push("USER ENABLED regression tests failed: " + (settingsTests.stderr || settingsTests.stdout || "Unknown test failure").trim());
+
           if (failures.length) {
             for (const failure of failures) console.error("::error::" + failure);
             process.exit(1);
@@ -239,5 +287,25 @@ jobs:
             exit 1
           fi
           wrangler deploy --config wrangler.jsonc
+      - name: Verify Production site access and CORS
+        run: |
+          set -euo pipefail
+          PRODUCTION_WORKER_URL="https://yodawy-dashboard.m-saleh-yodawy.workers.dev"
+          site_access="$(curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/site-access.json")"
+          node -e 'const c=JSON.parse(process.argv[1]);const expected=["odoo.yodawy.com","portal.yodawy.com"];const hosts=(c.sites||[]).map(x=>x.host).sort();if(c.enabled!==true||JSON.stringify(hosts)!==JSON.stringify(expected)||c.sites.some(x=>x.enabled!==true||JSON.stringify(x.protocols)!==JSON.stringify(["https:"])||JSON.stringify(x.paths)!==JSON.stringify(["/*"])))process.exit(1)' "$site_access"
+          curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/health" | grep -q '"environment":"PRODUCTION"'
+          curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/ready" | grep -q '"success":true'
+          for origin in https://odoo.yodawy.com https://portal.yodawy.com; do
+            preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$PRODUCTION_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+            printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Preflight CORS missing for $origin."; exit 1; }
+            api_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/api/health" --header "Origin: $origin")"
+            printf '%s\n' "$api_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::API CORS missing for $origin."; exit 1; }
+            asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/runtime/fa-icons.css" --header "Origin: $origin")"
+          printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: *" || printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Public runtime asset CORS header missing."; exit 1; }
+          done
+          blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/api/health" --header "Origin: https://nicedeer.net")"
+          printf 'Blocked origin response:\\n%s\\n' "$blocked_headers"
+          if printf '%s\\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then echo "::error::A non-approved origin received CORS access."; exit 1; fi
+          echo "Production Worker, D1 readiness, Odoo and Portal site access, and both-site CORS verified."
       - name: Clean generated SQL
         run: rm -f CLOUDFLARE/sync-tools.sql
