@@ -7,11 +7,18 @@
     let loaded = false;
     let saving = false;
     let userId = '';
+    let mutationQueue = Promise.resolve();
 
     const createError = message => {
         const error = new Error(message);
         error.code = 'SETTINGS_ENGINE_ERROR';
         return error;
+    };
+
+    const enqueueMutation = operation => {
+        const task = mutationQueue.then(operation, operation);
+        mutationQueue = task.then(() => undefined, () => undefined);
+        return task;
     };
 
     const getDependencies = () => {
@@ -43,17 +50,20 @@
             if (!toolId.trim() || !['ENABLED', 'DISABLED'].includes(state)) throw createError('Invalid tool setting: ' + toolId);
             tools[toolId] = state;
         }
-        return { ...value, userId, tools, startPage: ['overview', 'tools'].includes(String(value.startPage || '').toLowerCase()) ? String(value.startPage).toLowerCase() : 'tools' };
+        const preferences = value.preferences && typeof value.preferences === 'object' && !Array.isArray(value.preferences)
+            ? { ...value.preferences }
+            : {};
+        return { ...value, userId, tools, preferences, startPage: ['overview', 'tools'].includes(String(value.startPage || '').toLowerCase()) ? String(value.startPage).toLowerCase() : 'tools' };
     };
 
-    const load = async () => {
+    const load = () => enqueueMutation(async () => {
         const { API } = getDependencies();
         configure();
         const data = JSON.parse(await API.getFileContent('DASHBOARD/dashboard-settings.json'));
         settings = validateSettings(data || { userId, tools: {}, startPage: 'tools' });
         loaded = true;
         return getSettings();
-    };
+    });
 
     const ensureLoaded = () => {
         configure();
@@ -65,18 +75,58 @@
         return JSON.parse(JSON.stringify(settings));
     };
 
+    const resolveUserToolState = (allUserSettings, targetUserId, toolId) => {
+        if (typeof targetUserId !== 'string' || !targetUserId.trim() || typeof toolId !== 'string' || !toolId.trim()) {
+            throw createError('Invalid user or tool ID');
+        }
+        const users = allUserSettings && typeof allUserSettings === 'object' && !Array.isArray(allUserSettings) ? allUserSettings : {};
+        const normalizedId = targetUserId.trim().toUpperCase();
+        const key = Object.keys(users).find(id => String(id).trim().toUpperCase() === normalizedId);
+        const state = key ? users[key]?.[toolId] : undefined;
+        if (state === 'ENABLED' || state === 'DISABLED') return state;
+        return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';
+    };
+
     const getToolState = toolId => {
         if (typeof toolId !== 'string' || !toolId.trim()) throw createError('Invalid tool ID');
         ensureLoaded();
-        return settings.tools[toolId] || (toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED');
+        return resolveUserToolState({ [userId]: settings.tools }, userId, toolId);
     };
 
     const isEnabled = toolId => getToolState(toolId) === 'ENABLED';
 
-    const save = async value => {
+    const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
+    const sameProperty = (left, right, key) =>
+        hasOwn(left, key) === hasOwn(right, key) &&
+        (!hasOwn(left, key) || JSON.stringify(left[key]) === JSON.stringify(right[key]));
+
+    const mergeChangedMap = (current, base, requested) => {
+        const result = { ...(current || {}) };
+        for (const key of new Set([...Object.keys(base || {}), ...Object.keys(requested || {})])) {
+            if (sameProperty(base, requested, key)) continue;
+            if (hasOwn(requested, key)) result[key] = requested[key];
+            else delete result[key];
+        }
+        return result;
+    };
+
+    const mergeSettings = (current, base, requested) => {
+        const result = { ...current };
+        const reserved = new Set(['userId', 'tools', 'startPage', 'preferences']);
+        for (const key of new Set([...Object.keys(base), ...Object.keys(requested)])) {
+            if (reserved.has(key) || sameProperty(base, requested, key)) continue;
+            if (hasOwn(requested, key)) result[key] = requested[key];
+            else delete result[key];
+        }
+        result.tools = mergeChangedMap(current.tools, base.tools, requested.tools);
+        result.preferences = mergeChangedMap(current.preferences, base.preferences, requested.preferences);
+        if (base.startPage !== requested.startPage) result.startPage = requested.startPage;
+        return result;
+    };
+
+    const persistSettings = async value => {
         const { API } = getDependencies();
         ensureLoaded();
-        if (saving) throw createError('Another settings update is in progress');
         const updated = validateSettings(value);
         saving = true;
         try {
@@ -90,31 +140,44 @@
         }
     };
 
-    const setToolState = async (toolId, state) => {
-        if (typeof toolId !== 'string' || !toolId.trim() || !['ENABLED', 'DISABLED'].includes(state)) throw createError('Invalid tool setting');
+    const save = value => {
         ensureLoaded();
-        const { AUTH } = getDependencies();
-        const permissions = global.YODAWY_PERMISSIONS_ENGINE;
-        if (!permissions?.isLoaded()) throw createError('Permissions have not been loaded');
-        if (!permissions.canUse(AUTH.getUserId(), toolId)) throw createError('Tool permission is not granted');
-        const updated = getSettings();
-        updated.tools[toolId] = state;
-        await save(updated);
-        return getToolState(toolId);
+        const base = getSettings();
+        const requested = validateSettings(value);
+        return enqueueMutation(async () => persistSettings(mergeSettings(getSettings(), base, requested)));
+    };
+
+    const setToolState = (toolId, state) => {
+        if (typeof toolId !== 'string' || !toolId.trim() || !['ENABLED', 'DISABLED'].includes(state)) {
+            throw createError('Invalid tool setting');
+        }
+        return enqueueMutation(async () => {
+            ensureLoaded();
+            const { AUTH } = getDependencies();
+            const permissions = global.YODAWY_PERMISSIONS_ENGINE;
+            if (!permissions?.isLoaded()) throw createError('Permissions have not been loaded');
+            if (!permissions.canUse(AUTH.getUserId(), toolId)) throw createError('Tool permission is not granted');
+            const updated = getSettings();
+            updated.tools[toolId] = state;
+            await persistSettings(updated);
+            return getToolState(toolId);
+        });
     };
 
     global.YODAWY_SETTINGS_ENGINE = Object.freeze({
-        version: 2,
+        version: 3,
         configure,
         load,
         save,
         getSettings,
         getToolState,
+        resolveUserToolState,
         getAllToolStates: () => { ensureLoaded(); return { ...settings.tools }; },
         isEnabled,
         setToolState,
         enableTool: toolId => setToolState(toolId, 'ENABLED'),
         disableTool: toolId => setToolState(toolId, 'DISABLED'),
-        isLoaded: () => loaded && userId === String(global.YODAWY_AUTH_ENGINE?.getUserId() || '')
+        isLoaded: () => loaded && userId === String(global.YODAWY_AUTH_ENGINE?.getUserId() || ''),
+        isSaving: () => saving
     });
 })(window);
