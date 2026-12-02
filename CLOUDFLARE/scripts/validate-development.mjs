@@ -43,6 +43,7 @@ for (const relative of [
   "CORE/tools-manager.js",
   "CORE/module-loader.js",
   "CLOUDFLARE/public/runtime/core-tools-manager.js",
+  "CLOUDFLARE/public/runtime/core-settings-engine.js",
   "CLOUDFLARE/public/runtime/tool-icons-engine.js",
   "CLOUDFLARE/public/runtime/core-module-loader.js",
   "CLOUDFLARE/public/runtime/dashboard-ui.js",
@@ -50,6 +51,37 @@ for (const relative of [
 ]) {
   checkFile(path.join(repoRoot, relative));
 }
+
+const settingsEnginePath = path.join(cloudflareRoot, "public", "runtime", "core-settings-engine.js");
+const settingsEngineSource = await fs.readFile(settingsEnginePath, "utf8");
+const dashboardSourceForSettings = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
+const noItemsSource = await fs.readFile(path.join(toolsRoot, "no-items-automation.js"), "utf8");
+if (!settingsEngineSource.includes("const enqueueMutation") || !settingsEngineSource.includes("const mergeSettings") || !settingsEngineSource.includes("const resolveUserToolState")) failures.push("Personal settings engine is missing serialized updates or shared User Enabled state resolution.");
+if (!dashboardSourceForSettings.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("User Permissions does not use the same default-state resolver as the personal settings engine.");
+if (!dashboardSourceForSettings.includes("await context.api.refresh();")) failures.push("SUPER ADMIN User Enabled status is not refreshed after personal tool updates.");
+const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
+if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation does not guarantee cleanup of its running state after errors.");
+const legacyPath = path.join(repoRoot, "LEGACY", "portal-tool-old.js");
+try {
+  const legacySource = await fs.readFile(legacyPath, "utf8");
+  const legacyLines = legacySource.split(/\r?\n/).map(line => line.trim());
+  const legacyMetadata = tag => {
+    const line = legacyLines.find(item => item.startsWith("// @" + tag + " "));
+    return line ? line.slice(("// @" + tag).length).trim() : "";
+  };
+  const legacyMatches = legacyLines.filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+  const expectedLegacyMatches = ["https://odoo.yodawy.com/*", "https://portal.yodawy.com/*"];
+  if (legacyMetadata("name") !== "PORTAL TOOL OLD" || legacyMetadata("version") !== "1" || legacyMetadata("author") !== "Mohamed Saleh") failures.push("TOOL-017 metadata does not match its lifecycle contract.");
+  if (JSON.stringify(legacyMatches) !== JSON.stringify(expectedLegacyMatches)) failures.push("TOOL-017 must match Odoo and Portal only.");
+  if (!legacySource.includes("TOOL-017") || !legacySource.includes("registry[TOOL_ID]") || !/destroy\s*\(/.test(legacySource) && !/destroy\s*:/.test(legacySource)) failures.push("TOOL-017 identity, registry, or destroy lifecycle is missing.");
+  checkFile(legacyPath);
+} catch {
+  failures.push("TOOL-017 source file is missing.");
+}
+const settingsTestPath = path.join(cloudflareRoot, "scripts", "test-user-settings.mjs");
+checkFile(settingsTestPath);
+const settingsTest = spawnSync(process.execPath, [settingsTestPath], { encoding: "utf8" });
+if (settingsTest.status !== 0) failures.push("USER ENABLED settings regression tests failed: " + (settingsTest.stderr || settingsTest.stdout || "Unknown test failure").trim());
 
 for (const relative of ["CLOUDFLARE/migrations", "CLOUDFLARE/public", "CLOUDFLARE/src"]) {
   try {
