@@ -119,30 +119,49 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/" -o /dev/null
           site_access="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/site-access.json")"
-          node -e 'const c=JSON.parse(process.argv[1]);const expected={"odoo.yodawy.com":["/*"],"portal.yodawy.com":["/*"],"mini-screens.yodawy.com":["/approval-task-view/*"],"nicedeer.net":["/*"],"pulse-egp.nextcarehealth.com":["/*"]};const sites=c.sites||[];if(c.enabled!==true||sites.length!==5||Object.entries(expected).some(([host,paths])=>!sites.some(s=>s.host===host&&s.enabled===true&&s.protocols?.length===1&&s.protocols[0]==="https:"&&JSON.stringify(s.paths)===JSON.stringify(paths))))process.exit(1)' "$site_access"
-          curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/health" | grep -q '"environment":"DEVELOPMENT"'
-          curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready" | grep -q '"success":true'
+          node - "$site_access" <<'NODE'
+          const config = JSON.parse(process.argv[2]);
+          const expected = new Map([
+            ["odoo.yodawy.com", ["/*"]],
+            ["portal.yodawy.com", ["/*"]],
+            ["mini-screens.yodawy.com", ["/approval-task-view/*"]],
+            ["nicedeer.net", ["/*"]],
+            ["pulse-egp.nextcarehealth.com", ["/*"]]
+          ]);
+          const sites = config.sites || [];
+          if (config.enabled !== true || sites.length !== expected.size) throw new Error("DEV site access count or enabled state is invalid: " + JSON.stringify(config));
+          for (const [host, paths] of expected) {
+            const site = sites.find(item => item.host === host);
+            if (!site || site.enabled !== true || site.protocols?.length !== 1 || site.protocols[0] !== "https:" || JSON.stringify(site.paths) !== JSON.stringify(paths)) throw new Error("DEV site access mismatch: " + host + " " + JSON.stringify(site));
+          }
+          NODE
+          echo "DEV site access verified."
+          health="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/health")"
+          printf '%s' "$health" | grep -Fq '"environment":"DEVELOPMENT"' || { printf 'Unexpected health response: %s\n' "$health"; exit 1; }
+          ready="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready")"
+          printf '%s' "$ready" | grep -Fq '"success":true' || { printf 'Unexpected readiness response: %s\n' "$ready"; exit 1; }
+          echo "DEV Worker health and readiness verified."
           loader="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-dev-loader.user.js")"
-          printf '%s' "$loader" | grep -Fq 'YODAWY DEVELOPMENT CLOUD LOADER'
-          printf '%s' "$loader" | grep -Fq '// @match        https://odoo.yodawy.com/*'
-          printf '%s' "$loader" | grep -Fq '// @match        https://portal.yodawy.com/*'
-          printf '%s' "$loader" | grep -Fq '// @match        https://mini-screens.yodawy.com/approval-task-view/*'
-          printf '%s' "$loader" | grep -Fq '// @match        https://nicedeer.net/*'
-          printf '%s' "$loader" | grep -Fq '// @match        https://pulse-egp.nextcarehealth.com/*'
+          for expected in 'YODAWY DEVELOPMENT CLOUD LOADER' '// @match        https://odoo.yodawy.com/*' '// @match        https://portal.yodawy.com/*' '// @match        https://mini-screens.yodawy.com/approval-task-view/*' '// @match        https://nicedeer.net/*' '// @match        https://pulse-egp.nextcarehealth.com/*'; do
+            printf '%s' "$loader" | grep -Fq "$expected" || { echo "Missing DEV Loader metadata: $expected"; exit 1; }
+          done
           if printf '%s' "$loader" | grep -Fq '// @match        *://*/*'; then echo "::error::Wildcard Loader match is not allowed."; exit 1; fi
+          echo "Five DEV Loader site matches verified."
           approval_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/tools/multi-provider-approval.js")"
-          printf '%s' "$approval_tool" | grep -Fq "const TOOL_ID = 'TOOL-023'"
-          printf '%s' "$approval_tool" | grep -Fq 'YODAWY_SHARED_STORE'
-          printf '%s' "$approval_tool" | grep -Fq 'yd_provider_approval_pending_v3:'
+          for expected in "const TOOL_ID = 'TOOL-023'" 'YODAWY_SHARED_STORE' 'yd_provider_approval_pending_v3:'; do
+            printf '%s' "$approval_tool" | grep -Fq "$expected" || { echo "Missing Approval tool content: $expected"; exit 1; }
+          done
+          echo "Multi Provider Approval DEV asset verified."
           for origin in https://odoo.yodawy.com https://portal.yodawy.com https://mini-screens.yodawy.com https://nicedeer.net https://pulse-egp.nextcarehealth.com; do
             preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
-            printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Preflight CORS missing for $origin."; exit 1; }
+            if ! printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'Preflight CORS failed for %s:\n%s\n' "$origin" "$preflight_headers"; exit 1; fi
             api_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: $origin")"
-            printf '%s\n' "$api_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::API CORS missing for $origin."; exit 1; }
+            if ! printf '%s\n' "$api_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'API CORS failed for %s:\n%s\n' "$origin" "$api_headers"; exit 1; fi
             asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: $origin")"
-          printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: *" || printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Public runtime asset CORS header missing."; exit 1; }
+            if ! printf '%s\n' "$asset_headers" | grep -Eqi "access-control-allow-origin: (\\*|$origin)"; then printf 'Asset CORS failed for %s:\n%s\n' "$origin" "$asset_headers"; exit 1; fi
+            echo "CORS verified: $origin"
           done
           blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://example.com")"
-          printf 'Blocked origin response:\\n%s\\n' "$blocked_headers"
-          if printf '%s\\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then echo "::error::A non-approved origin received CORS access."; exit 1; fi
-          echo "DEV Worker, isolated D1, five site scopes, integrated Approval tool and five-site CORS verified."
+          if printf '%s\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then printf 'Unexpected CORS access for blocked origin:\n%s\n' "$blocked_headers"; exit 1; fi
+          echo "Unapproved CORS origin rejected."
+          echo "DEV Worker, isolated D1, five site scopes, integrated Approval tool and CORS verified."
