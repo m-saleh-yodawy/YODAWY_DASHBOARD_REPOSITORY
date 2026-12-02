@@ -223,7 +223,7 @@
     };
 
     const mountMiniScreensLauncher = () => {
-        const userButton = getMiniScreensUserButton();
+        const userButton = page.location?.hostname?.toLowerCase() === 'mini-screens.yodawy.com' ? getMiniScreensUserButton() : null;
         if (!miniScreensLauncherItem) {
             const button = document.createElement('button');
             button.id = 'yd-miniscreens-dashboard-launcher';
@@ -256,7 +256,7 @@
 
     const mountLauncher = () => {
         const host = page.location?.hostname?.toLowerCase();
-        if (host === 'mini-screens.yodawy.com') return mountMiniScreensLauncher();
+        if (['mini-screens.yodawy.com', 'nicedeer.net', 'pulse-egp.nextcarehealth.com'].includes(host)) return mountMiniScreensLauncher();
         if (host !== 'odoo.yodawy.com') {
             launcherItem?.remove();
             launcherItem = null;
@@ -414,9 +414,7 @@
     const getTools = () => {
         try {
             const tools = context.tools?.getManifest?.() || [];
-            const platformTools = page.location?.hostname?.toLowerCase() === 'mini-screens.yodawy.com'
-                ? tools.filter(matchesCurrentPage)
-                : tools;
+            const platformTools = tools.filter(matchesCurrentPage);
             const visible = context.userRole === 'ADMIN'
                 ? context.visibility?.getVisibleTools?.(platformTools) || []
                 : platformTools;

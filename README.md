@@ -21,12 +21,13 @@ Single source repository for the YODAWY Dashboard, Cloudflare Worker, isolated D
 - The DEV Worker separately rejects Portal mutation operations unless its explicit external-mutation setting is deliberately changed.
 - DEV and Production users, sessions, portal accounts, insurance credentials, and D1 records are not synchronized.
 
-## Development-only projects
+## Development-only tools
 
-- `DEVELOPMENT/PROJECTS/` stores standalone development userscripts that require Tampermonkey grants and must not be loaded through the regular page-context tool manager.
-- `yodawy-multi-provider-approval.user.js` is copied only into the DEV Worker build at `/yodawy-multi-provider-approval.user.js`.
-- The project adds a Dashboard link beside the signed-in Mini Screens username. Its Dashboard URL is rewritten to DEV during the DEV build, and Production deployment does not package this project.
-- Install or update the DEV userscript from `https://yodawy-dashboard-dev.m-saleh-yodawy.workers.dev/yodawy-multi-provider-approval.user.js`.
+- `DEVELOPMENT/TOOLS/` contains Dashboard-managed tools packaged only by the Development build.
+- `multi-provider-approval.js` is registered as `TOOL-023` in DEV D1 under `APPROVAL TOOLS`.
+- Development supports Odoo, Portal, Mini Screens approval tasks, NiceDeer and NextCare PULSE. Production remains limited to Odoo and Portal.
+- The Dashboard tool list and tool manager filter each tool by the current page's manifest match patterns.
+- Multi Provider Approval uses the Loader's shared Tampermonkey-backed store and the standard Dashboard destroy lifecycle. No separate userscript installation is needed.
 
 ## Production release
 

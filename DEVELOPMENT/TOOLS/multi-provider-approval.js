@@ -1,25 +1,43 @@
-// ==UserScript==
-// @name         Yodawy - Multi Provider Approval
-// @namespace    https://mini-screens.yodawy.com/
+// @name         Multi Provider Approval
 // @version      1
 // @author       Mohamed Saleh
-// @downloadURL   https://yodawy-dashboard.m-saleh-yodawy.workers.dev/yodawy-multi-provider-approval.user.js
-// @updateURL     https://yodawy-dashboard.m-saleh-yodawy.workers.dev/yodawy-multi-provider-approval.user.js
+// @description  Run payer-specific approval workflows from Mini Screens, NiceDeer and NextCare PULSE.
 // @match        https://mini-screens.yodawy.com/approval-task-view/*
 // @match        https://nicedeer.net/*
 // @match        https://pulse-egp.nextcarehealth.com/*
-// @grant        GM_getValue
-// @grant        GM_setValue
-// @grant        GM_deleteValue
-// @grant        unsafeWindow
-// @run-at       document-start
-// @noframes
-// ==/UserScript==
 
-(async () => {
+(function (PAGE) {
     'use strict';
-
-    const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
+    const TOOL_ID = 'TOOL-023';
+    const registry = PAGE.YODAWY_TOOL_INSTANCES ||= Object.create(null);
+    if (registry[TOOL_ID]) return;
+    const STORE = PAGE.YODAWY_SHARED_STORE;
+    if (!STORE || typeof STORE.get !== 'function' || typeof STORE.set !== 'function' || typeof STORE.remove !== 'function') throw new Error('Approval shared storage is unavailable.');
+    const GM_getValue = async (key, fallback = null) => await STORE.get(String(key), fallback);
+    const GM_setValue = async (key, value) => await STORE.set(String(key), value);
+    const GM_deleteValue = async key => await STORE.remove(String(key));
+    let destroyed = false;
+    let observer = null;
+    const pulsePatches = [];
+    const instance = {
+        supportsPause: false,
+        destroy: async () => {
+            if (destroyed) return true;
+            destroyed = true;
+            observer?.disconnect();
+            for (const patch of pulsePatches.splice(0)) if (PAGE[patch.name] === patch.wrapped) PAGE[patch.name] = patch.original;
+            const toastNode = PAGE.document.getElementById('yd-provider-approval-toast');
+            if (toastNode?._ydTimer) PAGE.clearTimeout(toastNode._ydTimer);
+            toastNode?.remove();
+            PAGE.document.getElementById('yd-open-provider-approval-wrap')?.remove();
+            PAGE.document.getElementById('yd-provider-login-style')?.remove();
+            if (registry[TOOL_ID] === instance) delete registry[TOOL_ID];
+            return true;
+        }
+    };
+    registry[TOOL_ID] = instance;
+    (async () => {
+const page = PAGE;
     const KEY_PREFIX = 'yd_provider_approval_pending_v3:';
     const AUTH_PREFIX = 'yd_provider_pulse_auth_v3:';
     const TAB_PREFIX = 'YD_PROVIDER_';
@@ -33,7 +51,6 @@
     const IS_NICE_DEER = location.hostname === 'nicedeer.net';
     const IS_PULSE = location.hostname === 'pulse-egp.nextcarehealth.com';
     const SESSION_STORAGE_KEY = 'yd_provider_approval_session_v3';
-    const DASHBOARD_URL = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
 
     const getSessionId = () => {
         if (IS_MINI) return '';
@@ -76,12 +93,12 @@
 
     const waitFor = async (fn, timeout = 30000, interval = 250) => {
         const end = Date.now() + timeout;
-        while (Date.now() < end) {
+        while (!destroyed && Date.now() < end) {
             const value = await fn();
             if (value) return value;
             await delay(interval);
         }
-        throw new Error('The required page element did not become available.');
+        throw new Error(destroyed ? 'Approval tool stopped.' : 'The required page element did not become available.');
     };
 
     const toast = async (message, type = 'info') => {
@@ -221,7 +238,7 @@
     };
 
     const runNiceDeer = async () => {
-        if (!SESSION_ID) return;
+        if (destroyed || !SESSION_ID) return;
         if (isLogin && document.documentElement && !document.documentElement.querySelector('#yd-provider-login-style')) {
             const style = document.createElement('style');
             style.id = 'yd-provider-login-style';
@@ -290,6 +307,7 @@
             await toast(`Searching ${payerOption.textContent.trim()} | ${pending.reference}`);
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
+            if (destroyed) return;
             await gmDelete();
             document.getElementById('yd-provider-login-style')?.remove();
             await toast(error.message || 'Unable to open beneficiary search.', 'error');
@@ -323,6 +341,7 @@
                 return originalCallback.apply(this, arguments);
             };
             guardedCallback.__ydGuarded = true;
+            pulsePatches.push({ name: 'CheckEligibility_CallBack', original: originalCallback, wrapped: guardedCallback });
             page.CheckEligibility_CallBack = guardedCallback;
         }
         const originalSelect = page.selectBenefFromGrid;
@@ -336,6 +355,7 @@
                 return originalSelect.apply(this, arguments);
             };
             guardedSelect.__ydGuarded = true;
+            pulsePatches.push({ name: 'selectBenefFromGrid', original: originalSelect, wrapped: guardedSelect });
             page.selectBenefFromGrid = guardedSelect;
         }
         const originalGrid = page.fillGridMultipleBenef;
@@ -349,6 +369,7 @@
                 return originalGrid.call(this, exactRows);
             };
             guardedGrid.__ydGuarded = true;
+            pulsePatches.push({ name: 'fillGridMultipleBenef', original: originalGrid, wrapped: guardedGrid });
             page.fillGridMultipleBenef = guardedGrid;
         }
     };
@@ -401,6 +422,7 @@
                 return originalCallback.apply(this, arguments);
             };
             guardedCallback.__ydGuarded = true;
+            pulsePatches.push({ name: 'GetPrescriptionDetails_CallBack', original: originalCallback, wrapped: guardedCallback });
             page.GetPrescriptionDetails_CallBack = guardedCallback;
         }
         const status = document.getElementById('ctl00_ContentPlaceHolderBody_lblPrescriptionStats');
@@ -436,7 +458,7 @@
     };
 
     const runPulse = async () => {
-        if (!SESSION_ID) return;
+        if (destroyed || !SESSION_ID) return;
         let pending = await gmGet();
         if (!pending || pending.provider !== 'nextcare') return;
         document.title = `${pending.prescriptionIndex || 1}/${pending.totalPrescriptions || 1} - ${pending.prescriptionKey} | NextCare PULSE`;
@@ -449,7 +471,7 @@
             await ready();
             await toast(`Log in to NextCare PULSE in one tab.\nThis tab: ${pending.prescriptionIndex || 1}/${pending.totalPrescriptions || 1}\nPK: ${pending.prescriptionKey}\nOther tabs will continue automatically.`);
             const deadline = Date.now() + 20 * 60 * 1000;
-            while (Date.now() < deadline) {
+            while (!destroyed && Date.now() < deadline) {
                 const signal = await GM_getValue(authKey(pending.batchId), null);
                 if (signal?.authenticated && Number(signal.updatedAt || 0) >= Number(pending.createdAt || 0)) {
                     location.replace(`${PULSE}/CreateClaim2.aspx`);
@@ -457,7 +479,7 @@
                 }
                 await delay(1500);
             }
-            await toast('PULSE login was not detected. Log in and refresh this tab to continue.', 'error');
+            if (!destroyed) await toast('PULSE login was not detected. Log in and refresh this tab to continue.', 'error');
             return;
         }
         if (!path.includes('/createclaim2.aspx')) {
@@ -503,6 +525,7 @@
             }
             await loadPulsePrescription(pending);
         } catch (error) {
+            if (destroyed) return;
             await updatePending({ stage: 'error', error: error.message || 'PULSE workflow failed.' });
             await toast(error.message || 'Unable to continue NextCare PULSE approval.', 'error');
         }
@@ -530,6 +553,7 @@
         : provider === 'nicedeer' ? 'OPEN NICE DEER APPROVAL' : 'OPEN PROVIDER APPROVAL';
 
     const setButtonState = (loading, provider = selectedProvider) => {
+        if (destroyed) return;
         const button = document.getElementById('yd-open-provider-approval');
         if (!button) return;
         const text = loading ? 'CONNECTING...' : buttonText(provider);
@@ -544,7 +568,7 @@
     };
 
     const openApproval = async () => {
-        if (connecting) return;
+        if (destroyed || connecting) return;
         const opened = [];
         try {
             const task = getTaskData();
@@ -594,7 +618,7 @@
     };
 
     const refreshProviderButton = () => {
-        if (connecting) return;
+        if (destroyed || connecting) return;
         try {
             const payer = getMiniValue('Payer');
             if (!payer) return;
@@ -604,50 +628,8 @@
         } catch {}
     };
 
-    const mountDashboardButton = () => {
-        const nav = document.querySelector('#nav-wrapper');
-        if (!nav) return;
-        const userMenu = [...nav.querySelectorAll('.relative')].find(node => node.querySelector('button span.font-extrabold'));
-        const group = userMenu?.parentElement;
-        if (!group) return;
-        let button = nav.querySelector('#yd-mini-dashboard-link');
-        if (!button) {
-            button = document.createElement('a');
-            button.id = 'yd-mini-dashboard-link';
-            button.href = DASHBOARD_URL;
-            button.target = '_blank';
-            button.rel = 'noopener noreferrer';
-            button.title = 'Open Yodawy Dashboard';
-            button.setAttribute('aria-label', 'Open Yodawy Dashboard');
-            button.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="5" rx="1.5"></rect><rect x="13" y="10" width="8" height="11" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect></svg><span>DASHBOARD</span>';
-            Object.assign(button.style, {
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '7px',
-                height: '34px',
-                padding: '0 12px',
-                marginRight: '10px',
-                border: '1px solid #68465f',
-                borderRadius: '8px',
-                background: '#875a7b',
-                color: '#ffffff',
-                font: '800 11px/1 Arial,sans-serif',
-                letterSpacing: '.25px',
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer',
-                boxShadow: '0 1px 3px #0002',
-                transition: 'background-color .15s ease, transform .15s ease'
-            });
-            button.addEventListener('mouseenter', () => { button.style.backgroundColor = '#68465f'; });
-            button.addEventListener('mouseleave', () => { button.style.backgroundColor = '#875a7b'; });
-        }
-        if (button.parentElement !== group || button.nextElementSibling !== userMenu) group.insertBefore(button, userMenu);
-    };
-
     const mountButton = () => {
-        if (!document.body) return;
+        if (destroyed || !document.body) return;
         const footer = [...document.querySelectorAll('footer')].find(node =>
             [...node.querySelectorAll('button')].some(button => normalize(button.textContent).includes('unabletosubmit'))
         );
@@ -688,11 +670,9 @@
         refreshProviderButton();
     };
 
-    const refreshMiniScreenUI = () => {
-        mountDashboardButton();
-        mountButton();
-    };
-    const observer = new MutationObserver(refreshMiniScreenUI);
+    observer = new MutationObserver(mountButton);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    refreshMiniScreenUI();
-})();
+    mountButton();
+
+    })();
+})(window);
