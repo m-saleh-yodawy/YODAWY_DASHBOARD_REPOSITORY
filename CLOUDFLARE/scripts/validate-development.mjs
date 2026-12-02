@@ -117,6 +117,11 @@ const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-war
 if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
 if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
 
+
+const confirmationSource = await fs.readFile(path.join(toolsRoot, "confirmation-type.js"), "utf8").catch(() => "");
+const confirmationWidthRules = confirmationSource.match(/#\$\{C\.I\}\{display:flex;flex:2 1 0%/g) || [];
+if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-width:68px")) failures.push("Confirmation Type: dedicated toolbar width or readable equal button sizing is missing.");
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
