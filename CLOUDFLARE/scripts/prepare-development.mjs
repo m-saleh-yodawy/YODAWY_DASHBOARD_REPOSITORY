@@ -100,6 +100,17 @@ manifest.tools.push(approvalTool);
 activeTools.push(approvalTool);
 await fs.copyFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", approvalToolFile), path.join(assetsRoot, approvalToolFile));
 
+const receiptToolFile = "multi-provider-receipt-bridge.js";
+const receiptToolSource = await fs.readFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", receiptToolFile), "utf8");
+const receiptToolMatches = receiptToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+const expectedReceiptMatches = ["https://nicedeer.net/Apps/NewPharmacy/Claim/*", "https://mini-screens.yodawy.com/approval-task-view/*"];
+if (JSON.stringify(receiptToolMatches) !== JSON.stringify(expectedReceiptMatches) || !receiptToolSource.includes("const TOOL_ID = 'TOOL-024'") || !receiptToolSource.includes("PAGE.YODAWY_SHARED_STORE") || !receiptToolSource.includes("RUNTIME_ENVIRONMENT !== 'PRODUCTION'")) throw new Error("Development Multi-Payer Receipt Bridge metadata or runtime safety is invalid.");
+if (manifest.tools.some(tool => tool.id === "TOOL-024" || tool.file === receiptToolFile)) throw new Error("Development Multi-Payer Receipt Bridge identity already exists in the canonical manifest.");
+const receiptTool = { id: "TOOL-024", file: receiptToolFile, name: "Multi-Payer Receipt Bridge", description: "Transfer verified A4 receipts for supported NiceDeer payers to matching MiniScreens approval tasks.", enabled: true, sha256: crypto.createHash("sha256").update(receiptToolSource, "utf8").digest("hex"), matches: receiptToolMatches, icon: "fa-solid fa-file-pdf", category: "APPROVAL TOOLS" };
+manifest.tools.push(receiptTool);
+activeTools.push(receiptTool);
+await fs.copyFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", receiptToolFile), path.join(assetsRoot, receiptToolFile));
+
 const legacyFile = "portal-tool-old.js";
 const legacyPath = path.join(legacyRoot, legacyFile);
 let legacySha = null;
@@ -114,13 +125,13 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-const activeFiles = new Set([...toolFiles, approvalToolFile]);
+const activeFiles = new Set([...toolFiles, approvalToolFile, receiptToolFile]);
 for (const tool of manifest.tools) {
   if (!activeFiles.has(tool.file)) tool.enabled = false;
   delete tool.version;
 }
 
-const preservedAssets = new Set([...toolFiles, legacyFile, approvalToolFile]);
+const preservedAssets = new Set([...toolFiles, legacyFile, approvalToolFile, receiptToolFile]);
 for (const file of await fs.readdir(assetsRoot)) {
   if (file.endsWith(".js") && !preservedAssets.has(file)) await fs.unlink(path.join(assetsRoot, file));
 }
@@ -140,7 +151,7 @@ for (const tool of manifest.tools.filter(item => !item.enabled)) {
   statements.push("UPDATE tools SET enabled=0, updated_at=CURRENT_TIMESTAMP WHERE tool_id=" + quote(tool.id) + ";");
 }
 for (const tool of activeTools) {
-  const visibility = ["TOOL-004", "TOOL-019", "TOOL-023"].includes(tool.id) ? "PUBLIC" : "PRIVATE";
+  const visibility = ["TOOL-004", "TOOL-019", "TOOL-023", "TOOL-024"].includes(tool.id) ? "PUBLIC" : "PRIVATE";
   statements.push("INSERT OR IGNORE INTO tool_visibility (tool_id, mode, updated_at) VALUES (" + quote(tool.id) + ", " + quote(visibility) + ", CURRENT_TIMESTAMP);");
 }
 await fs.writeFile(path.join(buildRoot, "sync-tools.sql"), statements.join("\n") + "\n");
@@ -175,16 +186,16 @@ const devPermissionsPath = path.join(publicRoot, "runtime", "core-permissions-en
 let devPermissions = await fs.readFile(devPermissionsPath, "utf8");
 const permissionMarker = "toolId === 'TOOL-019'";
 if ((devPermissions.match(/toolId === 'TOOL-019'/g) || []).length < 3) throw new Error("Unexpected DEV permissions engine structure.");
-devPermissions = devPermissions.replaceAll(permissionMarker, "(toolId === 'TOOL-019' || toolId === 'TOOL-023')");
+devPermissions = devPermissions.replaceAll(permissionMarker, "(toolId === 'TOOL-019' || toolId === 'TOOL-023' || toolId === 'TOOL-024')");
 await fs.writeFile(devPermissionsPath, devPermissions);
 const devSettingsPath = path.join(publicRoot, "runtime", "core-settings-engine.js");
 let devSettings = await fs.readFile(devSettingsPath, "utf8");
-devSettings = devSettings.replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
-if (!devSettings.includes("['TOOL-019', 'TOOL-023'].includes(toolId)")) throw new Error("DEV Approval default-enabled state was not configured.");
+devSettings = devSettings.replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
+if (!devSettings.includes("['TOOL-019', 'TOOL-023', 'TOOL-024'].includes(toolId)")) throw new Error("DEV Approval default-enabled state was not configured.");
 await fs.writeFile(devSettingsPath, devSettings);
 const devDashboardPath = path.join(publicRoot, "runtime", "dashboard-ui.js");
 let devDashboard = await fs.readFile(devDashboardPath, "utf8");
-devDashboard = devDashboard.replaceAll("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')", "(['TOOL-019', 'TOOL-023'].includes(tool.id) ? 'ENABLED' : 'DISABLED')");
+devDashboard = devDashboard.replaceAll("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')", "(['TOOL-019', 'TOOL-023', 'TOOL-024'].includes(tool.id) ? 'ENABLED' : 'DISABLED')");
 await fs.writeFile(devDashboardPath, devDashboard);
 
 const runtimeConfigPath = path.join(publicRoot, "runtime-config.js");
