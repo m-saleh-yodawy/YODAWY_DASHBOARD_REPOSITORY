@@ -157,6 +157,38 @@ const page = PAGE;
         input.dispatchEvent(new page.Event('change', { bubbles: true }));
     };
 
+    const prepareProviderLogin = async provider => {
+        const cloud = await waitFor(() => page.YODAWY_CLOUD_CONTEXT?.request, 20000, 250).catch(() => null);
+        if (typeof cloud !== 'function') throw new Error('YODAWY Dashboard secure session is unavailable. Sign in to the Dashboard and try again.');
+        const response = await cloud('/api/dashboard/insurance-passwords/retrieve', { method: 'POST', body: { provider } });
+        if (response?.success !== true || !response.credentials?.username || !response.credentials?.password) throw new Error('No saved ' + provider.replaceAll('_', ' ') + ' credentials. Add them in Dashboard > Sites Passwords or sign in manually.');
+        const visible = input => Boolean(input && !input.disabled && input.getClientRects().length && page.getComputedStyle(input).visibility !== 'hidden');
+        const passwordFields = [...document.querySelectorAll('input[type="password"]')].filter(visible);
+        if (passwordFields.length !== 1) throw new Error('The provider login form could not be identified safely. Sign in manually.');
+        const passwordInput = passwordFields[0];
+        const form = passwordInput.closest('form') || document;
+        const inputs = [...form.querySelectorAll('input')].filter(visible);
+        const usernameFields = inputs.filter(input => {
+            if (input === passwordInput) return false;
+            if (!['text', 'email', 'tel'].includes(String(input.type || 'text').toLowerCase())) return false;
+            const key = [input.name, input.id, input.placeholder, input.autocomplete].join(' ').toLowerCase();
+            return !/captcha|otp|verification|security.?code|two.?factor|token|search|remember/.test(key);
+        });
+        const preferred = usernameFields.filter(input => /user(name)?|login|email|account/.test([input.name, input.id, input.placeholder, input.autocomplete].join(' ').toLowerCase()));
+        const usernameInput = preferred.length === 1 ? preferred[0] : usernameFields.length === 1 ? usernameFields[0] : null;
+        if (!usernameInput) throw new Error('The provider username field could not be identified safely. Sign in manually.');
+        const challengeRequired = inputs.some(input => {
+            if (input === usernameInput || input === passwordInput) return false;
+            const key = [input.name, input.id, input.placeholder, input.autocomplete].join(' ').toLowerCase();
+            return /captcha|otp|verification|security.?code|two.?factor|auth.?code/.test(key);
+        }) || Boolean(form.querySelector('iframe[src*="captcha"],.g-recaptcha,.h-captcha'));
+        await setValue(usernameInput, response.credentials.username);
+        await setValue(passwordInput, response.credentials.password);
+        response.credentials.password = '';
+        const submitButton = [...form.querySelectorAll('button[type="submit"],input[type="submit"]')].find(visible) ||
+            [...form.querySelectorAll('button,input[type="button"]')].find(element => visible(element) && /^(log\s*in|login|sign\s*in|دخول)$/i.test(String(element.textContent || element.value || '').trim()));
+        return { submitButton: challengeRequired ? null : submitButton || null, challengeRequired };
+    };
     const getMiniRoot = () => {
         const root = document.querySelector('div.flex.flex-col.px-4.py-4');
         if (!root) throw new Error('Mini Screens approval details were not found.');
@@ -264,6 +296,7 @@ const page = PAGE;
             payerName: payerConfig.name,
             reference,
             vcns,
+            authBatchId: randomId(),
             createdAt: Date.now(),
             updatedAt: Date.now(),
             stage: 'start'
@@ -314,11 +347,46 @@ const page = PAGE;
                 location.replace(SWITCH_DOMAIN);
                 return;
             }
-            document.getElementById('yd-provider-login-style')?.remove();
-            await toast('Log in to NiceDeer manually. After a successful login, the saved approval search will continue automatically.');
+            if (['submitting_login', 'manual_login'].includes(pending.stage)) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast(pending.stage === 'manual_login' ? 'Dashboard credentials were filled. Complete the provider verification step manually.' : 'Automatic sign-in was attempted. Complete the NiceDeer login manually if the page remains here.');
+                return;
+            }
+            const batchId = String(pending.authBatchId || SESSION_ID);
+            if (Number(pending.vcnIndex || 1) > 1) {
+                const signal = await waitFor(async () => {
+                    const value = await GM_getValue(authKey(batchId), null);
+                    return value?.authenticated && Number(value.updatedAt || 0) >= Number(pending.createdAt || 0) ? value : null;
+                }, 120000, 1000).catch(() => null);
+                if (signal) {
+                    location.replace(NICE_SEARCH);
+                    return;
+                }
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast('Waiting for the first NiceDeer tab to sign in. Complete login in that tab; this VCN search will continue automatically.');
+                return;
+            }
+            try {
+                const login = await prepareProviderLogin('NICE_DEER');
+                await updatePending({ stage: login.submitButton ? 'submitting_login' : 'manual_login', loginAttemptedAt: Date.now() });
+                await GM_setValue(authKey(batchId), { loginStarted: true, updatedAt: Date.now() });
+                document.getElementById('yd-provider-login-style')?.remove();
+                if (login.submitButton) {
+                    login.submitButton.click();
+                    await toast('Using the saved NiceDeer credentials from Dashboard. Waiting for the provider session...');
+                } else {
+                    await toast('NiceDeer credentials were filled. Complete the verification or login step manually.');
+                }
+            } catch (error) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast(error.message || 'Unable to load NiceDeer credentials. Sign in manually.', 'error');
+            }
             return;
         }
-        if (pending.stage === 'checking_login' && !path.includes('/claim/openclaim') && !path.includes('/beneficiary/search')) {
+        if (['checking_login', 'submitting_login', 'manual_login'].includes(pending.stage)) {
+            await GM_setValue(authKey(String(pending.authBatchId || SESSION_ID)), { authenticated: true, updatedAt: Date.now() });
+        }
+        if (['checking_login', 'submitting_login', 'manual_login'].includes(pending.stage) && !path.includes('/claim/openclaim') && !path.includes('/beneficiary/search')) {
             await updatePending({ stage: 'opening_search' });
             location.replace(NICE_SEARCH);
             return;
@@ -531,7 +599,23 @@ const page = PAGE;
         }
         if (isLogin) {
             await ready();
-            await toast(`Log in to NextCare PULSE in one tab.\nThis tab: ${pending.prescriptionIndex || 1}/${pending.totalPrescriptions || 1}\nPK: ${pending.prescriptionKey}\nOther tabs will continue automatically.`);
+            if (Number(pending.prescriptionIndex || 1) === 1 && !['submitting_login', 'manual_login'].includes(pending.stage)) {
+                try {
+                    const login = await prepareProviderLogin('PULSE');
+                    await updatePending({ stage: login.submitButton ? 'submitting_login' : 'manual_login', loginAttemptedAt: Date.now() });
+                    await GM_setValue(authKey(pending.batchId), { loginStarted: true, updatedAt: Date.now() });
+                    if (login.submitButton) {
+                        login.submitButton.click();
+                        await toast('Using the saved NextCare PULSE credentials from Dashboard. Waiting for the provider session...');
+                        return;
+                    }
+                    await toast('PULSE credentials were filled. Complete the verification or login step manually.');
+                } catch (error) {
+                    await toast(error.message || 'Unable to load PULSE credentials. Sign in manually.', 'error');
+                }
+            } else {
+                await toast('Waiting for the first NextCare PULSE tab to sign in. Other tabs will continue automatically.');
+            }
             const deadline = Date.now() + 20 * 60 * 1000;
             while (!destroyed && Date.now() < deadline) {
                 const signal = await GM_getValue(authKey(pending.batchId), null);
@@ -541,7 +625,7 @@ const page = PAGE;
                 }
                 await delay(1500);
             }
-            if (!destroyed) await toast('PULSE login was not detected. Log in and refresh this tab to continue.', 'error');
+            if (!destroyed) await toast('PULSE login was not detected. Complete the login manually and retry if needed.', 'error');
             return;
         }
         if (!path.includes('/createclaim2.aspx')) {
