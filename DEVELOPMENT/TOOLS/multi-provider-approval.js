@@ -180,21 +180,28 @@ const page = PAGE;
 
     const getMiniVCNs = (root = getMiniRoot()) => {
         const values = [];
+        const seen = new Set();
         const add = value => {
             const normalized = normalizeCard(value);
-            if (normalized.length >= 5 && normalized.length <= 14 && !values.includes(normalized)) values.push(normalized);
+            if (normalized.length >= 5 && normalized.length <= 14 && !seen.has(normalized)) {
+                seen.add(normalized);
+                values.push(normalized);
+            }
         };
-        for (const label of root.querySelectorAll('span.text-gray-600')) {
-            const key = normalize(label.textContent).replace(/:$/, '');
-            if (!/^(?:(?:other|additional)(?:vcn|vsn)s?|(?:vcn|vsn)(?:number)?\d*)$/.test(key)) continue;
+        const labels = [...root.querySelectorAll('span.text-gray-600')];
+        const keyLabels = labels.filter(node => /^prescriptionkey\d*$/.test(normalize(node.textContent).replace(/:$/, '')));
+        const keyRank = node => Number(normalize(node.textContent).replace(/:$/, '').match(/^prescriptionkey(\d*)$/)?.[1] || 1);
+        const otherLabels = labels.filter(node => /^(?:(?:other|additional)(?:vcn|vsn|pks?)s?|(?:vcn|vsn)(?:number)?\d*)$/.test(normalize(node.textContent).replace(/:$/, '')));
+        const orderedLabels = [...keyLabels.sort((a, b) => keyRank(a) - keyRank(b)), ...otherLabels];
+        for (const label of orderedLabels) {
             const row = label.closest('div.flex') || label.parentElement;
             if (!row) continue;
-            const source = String(row.textContent || '').replace(label.textContent, ' ');
-            for (const match of source.match(/[A-Z0-9][A-Z0-9-]{4,13}/gi) || []) add(match);
+            const rowText = String(row.textContent || '').replace(label.textContent, ' ');
+            for (const match of rowText.match(/[A-Z0-9][A-Z0-9-]{4,13}/gi) || []) add(match);
         }
         for (const input of root.querySelectorAll('input,textarea')) {
             const key = normalize([input.id, input.name, input.getAttribute('aria-label')].join(' '));
-            if (/vcn|vsn/.test(key)) add(input.value);
+            if (/vcn|vsn|prescriptionkey/.test(key)) add(input.value);
         }
         return values;
     };
