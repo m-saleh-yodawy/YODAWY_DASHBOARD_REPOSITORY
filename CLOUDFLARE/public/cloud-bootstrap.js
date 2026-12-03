@@ -196,78 +196,55 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261203-nicedeer-storage-relay-auth-lock-v2';
-    const DEV_WORKER_ORIGIN = new URL(API).origin;
-    const DEV_WORKER_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-    const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
-    const DEV_WORKER_RELAY_HEADERS = new Set(['accept', 'authorization', 'content-type']);
-    const DEV_WORKER_RELAY_SESSION_PREFIX = 'yd_dev_worker_relay_session_v1:';
-    const DEV_WORKER_RELAY_SESSIONS_PREFIX = 'yd_dev_worker_relay_sessions_v1:';
-    const DEV_WORKER_RELAY_REQUEST_PREFIX = 'yd_dev_worker_relay_request_v1:';
-    const DEV_WORKER_RELAY_DATA_PREFIX = 'yd_dev_worker_relay_data_v1:';
-    const DEV_WORKER_RELAY_RESPONSE_PREFIX = 'yd_dev_worker_relay_response_v1:';
-    const DEV_WORKER_RELAY_ACK_PREFIX = 'yd_dev_worker_relay_ack_v1:';
-    const DEV_WORKER_RELAY_TTL = 15 * 60 * 1000;
-    const DEV_WORKER_RELAY_BODY_LIMIT = 1048576;
-    const DEV_WORKER_RELAY_RESPONSE_LIMIT = 4194304;
-    const DEV_WORKER_RELAY_SESSION_VALID = value => /^[a-z0-9-]{8,60}$/i.test(String(value || ''));
-    const DEV_WORKER_RELAY_REQUEST_VALID = value => /^[a-z0-9-]{8,100}$/i.test(String(value || ''));
-    const relayDelay = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
-    const relayRandomId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
-    let relayQueueWrite = Promise.resolve();
+    const ASSET_VERSION = '20261203-provider-direct-worker-persistent-session-v1';
 
-    const normalizeRelayHeaders = source => {
+    const DEV_WORKER_ORIGIN = new URL(API).origin;
+    const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
+    const DEV_WORKER_REQUEST_HEADERS = new Set(['accept', 'authorization', 'content-type']);
+    const DEV_WORKER_BODY_LIMIT = 1048576;
+    const DEV_WORKER_RESPONSE_LIMIT = 4194304;
+    const DEV_PROVIDER_SESSION_VALID = value => /^[a-z0-9-]{8,60}$/i.test(String(value || ''));
+    const delay = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
+    const randomId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+
+    const normalizeRequestHeaders = source => {
         const result = {};
         if (source instanceof PAGE.Headers) {
             source.forEach((value, key) => {
-                if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = value;
+                if (DEV_WORKER_REQUEST_HEADERS.has(key.toLowerCase())) result[key] = value;
             });
         } else if (Array.isArray(source)) {
             for (const [key, value] of source) {
-                if (DEV_WORKER_RELAY_HEADERS.has(String(key).toLowerCase())) result[key] = String(value);
+                if (DEV_WORKER_REQUEST_HEADERS.has(String(key).toLowerCase())) result[key] = String(value);
             }
         } else if (source && typeof source === 'object') {
             for (const [key, value] of Object.entries(source)) {
-                if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = String(value);
+                if (DEV_WORKER_REQUEST_HEADERS.has(key.toLowerCase())) result[key] = String(value);
             }
         }
         return result;
     };
 
-    const encodeRelayBody = buffer => {
-        const bytes = new Uint8Array(buffer);
-        let binary = '';
-        for (let offset = 0; offset < bytes.length; offset += 32768) binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
-        return PAGE.btoa(binary);
-    };
-
-    const decodeRelayBody = value => {
-        const binary = PAGE.atob(String(value || ''));
-        const bytes = new Uint8Array(binary.length);
-        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-        return bytes.buffer;
-    };
-
-    const getWorkerRelaySessionId = () => {
+    const getProviderSessionId = () => {
         let value = '';
         try { value = new URLSearchParams(PAGE.location.search).get('yd_session') || ''; } catch {}
-        if (!DEV_WORKER_RELAY_SESSION_VALID(value)) {
+        if (!DEV_PROVIDER_SESSION_VALID(value)) {
             try { value = PAGE.sessionStorage.getItem('yd_provider_approval_session_v3') || ''; } catch {}
         } else {
             try { PAGE.sessionStorage.setItem('yd_provider_approval_session_v3', value); } catch {}
         }
-        return DEV_WORKER_RELAY_SESSION_VALID(value) ? value : '';
+        return DEV_PROVIDER_SESSION_VALID(value) ? value : '';
     };
 
-    const installProviderRelayLinkPropagation = () => {
-        const sessionId = getWorkerRelaySessionId();
+    const installProviderSessionPropagation = () => {
+        const sessionId = getProviderSessionId();
         if (!sessionId) return false;
         const decorate = element => {
             if (!element || element.nodeType !== 1) return;
             const attribute = element.matches('a[href],area[href]') ? 'href' : element.matches('form') ? 'action' : element.matches('button[formaction],input[formaction]') ? 'formaction' : '';
             if (!attribute) return;
             const value = element.getAttribute(attribute) || (attribute === 'action' ? PAGE.location.href : '');
-            if (!value || /^\\s*(?:#|javascript:|mailto:|tel:)/i.test(value)) return;
+            if (!value || /^\s*(?:#|javascript:|mailto:|tel:)/i.test(value)) return;
             try {
                 const target = new PAGE.URL(value, PAGE.location.href);
                 if (target.origin !== PAGE.location.origin) return;
@@ -298,182 +275,32 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         return true;
     };
 
-    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'nicedeer.net') installProviderRelayLinkPropagation();
+    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'nicedeer.net') installProviderSessionPropagation();
 
-    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'mini-screens.yodawy.com' && PAGE.location.pathname.startsWith('/approval-task-view/')) {
-        let parentId = '';
-        try { parentId = PAGE.sessionStorage.getItem('yd_dev_worker_relay_parent_v1') || ''; } catch {}
-        if (!DEV_WORKER_RELAY_SESSION_VALID(parentId)) {
-            parentId = relayRandomId();
-            try { PAGE.sessionStorage.setItem('yd_dev_worker_relay_parent_v1', parentId); } catch {}
-        }
-        const sessionsKey = DEV_WORKER_RELAY_SESSIONS_PREFIX + parentId;
-        const relayWatchers = new Map();
-        const relayBusy = new Set();
-        const cleanupRelaySession = async sessionId => {
-            const watcher = relayWatchers.get(sessionId);
-            if (watcher) {
-                sharedStore.unlisten(watcher.listenerId);
-                PAGE.clearTimeout(watcher.expiryTimer);
-                relayWatchers.delete(sessionId);
-            }
-            const queueKey = DEV_WORKER_RELAY_REQUEST_PREFIX + sessionId;
-            const queue = await sharedStore.get(queueKey, []);
-            for (const requestId of Array.isArray(queue) ? queue : []) {
-                await sharedStore.remove(DEV_WORKER_RELAY_DATA_PREFIX + sessionId + ':' + requestId);
-                await sharedStore.remove(DEV_WORKER_RELAY_RESPONSE_PREFIX + sessionId + ':' + requestId);
-                await sharedStore.remove(DEV_WORKER_RELAY_ACK_PREFIX + sessionId + ':' + requestId);
-            }
-            await sharedStore.remove(DEV_WORKER_RELAY_SESSION_PREFIX + sessionId);
-            await sharedStore.remove(queueKey);
-        };
-        const processRelaySession = async sessionId => {
-            if (relayBusy.has(sessionId)) return;
-            relayBusy.add(sessionId);
-            try {
-                const session = await sharedStore.get(DEV_WORKER_RELAY_SESSION_PREFIX + sessionId, null);
-                if (!session || session.parentId !== parentId) return;
-                if (Number(session.expiresAt) <= Date.now()) {
-                    void cleanupRelaySession(sessionId);
-                    return;
-                }
-                const queue = await sharedStore.get(DEV_WORKER_RELAY_REQUEST_PREFIX + sessionId, []);
-                for (const requestId of Array.isArray(queue) ? queue.slice(-50) : []) {
-                    if (!DEV_WORKER_RELAY_REQUEST_VALID(requestId)) continue;
-                    const dataKey = DEV_WORKER_RELAY_DATA_PREFIX + sessionId + ':' + requestId;
-                    const responseKey = DEV_WORKER_RELAY_RESPONSE_PREFIX + sessionId + ':' + requestId;
-                    const ackKey = DEV_WORKER_RELAY_ACK_PREFIX + sessionId + ':' + requestId;
-                    const [ack, existingResponse, payload] = await Promise.all([
-                        sharedStore.get(ackKey, null),
-                        sharedStore.get(responseKey, null),
-                        sharedStore.get(dataKey, null)
-                    ]);
-                    if (ack || existingResponse || !payload || payload.id !== requestId) continue;
-                    const reply = async value => {
-                        if (await sharedStore.get(ackKey, null)) return;
-                        await sharedStore.set(responseKey, { id: requestId, ...value, createdAt: Date.now() });
-                    };
-                    try {
-                        const target = new URL(String(payload.url || ''), API);
-                        const method = String(payload.method || 'GET').toUpperCase();
-                        if (!DEV_WORKER_PATH_ALLOWED(target) || !DEV_WORKER_METHODS.has(method)) throw new Error('DEV_WORKER_RELAY_REQUEST_BLOCKED');
-                        const headers = normalizeRelayHeaders(payload.headers);
-                        const body = payload.body == null ? undefined : String(payload.body);
-                        if (body && body.length > DEV_WORKER_RELAY_BODY_LIMIT) throw new Error('DEV_WORKER_RELAY_BODY_TOO_LARGE');
-                        if (Date.now() - Number(payload.createdAt || 0) > 30000) throw new Error('DEV_WORKER_RELAY_REQUEST_EXPIRED');
-                        const response = await PAGE.fetch(target.href, { method, headers, body, mode: 'cors', cache: 'no-store', credentials: 'omit' });
-                        const responseBody = await response.arrayBuffer();
-                        if (responseBody.byteLength > DEV_WORKER_RELAY_RESPONSE_LIMIT) throw new Error('DEV_WORKER_RELAY_RESPONSE_TOO_LARGE');
-                        const responseHeaders = [...response.headers.entries()].filter(([name]) => !/^(?:set-cookie|set-cookie2|content-length|content-encoding|transfer-encoding|connection)$/i.test(name));
-                        await reply({ status: response.status, statusText: response.statusText, headers: responseHeaders, body: encodeRelayBody(responseBody) });
-                    } catch (error) {
-                        await reply({ error: String(error?.message || error || 'DEV_WORKER_RELAY_FAILED') });
-                    }
-                }
-            } catch {
-            } finally {
-                relayBusy.delete(sessionId);
-            }
-        };
-        const startRelayWatcher = async sessionId => {
-            if (!DEV_WORKER_RELAY_SESSION_VALID(sessionId) || relayWatchers.has(sessionId)) return false;
-            const session = await sharedStore.get(DEV_WORKER_RELAY_SESSION_PREFIX + sessionId, null);
-            if (!session || session.parentId !== parentId || Number(session.expiresAt) <= Date.now()) return false;
-            const queueKey = DEV_WORKER_RELAY_REQUEST_PREFIX + sessionId;
-            const listenerId = sharedStore.listen(queueKey, () => { void processRelaySession(sessionId); });
-            const expiryTimer = PAGE.setTimeout(() => { void cleanupRelaySession(sessionId); }, Math.max(0, Number(session.expiresAt) - Date.now()));
-            relayWatchers.set(sessionId, { listenerId, expiryTimer });
-            await processRelaySession(sessionId);
-            return true;
-        };
-        Object.defineProperty(PAGE, 'YODAWY_DEV_WORKER_RELAY_REGISTER', {
-            configurable: true,
-            value: async sessionId => {
-                const id = String(sessionId || '').trim();
-                if (!DEV_WORKER_RELAY_SESSION_VALID(id)) throw new Error('DEV_WORKER_RELAY_INVALID_SESSION');
-                const createdAt = Date.now();
-                await sharedStore.set(DEV_WORKER_RELAY_SESSION_PREFIX + id, { parentId, createdAt, expiresAt: createdAt + DEV_WORKER_RELAY_TTL });
-                const existing = await sharedStore.get(sessionsKey, []);
-                const sessions = Array.isArray(existing) ? existing.filter(item => DEV_WORKER_RELAY_SESSION_VALID(item) && item !== id) : [];
-                sessions.push(id);
-                await sharedStore.set(sessionsKey, sessions.slice(-50));
-                if (!await startRelayWatcher(id)) throw new Error('DEV_WORKER_RELAY_REGISTRATION_FAILED');
-                return true;
-            }
-        });
-        void (async () => {
-            const existing = await sharedStore.get(sessionsKey, []);
-            const sessions = [];
-            for (const sessionId of Array.isArray(existing) ? existing : []) {
-                if (!DEV_WORKER_RELAY_SESSION_VALID(sessionId)) continue;
-                const session = await sharedStore.get(DEV_WORKER_RELAY_SESSION_PREFIX + sessionId, null);
-                if (session?.parentId === parentId && Number(session.expiresAt) > Date.now() && await startRelayWatcher(sessionId)) sessions.push(sessionId);
-                else await cleanupRelaySession(sessionId);
-            }
-            await sharedStore.set(sessionsKey, sessions);
-        })().catch(() => {});
-    }
-
-    const requestViaMiniScreens = async (target, init = {}) => {
-        const sessionId = getWorkerRelaySessionId();
-        if (!sessionId) throw new Error('DEV_WORKER_RELAY_UNAVAILABLE: Open NiceDeer from its Mini Screens approval task.');
-        const session = await sharedStore.get(DEV_WORKER_RELAY_SESSION_PREFIX + sessionId, null);
-        if (!session || Number(session.expiresAt) <= Date.now()) throw new Error('DEV_WORKER_RELAY_UNAVAILABLE: Open NiceDeer from its Mini Screens approval task.');
-        const requestId = relayRandomId();
-        const queueKey = DEV_WORKER_RELAY_REQUEST_PREFIX + sessionId;
-        const dataKey = DEV_WORKER_RELAY_DATA_PREFIX + sessionId + ':' + requestId;
-        const responseKey = DEV_WORKER_RELAY_RESPONSE_PREFIX + sessionId + ':' + requestId;
-        const ackKey = DEV_WORKER_RELAY_ACK_PREFIX + sessionId + ':' + requestId;
-        const method = String(init.method || 'GET').toUpperCase();
-        const body = init.body == null ? null : String(init.body);
-        if (body && body.length > DEV_WORKER_RELAY_BODY_LIMIT) throw new Error('DEV_WORKER_RELAY_BODY_TOO_LARGE');
-        await sharedStore.set(dataKey, { id: requestId, url: target.href, method, headers: normalizeRelayHeaders(init.headers), body, createdAt: Date.now() });
-        const append = relayQueueWrite.then(async () => {
-            const queue = await sharedStore.get(queueKey, []);
-            const values = Array.isArray(queue) ? queue.filter(DEV_WORKER_RELAY_REQUEST_VALID) : [];
-            await sharedStore.set(queueKey, [...new Set([...values.slice(-49), requestId])]);
-        });
-        relayQueueWrite = append.catch(() => {});
-        await append;
-        const deadline = Date.now() + 25000;
-        while (Date.now() < deadline) {
-            const result = await sharedStore.get(responseKey, null);
-            if (result?.id === requestId) {
-                await sharedStore.set(ackKey, { id: requestId, completedAt: Date.now() });
-                await sharedStore.remove(dataKey);
-                await sharedStore.remove(responseKey);
-                if (result.error) throw new Error(result.error);
-                const status = Number(result.status);
-                if (!status) throw new Error('DEV_WORKER_RELAY_EMPTY_RESPONSE');
-                const headers = new PAGE.Headers(result.headers || []);
-                const responseBody = decodeRelayBody(result.body || '');
-                const response = [204, 205, 304].includes(status) ? null : responseBody;
-                return new PAGE.Response(response, { status, statusText: result.statusText || '', headers });
-            }
-            await relayDelay(120);
-        }
-        await sharedStore.set(ackKey, { id: requestId, completedAt: Date.now(), timeout: true });
-        await sharedStore.remove(dataKey);
-        throw new Error('DEV_WORKER_RELAY_TIMEOUT: ' + target.pathname);
-    };    const workerFetch = async (input, init = {}) => {
+    const workerFetch = async (input, init = {}) => {
         const url = typeof input === 'string' ? input : input?.url || String(input);
         const target = new URL(url, API);
         if (!DEV_WORKER_PATH_ALLOWED(target)) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
         if (ENVIRONMENT !== 'DEVELOPMENT') return PAGE.fetch(input, init);
-        if (PAGE.location.hostname.toLowerCase() === 'nicedeer.net') return requestViaMiniScreens(target, init);
-        if (typeof GM_xmlhttpRequest !== 'function') return PAGE.fetch(input, init);
-        const requestHeaders = normalizeRelayHeaders(init.headers);
+        if (typeof GM_xmlhttpRequest !== 'function') {
+            if (PAGE.location.hostname.toLowerCase() === 'nicedeer.net') throw new Error('DEV_GM_NETWORK_UNAVAILABLE: refresh the Yodawy Development Loader and allow its Worker connection.');
+            return PAGE.fetch(input, init);
+        }
+        const method = String(init.method || input?.method || 'GET').toUpperCase();
+        const body = init.body;
+        if (typeof body === 'string' && body.length > DEV_WORKER_BODY_LIMIT) throw new Error('DEV_WORKER_REQUEST_TOO_LARGE');
+        const requestHeaders = normalizeRequestHeaders(init.headers);
         const raw = await new Promise((resolve, reject) => {
             try {
                 GM_xmlhttpRequest({
-                    method: String(init.method || input?.method || 'GET').toUpperCase(),
+                    method,
                     url: target.href,
                     headers: requestHeaders,
-                    data: init.body,
+                    data: body,
                     responseType: 'arraybuffer',
                     anonymous: true,
                     nocache: true,
-                    timeout: 20000,
+                    timeout: 30000,
                     onload: resolve,
                     onerror: () => reject(new Error('DEV_GM_NETWORK_ERROR: ' + target.pathname)),
                     ontimeout: () => reject(new Error('DEV_GM_NETWORK_TIMEOUT: ' + target.pathname)),
@@ -485,6 +312,8 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         });
         const status = Number(raw.status);
         if (!status) throw new Error('DEV_GM_NETWORK_EMPTY_RESPONSE: ' + target.pathname);
+        const responseBody = raw.response ?? raw.responseText ?? '';
+        if (Number(responseBody?.byteLength || 0) > DEV_WORKER_RESPONSE_LIMIT) throw new Error('DEV_GM_RESPONSE_TOO_LARGE: ' + target.pathname);
         const headers = new PAGE.Headers();
         for (const line of String(raw.responseHeaders || '').split(/\r?\n/)) {
             const index = line.indexOf(':');
@@ -493,8 +322,8 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             if (!name || /^(?:set-cookie|set-cookie2|content-length|content-encoding|transfer-encoding|connection)$/i.test(name)) continue;
             try { headers.append(name, line.slice(index + 1).trim()); } catch {}
         }
-        const body = [204, 205, 304].includes(status) ? null : raw.response ?? raw.responseText ?? '';
-        return new PAGE.Response(body, { status, statusText: raw.statusText || '', headers });
+        const response = [204, 205, 304].includes(status) ? null : responseBody;
+        return new PAGE.Response(response, { status, statusText: raw.statusText || '', headers });
     };
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
@@ -596,7 +425,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const AUTH_ACCESS_SKEW = 15000;
     const AUTH_REFRESH_LOCK_TTL = 30000;
     const AUTH_REFRESH_LOCK_TIMEOUT = 45000;
-    const authTabId = relayRandomId();
+    const authTabId = randomId();
     const save = async token => {
         if (token) await STORE.set(AUTH_REFRESH_KEY, token);
         else {
@@ -631,11 +460,11 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         while (Date.now() < deadline) {
             const active = await STORE.get(AUTH_REFRESH_LOCK_KEY, null);
             if (active && Number(active.expiresAt) > Date.now()) {
-                await relayDelay(150);
+                await delay(150);
                 continue;
             }
             await STORE.set(AUTH_REFRESH_LOCK_KEY, { owner: authTabId, expiresAt: Date.now() + AUTH_REFRESH_LOCK_TTL });
-            await relayDelay(300);
+            await delay(300);
             const confirmed = await STORE.get(AUTH_REFRESH_LOCK_KEY, null);
             if (confirmed?.owner === authTabId) return authTabId;
         }
