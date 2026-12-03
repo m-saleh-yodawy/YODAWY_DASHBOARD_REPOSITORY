@@ -357,7 +357,7 @@ const page = PAGE;
                 const signal = await waitFor(async () => {
                     const value = await GM_getValue(authKey(batchId), null);
                     return value?.authenticated && Number(value.updatedAt || 0) >= Number(pending.createdAt || 0) ? value : null;
-                }, 120000, 1000).catch(() => null);
+                }, 15 * 60 * 1000, 1000).catch(() => null);
                 if (signal) {
                     location.replace(NICE_SEARCH);
                     return;
@@ -378,6 +378,8 @@ const page = PAGE;
                     await toast('NiceDeer credentials were filled. Complete the verification or login step manually.');
                 }
             } catch (error) {
+                await updatePending({ stage: 'manual_login' });
+                await GM_setValue(authKey(batchId), { loginRequired: true, updatedAt: Date.now() });
                 document.getElementById('yd-provider-login-style')?.remove();
                 await toast(error.message || 'Unable to load NiceDeer credentials. Sign in manually.', 'error');
             }
@@ -611,6 +613,7 @@ const page = PAGE;
                     }
                     await toast('PULSE credentials were filled. Complete the verification or login step manually.');
                 } catch (error) {
+                    await updatePending({ stage: 'manual_login' });
                     await toast(error.message || 'Unable to load PULSE credentials. Sign in manually.', 'error');
                 }
             } else {
