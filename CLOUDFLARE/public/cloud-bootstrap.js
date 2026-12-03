@@ -196,16 +196,123 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261203-nicedeer-gm-network-v1';
+    const ASSET_VERSION = '20261203-nicedeer-opener-relay-v1';
+    const DEV_WORKER_ORIGIN = new URL(API).origin;
+    const DEV_MINISCREENS_ORIGIN = 'https://mini-screens.yodawy.com';
+    const DEV_NICEDEER_ORIGIN = 'https://nicedeer.net';
+    const DEV_WORKER_RELAY_REQUEST = 'YD_DEV_WORKER_RELAY_REQUEST';
+    const DEV_WORKER_RELAY_RESPONSE = 'YD_DEV_WORKER_RELAY_RESPONSE';
+    const DEV_WORKER_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+    const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
+    const DEV_WORKER_RELAY_HEADERS = new Set(['accept', 'authorization', 'content-type']);
+    const relayClients = new WeakSet();
+    let relaySequence = 0;
+    const relayPending = new Map();
+
+    const normalizeRelayHeaders = source => {
+        const result = {};
+        if (source instanceof PAGE.Headers) source.forEach((value, key) => { if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = value; });
+        else if (Array.isArray(source)) for (const [key, value] of source) if (DEV_WORKER_RELAY_HEADERS.has(String(key).toLowerCase())) result[key] = String(value);
+        else if (source && typeof source === 'object') for (const [key, value] of Object.entries(source)) if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = String(value);
+        return result;
+    };
+
+    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'mini-screens.yodawy.com' && PAGE.location.pathname.startsWith('/approval-task-view/')) {
+        Object.defineProperty(PAGE, 'YODAWY_DEV_WORKER_RELAY_REGISTER', {
+            configurable: true,
+            value: childWindow => {
+                if (!childWindow || childWindow === PAGE || typeof childWindow.postMessage !== 'function') throw new Error('DEV_WORKER_RELAY_INVALID_WINDOW');
+                relayClients.add(childWindow);
+                return true;
+            }
+        });
+        if (!PAGE.__YD_DEV_WORKER_RELAY_LISTENER__) {
+            PAGE.__YD_DEV_WORKER_RELAY_LISTENER__ = true;
+            PAGE.addEventListener('message', async event => {
+                if (event.origin !== DEV_NICEDEER_ORIGIN || !relayClients.has(event.source)) return;
+                const message = event.data;
+                if (!message || message.type !== DEV_WORKER_RELAY_REQUEST || typeof message.id !== 'string' || message.id.length > 100) return;
+                const reply = payload => {
+                    try {
+                        const transfer = payload.body instanceof ArrayBuffer && payload.body.byteLength ? [payload.body] : [];
+                        event.source.postMessage({ type: DEV_WORKER_RELAY_RESPONSE, id: message.id, ...payload }, event.origin, transfer);
+                    } catch {}
+                };
+                try {
+                    const target = new URL(String(message.url || ''), API);
+                    const method = String(message.method || 'GET').toUpperCase();
+                    if (!DEV_WORKER_PATH_ALLOWED(target) || !DEV_WORKER_METHODS.has(method)) throw new Error('DEV_WORKER_RELAY_REQUEST_BLOCKED');
+                    const headers = normalizeRelayHeaders(message.headers);
+                    const body = message.body == null ? undefined : String(message.body);
+                    if (body && body.length > 1048576) throw new Error('DEV_WORKER_RELAY_BODY_TOO_LARGE');
+                    const response = await PAGE.fetch(target.href, { method, headers, body, cache: 'no-store', credentials: 'omit' });
+                    const responseBody = await response.arrayBuffer();
+                    const responseHeaders = [...response.headers.entries()].filter(([name]) => !/^(?:set-cookie|set-cookie2|content-length|content-encoding|transfer-encoding|connection)$/i.test(name));
+                    reply({ status: response.status, statusText: response.statusText, headers: responseHeaders, body: responseBody });
+                } catch (error) {
+                    reply({ error: String(error?.message || error || 'DEV_WORKER_RELAY_FAILED') });
+                }
+            });
+        }
+    }
+
+    const requestViaMiniScreens = (target, init = {}) => new Promise((resolve, reject) => {
+        const opener = PAGE.opener;
+        if (!opener || opener.closed) return reject(new Error('DEV_WORKER_RELAY_UNAVAILABLE: Open NiceDeer from its Mini Screens approval task.'));
+        const id = 'yd-relay-' + Date.now().toString(36) + '-' + (++relaySequence).toString(36);
+        const timer = PAGE.setTimeout(() => {
+            relayPending.delete(id);
+            reject(new Error('DEV_WORKER_RELAY_TIMEOUT: ' + target.pathname));
+        }, 25000);
+        relayPending.set(id, { resolve, reject, timer });
+        try {
+            opener.postMessage({
+                type: DEV_WORKER_RELAY_REQUEST,
+                id,
+                url: target.href,
+                method: String(init.method || 'GET').toUpperCase(),
+                headers: normalizeRelayHeaders(init.headers),
+                body: init.body == null ? null : String(init.body)
+            }, DEV_MINISCREENS_ORIGIN);
+        } catch (error) {
+            PAGE.clearTimeout(timer);
+            relayPending.delete(id);
+            reject(error);
+        }
+    });
+
+    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'nicedeer.net' && !PAGE.__YD_DEV_WORKER_RELAY_RESPONSE__) {
+        PAGE.__YD_DEV_WORKER_RELAY_RESPONSE__ = true;
+        PAGE.addEventListener('message', event => {
+            if (event.origin !== DEV_MINISCREENS_ORIGIN || event.source !== PAGE.opener || event.data?.type !== DEV_WORKER_RELAY_RESPONSE) return;
+            const pending = relayPending.get(event.data.id);
+            if (!pending) return;
+            relayPending.delete(event.data.id);
+            PAGE.clearTimeout(pending.timer);
+            if (event.data.error) {
+                pending.reject(new Error(event.data.error));
+                return;
+            }
+            try {
+                const status = Number(event.data.status);
+                if (!status) throw new Error('DEV_WORKER_RELAY_EMPTY_RESPONSE');
+                const headers = new PAGE.Headers(event.data.headers || []);
+                const body = [204, 205, 304].includes(status) ? null : event.data.body instanceof ArrayBuffer ? event.data.body : new ArrayBuffer(0);
+                pending.resolve(new PAGE.Response(body, { status, statusText: event.data.statusText || '', headers }));
+            } catch (error) {
+                pending.reject(error);
+            }
+        });
+    }
+
     const workerFetch = async (input, init = {}) => {
         const url = typeof input === 'string' ? input : input?.url || String(input);
         const target = new URL(url, API);
-        if (target.origin !== new URL(API).origin || !(target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json')) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
-        if (ENVIRONMENT !== 'DEVELOPMENT' || typeof GM_xmlhttpRequest !== 'function') return PAGE.fetch(input, init);
-        const requestHeaders = {};
-        if (init.headers instanceof PAGE.Headers) init.headers.forEach((value, key) => { requestHeaders[key] = value; });
-        else if (Array.isArray(init.headers)) for (const [key, value] of init.headers) requestHeaders[key] = value;
-        else Object.assign(requestHeaders, init.headers || {});
+        if (!DEV_WORKER_PATH_ALLOWED(target)) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
+        if (ENVIRONMENT !== 'DEVELOPMENT') return PAGE.fetch(input, init);
+        if (PAGE.location.hostname.toLowerCase() === 'nicedeer.net') return requestViaMiniScreens(target, init);
+        if (typeof GM_xmlhttpRequest !== 'function') return PAGE.fetch(input, init);
+        const requestHeaders = normalizeRelayHeaders(init.headers);
         const raw = await new Promise((resolve, reject) => {
             try {
                 GM_xmlhttpRequest({

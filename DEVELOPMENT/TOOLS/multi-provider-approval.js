@@ -640,6 +640,15 @@ const page = PAGE;
                     throw new Error('The browser blocked one or more approval tabs. Allow multiple popups for Mini Screens and try again.');
                 }
                 target.name = `${TAB_PREFIX}${sessionId}`;
+                if (item.provider === 'nicedeer') {
+                    const registerRelay = page.YODAWY_DEV_WORKER_RELAY_REGISTER;
+                    if (typeof registerRelay !== 'function') {
+                        target.close();
+                        opened.forEach(entry => { try { entry.target.close(); } catch {} });
+                        throw new Error('Mini Screens network relay is unavailable. Refresh the Mini Screens tab and try again.');
+                    }
+                    registerRelay(target);
+                }
                 opened.push({ target, sessionId, item: { ...item, sessionId } });
             }
 
