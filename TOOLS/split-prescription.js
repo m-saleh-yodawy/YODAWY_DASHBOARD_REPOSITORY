@@ -1750,9 +1750,11 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
             button.title = 'Create split prescription directly';
             let iconMarkup = '';
             try {
-                iconMarkup = window.YODAWY_TOOL_ICONS?.renderSvgById?.(TOOL_ID, 18, 'yd-tool-icon-svg') || '';
-            } catch {}
-            button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + (iconMarkup || '<span class="fa-solid fa-arrows-split-up-and-left"></span>') + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
+                iconMarkup = window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg') || '<span class="fa-solid fa-arrows-split-up-and-left"></span>';
+            } catch {
+                iconMarkup = '<span class="fa-solid fa-arrows-split-up-and-left"></span>';
+            }
+            button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + iconMarkup + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
             button.addEventListener('click', event => {
                 event.preventDefault();
                 event.stopPropagation();
