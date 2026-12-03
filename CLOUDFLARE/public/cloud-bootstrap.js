@@ -211,9 +211,19 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
 
     const normalizeRelayHeaders = source => {
         const result = {};
-        if (source instanceof PAGE.Headers) source.forEach((value, key) => { if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = value; });
-        else if (Array.isArray(source)) for (const [key, value] of source) if (DEV_WORKER_RELAY_HEADERS.has(String(key).toLowerCase())) result[key] = String(value);
-        else if (source && typeof source === 'object') for (const [key, value] of Object.entries(source)) if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = String(value);
+        if (source instanceof PAGE.Headers) {
+            source.forEach((value, key) => {
+                if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = value;
+            });
+        } else if (Array.isArray(source)) {
+            for (const [key, value] of source) {
+                if (DEV_WORKER_RELAY_HEADERS.has(String(key).toLowerCase())) result[key] = String(value);
+            }
+        } else if (source && typeof source === 'object') {
+            for (const [key, value] of Object.entries(source)) {
+                if (DEV_WORKER_RELAY_HEADERS.has(key.toLowerCase())) result[key] = String(value);
+            }
+        }
         return result;
     };
 
