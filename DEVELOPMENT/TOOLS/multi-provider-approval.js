@@ -327,7 +327,7 @@ const page = PAGE;
         await ready();
         try {
             if (pending.stage === 'submitted') {
-                const expected = normalizeDigits(pending.reference);
+                const expected = pending.vcn ? '' : normalizeDigits(pending.reference);
                 const result = await waitFor(() => {
                     const actual = getNiceDeerSearchResultCard();
                     if (actual) return { card: actual };
@@ -337,8 +337,8 @@ const page = PAGE;
                 await gmDelete();
                 if (result?.error) throw new Error(`NiceDeer rejected ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}: ${result.error}`);
                 if (!result?.card) throw new Error('Search completed, but no beneficiary Card Number or provider result was detected.');
-                if (expected && result.card !== expected) throw new Error(`The returned Card Number ${result.card} does not match Mini Screens Reference ${expected}. The page was left unchanged.`);
-                await toast(`Patient found successfully.\nPayer: ${pending.payerName || pending.payer}\nSearch: ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}\nCard No: ${result.card}\n\nSelect the required Pre-Approval manually.`, 'success');
+                if (!pending.vcn && expected && result.card !== expected) throw new Error(`The returned Card Number ${result.card} does not match Mini Screens Reference ${expected}. The page was left unchanged.`);
+                await toast(`Patient found successfully using ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}.\nPayer: ${pending.payerName || pending.payer}\nReturned Card No: ${result.card}\n\nVerify the beneficiary details and select the required Pre-Approval manually.`, 'success');
                 return;
             }
             const form = document.querySelector('#searchForm');
@@ -704,6 +704,7 @@ const page = PAGE;
             if (!payer) return;
             selectedProvider = normalize(payer).includes('nextcare') ? 'nextcare' : 'nicedeer';
             selectedPkCount = selectedProvider === 'nextcare' ? getPrescriptionKeys().length : 0;
+            selectedVcnCount = selectedProvider === 'nicedeer' ? getMiniVCNs().length : 0;
             setButtonState(false, selectedProvider);
         } catch {}
     };
