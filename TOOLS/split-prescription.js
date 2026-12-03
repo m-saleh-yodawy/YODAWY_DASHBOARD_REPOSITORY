@@ -37,6 +37,7 @@
         busy: false,
         dialog: null,
         observer: null,
+        renderFrame: 0,
         fetchRunning: false,
         mutationAttempted: false,
         completed: false,
@@ -1719,34 +1720,64 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
         }
     }
 
+    function findButtonBox() {
+        const candidates = [...document.querySelectorAll('.o_form_view .oe_button_box, .o_form_renderer .oe_button_box, .oe_button_box')]
+            .filter(box => box.isConnected && !box.closest('.modal,.o_dialog'))
+            .map(box => {
+                const nativeCount = [...box.children].filter(element => element.matches?.('.oe_stat_button') && element.id !== CONFIG.BUTTON_ID).length;
+                const rect = box.getBoundingClientRect();
+                const style = getComputedStyle(box);
+                return { box, nativeCount, rect, style };
+            })
+            .filter(item => item.nativeCount > 0 && item.rect.width > 0 && item.rect.height > 0 && item.style.display !== 'none' && item.style.visibility !== 'hidden')
+            .sort((left, right) => right.nativeCount - left.nativeCount || right.rect.width - left.rect.width);
+        return candidates[0]?.box || null;
+    }
+
     function createButton() {
-        if (state.destroyed || state.suspended || document.getElementById(CONFIG.BUTTON_ID)) return false;
-        const container = [...document.querySelectorAll('.o_not_full.oe_button_box, .oe_button_box')].find(element => element.isConnected);
+        if (state.destroyed || state.suspended) return false;
+        const container = findButtonBox();
         if (!container) return false;
         injectStyles();
-        const button = document.createElement('button');
-        button.id = CONFIG.BUTTON_ID;
-        button.setAttribute('data-yd-screenshot-exclude', 'true');
-        window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(button, { toolId: TOOL_ID });
-        button.type = 'button';
-        button.className = 'btn oe_stat_button';
-        button.title = 'Create split prescription directly';
-        button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg') + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
-        button.addEventListener('click', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (button.disabled || button.dataset.loading === '1') return;
-            startSplit();
-        });
+        const existing = document.getElementById(CONFIG.BUTTON_ID);
+        const button = existing || document.createElement('button');
+        if (!existing) {
+            button.id = CONFIG.BUTTON_ID;
+            button.setAttribute('data-yd-screenshot-exclude', 'true');
+            window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(button, { toolId: TOOL_ID });
+            button.type = 'button';
+            button.className = 'btn oe_stat_button';
+            button.title = 'Create split prescription directly';
+            let iconMarkup = '';
+            try {
+                iconMarkup = window.YODAWY_TOOL_ICONS?.renderSvgById?.(TOOL_ID, 18, 'yd-tool-icon-svg') || '';
+            } catch {}
+            button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + (iconMarkup || '<span class="fa-solid fa-arrows-split-up-and-left"></span>') + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
+            button.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (button.disabled || button.dataset.loading === '1') return;
+                startSplit();
+            });
+        }
         const confirmation = container.querySelector(':scope > #tm-confirmation-buttons');
         const rtl = getComputedStyle(container).direction === 'rtl';
-        if (confirmation) container.insertBefore(button, rtl ? confirmation : confirmation.nextSibling);
+        let target;
+        if (confirmation) target = rtl ? confirmation : confirmation.nextSibling;
         else {
-            const nativeButtons = [...container.children].filter(element => element.matches?.('button.oe_stat_button') && element.id !== CONFIG.BUTTON_ID);
-            const target = rtl ? nativeButtons[nativeButtons.length - 1]?.nextSibling || null : nativeButtons[0] || null;
-            container.insertBefore(button, target);
+            const nativeButtons = [...container.children].filter(element => element.matches?.('.oe_stat_button') && element.id !== CONFIG.BUTTON_ID);
+            target = rtl ? nativeButtons[nativeButtons.length - 1]?.nextSibling || null : nativeButtons[0] || null;
         }
-        return true;
+        if (button.parentElement !== container || (target !== button && button.nextSibling !== target)) container.insertBefore(button, target);
+        return !existing;
+    }
+
+    function scheduleInit() {
+        if (state.destroyed || state.suspended || state.renderFrame) return;
+        state.renderFrame = requestAnimationFrame(() => {
+            state.renderFrame = 0;
+            if (!state.destroyed && !state.suspended) init();
+        });
     }
 
     function isTicketForm() {
@@ -1767,17 +1798,21 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
     const observe = () => {
         if (state.destroyed || state.suspended || !document.body || state.observer) return;
         state.observer = new MutationObserver(records => {
-            if (state.destroyed || state.suspended || document.getElementById(CONFIG.BUTTON_ID) || !isTicketForm()) return;
-            const container = document.querySelector('.o_not_full.oe_button_box, .oe_button_box');
-            if (!container) return;
-            const changed = records.some(record =>
-                record.target === container || container.contains(record.target) ||
-                [...record.addedNodes].some(node => node.nodeType === Node.ELEMENT_NODE && (node === container || node.contains?.(container) || node.matches?.('.o_not_full.oe_button_box, .oe_button_box') || node.querySelector?.('.o_not_full.oe_button_box, .oe_button_box')))
-            );
-            if (changed) init();
+            if (state.destroyed || state.suspended || !isTicketForm()) return;
+            const changed = records.some(record => {
+                const target = record.target?.nodeType === Node.ELEMENT_NODE ? record.target : record.target?.parentElement;
+                if (target?.closest('.oe_button_box')) return true;
+                return [...record.addedNodes, ...record.removedNodes].some(node =>
+                    node.nodeType === Node.ELEMENT_NODE &&
+                    (node.matches?.('.oe_button_box, .oe_stat_button') || node.querySelector?.('.oe_button_box, .oe_stat_button'))
+                );
+            });
+            if (changed) scheduleInit();
         });
-        state.observer.observe(document.body, { childList: true, subtree: true });
+        state.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     };
+
+    const layoutChange = () => scheduleInit();
 
     const routeChange = () => {
         if (!state.destroyed && !state.suspended) init();
@@ -1818,7 +1853,10 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
             state.suspended = false;
             state.observer?.disconnect();
             state.observer = null;
+            if (state.renderFrame) cancelAnimationFrame(state.renderFrame);
+            state.renderFrame = 0;
             window.removeEventListener('hashchange', routeChange);
+            window.removeEventListener('resize', layoutChange);
             closeDialog(true);
             revealDeferredChatterMessages();
             document.getElementById(CONFIG.BUTTON_ID)?.remove();
@@ -1830,5 +1868,6 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
     registry[TOOL_ID] = instance;
     observe();
     window.addEventListener('hashchange', routeChange);
+    window.addEventListener('resize', layoutChange);
     init();
 })();
