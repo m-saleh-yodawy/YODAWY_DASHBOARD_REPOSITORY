@@ -194,10 +194,10 @@ if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-wid
 if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.includes("nativeCount > 0") || !confirmationSource.includes("rect.width > 0")) failures.push("Confirmation Type: visible Odoo statistics toolbar selection is missing.");
 if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
-const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8").catch(() => "");
-if (!splitSource.includes("function findButtonBox()") || !splitSource.includes("nativeCount > 0") || !splitSource.includes("rect.width > 0") || !splitSource.includes("item.style.visibility !== 'hidden'")) failures.push("Split: visible Odoo statistics toolbar selection is missing.");
-if (!splitSource.includes("const existing = document.getElementById(CONFIG.BUTTON_ID);") || !splitSource.includes("button.parentElement !== container") || !splitSource.includes("button.nextSibling !== target")) failures.push("Split: an existing button cannot be relocated to the active Odoo toolbar.");
-if (!splitSource.includes("function scheduleInit()") || !splitSource.includes("attributeFilter: ['class', 'style']") || !splitSource.includes("window.addEventListener('resize', layoutChange);")) failures.push("Split: toolbar visibility, rerender and resize recovery is missing.");
+const splitToolbarSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8").catch(() => "");
+if (!splitToolbarSource.includes("function findButtonBox()") || !splitToolbarSource.includes("nativeCount > 0") || !splitToolbarSource.includes("rect.width > 0") || !splitToolbarSource.includes("item.style.visibility !== 'hidden'")) failures.push("Split: visible Odoo statistics toolbar selection is missing.");
+if (!splitToolbarSource.includes("const existing = document.getElementById(CONFIG.BUTTON_ID);") || !splitToolbarSource.includes("button.parentElement !== container") || !splitToolbarSource.includes("button.nextSibling !== target")) failures.push("Split: an existing button cannot be relocated to the active Odoo toolbar.");
+if (!splitToolbarSource.includes("function scheduleInit()") || !splitToolbarSource.includes("attributeFilter: ['class', 'style']") || !splitToolbarSource.includes("window.addEventListener('resize', layoutChange);")) failures.push("Split: toolbar visibility, rerender and resize recovery is missing.");
 
 const developmentPreparationSource = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
 
