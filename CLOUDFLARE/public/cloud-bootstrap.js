@@ -259,6 +259,47 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         return DEV_WORKER_RELAY_SESSION_VALID(value) ? value : '';
     };
 
+    const installProviderRelayLinkPropagation = () => {
+        const sessionId = getWorkerRelaySessionId();
+        if (!sessionId) return false;
+        const decorate = element => {
+            if (!element || element.nodeType !== 1) return;
+            const attribute = element.matches('a[href],area[href]') ? 'href' : element.matches('form') ? 'action' : element.matches('button[formaction],input[formaction]') ? 'formaction' : '';
+            if (!attribute) return;
+            const value = element.getAttribute(attribute) || (attribute === 'action' ? PAGE.location.href : '');
+            if (!value || /^\\s*(?:#|javascript:|mailto:|tel:)/i.test(value)) return;
+            try {
+                const target = new PAGE.URL(value, PAGE.location.href);
+                if (target.origin !== PAGE.location.origin) return;
+                target.searchParams.set('yd_session', sessionId);
+                element.setAttribute(attribute, target.href);
+            } catch {}
+        };
+        const decorateTree = root => {
+            decorate(root);
+            root.querySelectorAll?.('a[href],area[href],form,button[formaction],input[formaction]').forEach(decorate);
+        };
+        const decorateEvent = event => {
+            const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+            decorate(target?.closest?.('a[href],area[href],button[formaction],input[formaction]'));
+            if (event.type === 'submit') {
+                decorate(event.target);
+                decorate(event.submitter);
+            }
+        };
+        decorateTree(PAGE.document);
+        PAGE.document.addEventListener('click', decorateEvent, true);
+        PAGE.document.addEventListener('auxclick', decorateEvent, true);
+        PAGE.document.addEventListener('submit', decorateEvent, true);
+        const observer = new PAGE.MutationObserver(records => {
+            for (const record of records) for (const node of record.addedNodes) decorateTree(node);
+        });
+        observer.observe(PAGE.document.documentElement, { childList: true, subtree: true });
+        return true;
+    };
+
+    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'nicedeer.net') installProviderRelayLinkPropagation();
+
     if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'mini-screens.yodawy.com' && PAGE.location.pathname.startsWith('/approval-task-view/')) {
         let parentId = '';
         try { parentId = PAGE.sessionStorage.getItem('yd_dev_worker_relay_parent_v1') || ''; } catch {}
