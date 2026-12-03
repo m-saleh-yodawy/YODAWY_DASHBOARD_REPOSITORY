@@ -147,11 +147,11 @@ jobs:
           done
           if printf '%s' "$loader" | grep -Fq '// @match        *://*/*'; then echo "::error::Wildcard Loader match is not allowed."; exit 1; fi
           echo "Five DEV Loader site matches verified."
-          approval_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/tools/multi-provider-approval.js")"
-          for expected in "const TOOL_ID = 'TOOL-023'" 'YODAWY_SHARED_STORE' 'yd_provider_approval_pending_v3:'; do
-            printf '%s' "$approval_tool" | grep -Fq "$expected" || { echo "Missing Approval tool content: $expected"; exit 1; }
+          approval_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-approval.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-023'" 'YODAWY_SHARED_STORE' 'yd_provider_approval_pending_v3:' 'const keyRank =' 'const seen = new Set();' '[...payerSelect.options].find' 'page.HTMLSelectElement'; do
+            printf '%s' "$approval_tool" | grep -Fq "$expected" || { echo "Missing fresh Approval DEV asset content: $expected"; exit 1; }
           done
-          echo "Multi Provider Approval DEV asset verified."
+          echo "Fresh Multi Provider Approval DEV asset and unique Prescription Key to VCN extraction verified."
           for origin in https://odoo.yodawy.com https://portal.yodawy.com https://mini-screens.yodawy.com https://nicedeer.net https://pulse-egp.nextcarehealth.com; do
             preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
             if ! printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'Preflight CORS failed for %s:\n%s\n' "$origin" "$preflight_headers"; exit 1; fi
