@@ -162,6 +162,8 @@ const page = PAGE;
         if (typeof cloud !== 'function') throw new Error('YODAWY Dashboard secure session is unavailable. Sign in to the Dashboard and try again.');
         const response = await cloud('/api/dashboard/insurance-passwords/retrieve', { method: 'POST', body: { provider } });
         if (response?.success !== true || !response.credentials?.username || !response.credentials?.password) throw new Error('No saved ' + provider.replaceAll('_', ' ') + ' credentials. Add them in Dashboard > Sites Passwords or sign in manually.');
+        const loginStyle = page.document.getElementById('yd-provider-login-style');
+        if (loginStyle) loginStyle.disabled = true;
         const visible = input => Boolean(input && !input.disabled && input.getClientRects().length && page.getComputedStyle(input).visibility !== 'hidden');
         const passwordFields = [...document.querySelectorAll('input[type="password"]')].filter(visible);
         if (passwordFields.length !== 1) throw new Error('The provider login form could not be identified safely. Sign in manually.');
@@ -187,6 +189,7 @@ const page = PAGE;
         response.credentials.password = '';
         const submitButton = [...form.querySelectorAll('button[type="submit"],input[type="submit"]')].find(visible) ||
             [...form.querySelectorAll('button,input[type="button"]')].find(element => visible(element) && /^(log\s*in|login|sign\s*in|دخول)$/i.test(String(element.textContent || element.value || '').trim()));
+        if (loginStyle) loginStyle.disabled = false;
         return { submitButton: challengeRequired ? null : submitButton || null, challengeRequired };
     };
     const getMiniRoot = () => {
