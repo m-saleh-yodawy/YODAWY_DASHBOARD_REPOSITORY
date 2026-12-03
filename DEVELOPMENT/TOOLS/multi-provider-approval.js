@@ -647,7 +647,7 @@ const page = PAGE;
                         opened.forEach(entry => { try { entry.target.close(); } catch {} });
                         throw new Error('Mini Screens network relay is unavailable. Refresh the Mini Screens tab and try again.');
                     }
-                    registerRelay(target);
+                    await registerRelay(sessionId);
                 }
                 opened.push({ target, sessionId, item: { ...item, sessionId } });
             }
