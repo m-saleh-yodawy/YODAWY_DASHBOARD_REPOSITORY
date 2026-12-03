@@ -892,23 +892,31 @@ const dashboardRoutes = async (request, env, path) => {
       ]);
       const personal = new Map((personalResult.results || []).map(row => [row.provider, row]));
       const shared = new Map((sharedResult.results || []).map(row => [row.provider, row]));
-      const credentials = await Promise.all(INSURANCE_PASSWORD_PROVIDERS.map(async provider => {
+      const credentials = INSURANCE_PASSWORD_PROVIDERS.map(provider => {
         const override = personal.get(provider);
         const fallback = shared.get(provider);
         const row = override || fallback;
-        let password = "";
-        if (row?.encrypted_password && row?.encryption_iv) password = await decryptInsurancePassword(env, row.encrypted_password, row.encryption_iv);
-        return {
-          provider,
-          username: row?.username || "",
-          password,
-          source: override ? "PERSONAL" : fallback ? "SHARED" : "EMPTY",
-          hasSharedDefault: Boolean(fallback),
-          updatedAt: row?.updated_at || ""
-        };
-      }));
-      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'VIEW_INSURANCE_CREDENTIALS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, actor.user_id, JSON.stringify({ providers: INSURANCE_PASSWORD_PROVIDERS }), now).run();
+        return { provider, username: row?.username || "", hasPassword: Boolean(row?.encrypted_password && row?.encryption_iv), source: override ? "PERSONAL" : fallback ? "SHARED" : "EMPTY", hasSharedDefault: Boolean(fallback), updatedAt: row?.updated_at || "" };
+      });
+      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'VIEW_INSURANCE_CREDENTIAL_SETTINGS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, actor.user_id, JSON.stringify({ providers: INSURANCE_PASSWORD_PROVIDERS }), now).run();
       return respond(request, env, { success: true, credentials });
+    } catch {
+      return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_UNAVAILABLE" }, 503);
+    }
+  }
+  if (path === "/api/dashboard/insurance-passwords/retrieve" && request.method === "POST") {
+    const provider = String(body.provider || "").trim().toUpperCase();
+    if (!INSURANCE_PASSWORD_PROVIDERS.includes(provider)) return respond(request, env, { success: false, error: "INVALID_INSURANCE_PROVIDER" }, 400);
+    try {
+      const [personal, shared] = await Promise.all([
+        env.DB.prepare("SELECT username, encrypted_password, encryption_iv FROM insurance_password_overrides WHERE owner_user_id = ? AND provider = ?").bind(actor.user_id, provider).first(),
+        env.DB.prepare("SELECT username, encrypted_password, encryption_iv FROM insurance_password_defaults WHERE provider = ?").bind(provider).first()
+      ]);
+      const row = personal || shared;
+      if (!row?.encrypted_password || !row?.encryption_iv || !row?.username) return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_NOT_CONFIGURED" }, 404);
+      const password = await decryptInsurancePassword(env, row.encrypted_password, row.encryption_iv);
+      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'RETRIEVE_INSURANCE_CREDENTIALS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, provider, JSON.stringify({ provider, source: personal ? "PERSONAL" : "SHARED" }), now).run();
+      return respond(request, env, { success: true, credentials: { provider, username: row.username, password } });
     } catch {
       return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_UNAVAILABLE" }, 503);
     }

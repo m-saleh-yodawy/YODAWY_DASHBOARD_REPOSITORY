@@ -3478,7 +3478,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         if (access.canManageVisibility) items.push(['visibility', 'fa-solid fa-eye', 'Visibility']);
         if (access.canViewLogs) items.push(['logs', 'fa-solid fa-clock-rotate-left', 'Logs']);
         if (access.canManageSites) items.push(['sites', 'fa-solid fa-globe', 'Website Access']);
-        items.push(['passwords', 'fa-solid fa-key', 'PASSWORDS']);
+        items.push(['passwords', 'fa-solid fa-key', 'Sites Passwords']);
         items.push(['account', 'fa-solid fa-gear', 'Settings']);
         return items;
     };
@@ -4165,10 +4165,11 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         ];
         const isSuperAdmin = context.userRole === 'SUPER_ADMIN';
         const content = providers.map((provider, index) => {
-            const record = insurancePasswords?.[provider.id] || { username: '', password: '', source: 'EMPTY', hasSharedDefault: false, updatedAt: '' };
+            const record = insurancePasswords?.[provider.id] || { username: '', hasPassword: false, source: 'EMPTY', hasSharedDefault: false, updatedAt: '' };
             const draft = insurancePasswordDrafts.get(provider.id) || {};
             const username = Object.prototype.hasOwnProperty.call(draft, 'username') ? draft.username : record.username || '';
-            const password = Object.prototype.hasOwnProperty.call(draft, 'password') ? draft.password : record.password || '';
+            const password = Object.prototype.hasOwnProperty.call(draft, 'password') ? draft.password : '';
+            const passwordPlaceholder = record.hasPassword ? 'Leave blank to keep saved password' : 'Enter password';
             const source = record.source === 'PERSONAL' ? 'PERSONAL OVERRIDE' : record.source === 'SHARED' ? 'SHARED DEFAULT' : 'NOT CONFIGURED';
             const sourceColor = record.source === 'PERSONAL' ? '#875A7B' : record.source === 'SHARED' ? '#16815d' : '#777788';
             const revealed = revealedInsuranceProviders.has(provider.id);
@@ -4182,10 +4183,10 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 '<div style="border-top:1px solid #eee8ee;padding:16px 17px 18px">' +
                     '<div class="yd-panel-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">' +
                         '<div class="yd-field"><label for="yd-insurance-username-' + provider.id + '">Username</label><input class="yd-input" id="yd-insurance-username-' + provider.id + '" data-insurance-field="username" data-provider="' + provider.id + '" type="text" autocomplete="off" spellcheck="false" maxlength="160" value="' + escapeHTML(username) + '" placeholder="Enter username"></div>' +
-                        '<div class="yd-field"><label for="yd-insurance-password-' + provider.id + '">Password</label><div style="display:flex;align-items:center;gap:6px"><input class="yd-input" style="min-width:0;flex:1" id="yd-insurance-password-' + provider.id + '" data-insurance-field="password" data-provider="' + provider.id + '" type="' + (revealed ? 'text' : 'password') + '" autocomplete="new-password" spellcheck="false" maxlength="2000" value="' + escapeHTML(password) + '" placeholder="Enter password"><button type="button" class="yd-icon-btn" data-action="toggle-insurance-password" data-provider="' + provider.id + '" title="' + (revealed ? 'Hide password' : 'Show password') + '" aria-label="' + (revealed ? 'Hide password' : 'Show password') + '"><i class="yd-fa-icon fa-solid ' + (revealed ? 'fa-eye-slash' : 'fa-eye') + '"></i></button></div></div>' +
+                        '<div class="yd-field"><label for="yd-insurance-password-' + provider.id + '">Password</label><div style="display:flex;align-items:center;gap:6px"><input class="yd-input" style="min-width:0;flex:1" id="yd-insurance-password-' + provider.id + '" data-insurance-field="password" data-provider="' + provider.id + '" type="' + (revealed ? 'text' : 'password') + '" autocomplete="new-password" spellcheck="false" maxlength="2000" value="' + escapeHTML(password) + '" placeholder="' + escapeHTML(passwordPlaceholder) + '"><button type="button" class="yd-icon-btn" data-action="toggle-insurance-password" data-provider="' + provider.id + '" title="' + (revealed ? 'Hide password' : 'Show password') + '" aria-label="' + (revealed ? 'Hide password' : 'Show password') + '"><i class="yd-fa-icon fa-solid ' + (revealed ? 'fa-eye-slash' : 'fa-eye') + '"></i></button></div></div>' +
                     '</div>' +
                     '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:10px">' +
-                        '<div style="display:grid;gap:4px"><small style="color:#777788">Credentials are encrypted at rest. Your personal changes are private to your account.</small>' + updated + '</div>' +
+                        '<div style="display:grid;gap:4px"><small style="color:#777788">Saved passwords stay encrypted and are released only to the matching provider login when needed. Leave blank to keep the saved password.</small>' + updated + '</div>' +
                         '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">' +
                             (record.source === 'PERSONAL' && record.hasSharedDefault ? '<button type="button" class="yd-secondary" data-action="use-shared-insurance-password" data-provider="' + provider.id + '">Use Shared</button>' : '') +
                             '<button type="button" class="yd-primary" data-action="save-insurance-password" data-provider="' + provider.id + '"><i class="yd-fa-icon fa-solid fa-floppy-disk"></i><span>Save For Me</span></button>' +
@@ -4195,10 +4196,10 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 '</div>' +
             '</details>';
         }).join('');
-        return '<section class="yd-welcome"><div><h1>PASSWORDS</h1><p>Manage your personal insurance credentials. SUPER ADMIN can also publish shared credentials for everyone.</p></div><button type="button" class="yd-secondary" data-action="refresh-insurance-passwords"><i class="yd-fa-icon fa-solid fa-rotate"></i><span>Refresh</span></button></section>' +
+        return '<section class="yd-welcome"><div><h1>Sites Passwords</h1><p>Store encrypted login credentials for insurance provider websites. Automatic sign-in requests only the matching provider entry.</p></div><button type="button" class="yd-secondary" data-action="refresh-insurance-passwords"><i class="yd-fa-icon fa-solid fa-rotate"></i><span>Refresh</span></button></section>' +
             (insurancePasswordsError ? '<div class="yd-alert yd-alert-error">' + escapeHTML(insurancePasswordsError) + '</div><button type="button" class="yd-secondary" data-action="refresh-insurance-passwords">Try Again</button>' : '') +
             (insurancePasswordsLoading || !insurancePasswords ? '<div class="yd-card yd-empty"><span class="yd-control-spinner"></span> Loading your insurance credentials...</div>' : '<div class="yd-password-list">' + content + '</div>') +
-            '<div class="yd-card" style="margin-top:14px"><div class="yd-card-title"><span class="yd-title-icon"><i class="yd-fa-icon fa-solid fa-shield-halved"></i></span><span>Credential Privacy</span></div><p style="margin:0;color:#777788;font-size:12px;line-height:1.6">Each user can read and update only their own effective credentials. Shared defaults are visible to all users by design. Passwords are encrypted before they are stored in the Dashboard database.</p></div>';
+            '<div class="yd-card" style="margin-top:14px"><div class="yd-card-title"><span class="yd-title-icon"><i class="yd-fa-icon fa-solid fa-shield-halved"></i></span><span>Credential Privacy</span></div><p style="margin:0;color:#777788;font-size:12px;line-height:1.6">Passwords are encrypted in DEV D1 and are not returned to this page. When an Approval Provider login page is detected, the approval tool requests only that provider credential. Personal entries belong to your account; shared defaults are available to all users only when SUPER ADMIN configures them.</p></div>';
     };
 
     const renderSites = () => {
@@ -4988,7 +4989,8 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 const password = String(document.getElementById('yd-insurance-password-' + provider)?.value || '');
                 const applyToAll = action === 'apply-all-insurance-passwords';
                 if (applyToAll && context.userRole !== 'SUPER_ADMIN') throw new Error('Only SUPER ADMIN can update insurance credentials for all users.');
-                if (!provider || !username || !password) throw new Error('Username and password are required.');
+                const hasSavedPassword = insurancePasswords?.[provider]?.hasPassword === true;
+                if (!provider || !username || (!password && !hasSavedPassword)) throw new Error('Username and password are required when no saved password exists.');
                 if (applyToAll) {
                     const accepted = await showDashboardConfirm({
                         title: 'Update For All Users',
