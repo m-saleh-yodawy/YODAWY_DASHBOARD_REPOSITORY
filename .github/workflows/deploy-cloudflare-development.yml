@@ -143,18 +143,18 @@ jobs:
           echo "DEV Worker health and readiness verified."
           loader="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-dev-loader.user.js")"
           for expected in 'YODAWY DEVELOPMENT CLOUD LOADER' '// @match        https://odoo.yodawy.com/*' '// @match        https://portal.yodawy.com/*' '// @match        https://mini-screens.yodawy.com/approval-task-view/*' '// @match        https://nicedeer.net/*' '// @match        https://pulse-egp.nextcarehealth.com/*'; do
-            printf '%s' "$loader" | grep -Fq "$expected" || { echo "Missing DEV Loader metadata: $expected"; exit 1; }
+            [[ "$loader" == *"$expected"* ]] || { echo "Missing DEV Loader metadata: $expected"; exit 1; }
           done
-          if printf '%s' "$loader" | grep -Fq '// @match        *://*/*'; then echo "::error::Wildcard Loader match is not allowed."; exit 1; fi
+          if [[ "$loader" == *"// @match        *://*/*"* ]]; then echo "::error::Wildcard Loader match is not allowed."; exit 1; fi
           echo "Five DEV Loader site matches verified."
           approval_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-approval.js?verify=$GITHUB_SHA")"
           for expected in "const TOOL_ID = 'TOOL-023'" 'YODAWY_SHARED_STORE' 'yd_provider_approval_pending_v3:' 'const keyRank =' 'const seen = new Set();' '[...payerSelect.options].find' 'page.HTMLSelectElement'; do
-            printf '%s' "$approval_tool" | grep -Fq "$expected" || { echo "Missing fresh Approval DEV asset content: $expected"; exit 1; }
+            [[ "$approval_tool" == *"$expected"* ]] || { echo "Missing fresh Approval DEV asset content: $expected"; exit 1; }
           done
           echo "Fresh Multi Provider Approval DEV asset and unique Prescription Key to VCN extraction verified."
           receipt_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-receipt-bridge.js?verify=$GITHUB_SHA")"
           for expected in "const TOOL_ID = 'TOOL-024'" 'YODAWY_SHARED_STORE' 'yd_multi_payer_receipt_bridge_v1:' '/apps/newpharmacy/report/printreceipt' 'RUNTIME_ENVIRONMENT !==' 'ssNumber'; do
-            printf '%s' "$receipt_tool" | grep -Fq "$expected" || { echo "Missing Multi-Payer Receipt Bridge DEV asset content: $expected"; exit 1; }
+            [[ "$receipt_tool" == *"$expected"* ]] || { echo "Missing Multi-Payer Receipt Bridge DEV asset content: $expected"; exit 1; }
           done
           echo "Fresh Multi-Payer Receipt Bridge DEV asset verified; Development uploads are blocked."
           for origin in https://odoo.yodawy.com https://portal.yodawy.com https://mini-screens.yodawy.com https://nicedeer.net https://pulse-egp.nextcarehealth.com; do
