@@ -303,7 +303,12 @@ const page = PAGE;
                 return;
             }
             document.getElementById('yd-provider-login-style')?.remove();
-            await toast('NiceDeer login is required. Log in manually to continue.');
+            await toast('Log in to NiceDeer manually. After a successful login, the saved approval search will continue automatically.');
+            return;
+        }
+        if (pending.stage === 'checking_login' && !path.includes('/claim/openclaim') && !path.includes('/beneficiary/search')) {
+            await updatePending({ stage: 'opening_search' });
+            location.replace(NICE_SEARCH);
             return;
         }
         if (path.includes('/claim/openclaim') || !path.includes('/beneficiary/search')) return;
