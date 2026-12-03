@@ -51,6 +51,7 @@ const page = PAGE;
     const IS_NICE_DEER = location.hostname === 'nicedeer.net';
     const IS_PULSE = location.hostname === 'pulse-egp.nextcarehealth.com';
     const SESSION_STORAGE_KEY = 'yd_provider_approval_session_v3';
+    const STANDALONE_LOGIN_ATTEMPT_KEY = 'yd_nicedeer_standalone_login_attempt_v1';
 
     const getSessionId = () => {
         if (IS_MINI) return '';
@@ -326,7 +327,7 @@ const page = PAGE;
     };
 
     const runNiceDeer = async () => {
-        if (destroyed || !SESSION_ID) return;
+        if (destroyed) return;
         if (isLogin && document.documentElement && !document.documentElement.querySelector('#yd-provider-login-style')) {
             const style = document.createElement('style');
             style.id = 'yd-provider-login-style';
@@ -335,7 +336,32 @@ const page = PAGE;
         }
         const pending = await gmGet();
         if (!pending || pending.provider !== 'nicedeer') {
-            document.getElementById('yd-provider-login-style')?.remove();
+            if (!isLogin) {
+                try { page.sessionStorage.removeItem(STANDALONE_LOGIN_ATTEMPT_KEY); } catch {}
+                document.getElementById('yd-provider-login-style')?.remove();
+                return;
+            }
+            let attemptedAt = 0;
+            try { attemptedAt = Number(page.sessionStorage.getItem(STANDALONE_LOGIN_ATTEMPT_KEY) || 0); } catch {}
+            if (attemptedAt && Date.now() - attemptedAt < 10 * 60 * 1000) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                return;
+            }
+            try {
+                await ready();
+                const login = await prepareProviderLogin('NICE_DEER');
+                try { page.sessionStorage.setItem(STANDALONE_LOGIN_ATTEMPT_KEY, String(Date.now())); } catch {}
+                document.getElementById('yd-provider-login-style')?.remove();
+                if (login.submitButton) {
+                    login.submitButton.click();
+                    await toast('Using saved NiceDeer credentials from Dashboard. Waiting for the provider session...');
+                } else {
+                    await toast('NiceDeer credentials were filled. Complete the verification or login step manually.');
+                }
+            } catch (error) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast(error.message || 'Unable to load NiceDeer credentials. Sign in manually.', 'error');
+            }
             return;
         }
         if (Date.now() - Number(pending.createdAt || 0) > 15 * 60 * 1000) {
