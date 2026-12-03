@@ -145,7 +145,12 @@ const page = PAGE;
 
     const setValue = async (input, value) => {
         if (!input) throw new Error('A required input field was not found.');
-        const setter = Object.getOwnPropertyDescriptor(page.HTMLInputElement.prototype, 'value')?.set;
+        const constructor = input instanceof page.HTMLSelectElement
+            ? page.HTMLSelectElement
+            : input instanceof page.HTMLTextAreaElement
+                ? page.HTMLTextAreaElement
+                : page.HTMLInputElement;
+        const setter = Object.getOwnPropertyDescriptor(constructor.prototype, 'value')?.set;
         if (setter) setter.call(input, String(value ?? ''));
         else input.value = String(value ?? '');
         input.dispatchEvent(new page.Event('input', { bubbles: true }));
@@ -335,9 +340,10 @@ const page = PAGE;
             const beneficiaryId = form?.querySelector('#BeneficiaryId[name="BeneficiaryId"]');
             const vcn = form?.querySelector('#VCN[name="VCN"]');
             if (!form || !payerSelect || !searchCode) throw new Error('Original NiceDeer search form was not found.');
-            const payerOption = options.find(option => option.value === String(pending.payerId));
+            const payerOption = await waitFor(() => [...payerSelect.options].find(option => option.value === String(pending.payerId)), 15000, 250).catch(() => null);
             if (!payerOption || normalize(payerOption.textContent) !== normalize(pending.payerName)) throw new Error(`NiceDeer Payer ID ${pending.payerId} does not match ${pending.payerName || pending.payer}.`);
             await setValue(payerSelect, pending.payerId);
+            if (payerSelect.value !== String(pending.payerId)) throw new Error('NiceDeer Payer selection could not be applied.');
             if (beneficiaryId) await setValue(beneficiaryId, '');
             if (pending.vcn) {
                 if (!vcn) throw new Error('NiceDeer VCN field was not found.');
