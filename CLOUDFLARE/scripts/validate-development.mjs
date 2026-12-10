@@ -294,6 +294,8 @@ for (const selector of requiredMaterialSelectors) {
 }
 if (!cloudBootstrapSource.includes("material-theme.css?v=") || !cloudBootstrapSource.includes("yd-material-theme-style") || !cloudBootstrapSource.includes("MATERIAL_THEME_STYLESHEET_NOT_APPLIED")) failures.push("Cloud bootstrap does not load and apply the shared Material Design 3 theme.");
 if (!standaloneDashboardSource.includes("/runtime/material-theme.css")) failures.push("Standalone Dashboard does not load the shared Material Design 3 theme.");
+const dashboardUISourceForTheme = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8").catch(() => "");
+if (!dashboardUISourceForTheme.includes("yd-roboto-font") || !standaloneDashboardSource.includes("fonts.googleapis.com/css2?family=Roboto")) failures.push("Material typography must load Roboto in the Cloud Dashboard and standalone page.");
 
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
