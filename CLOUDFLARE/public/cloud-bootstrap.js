@@ -589,6 +589,13 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             error.code = 'FONT_AWESOME_STYLESHEET_UNAVAILABLE';
             throw error;
         }
+        const themeResponse = await workerFetch(runtime + 'material-theme.css?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
+        if (!themeResponse.ok) throw new Error('MATERIAL_THEME_UNAVAILABLE: HTTP ' + themeResponse.status);
+        const themeStyle = PAGE.document.getElementById('yd-material-theme-style') || PAGE.document.createElement('style');
+        themeStyle.id = 'yd-material-theme-style';
+        themeStyle.textContent = await themeResponse.text();
+        if (!themeStyle.isConnected) (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
+        if (!themeStyle.sheet) throw new Error('MATERIAL_THEME_STYLESHEET_NOT_APPLIED');
         const fontAssets = [
             { path: 'webfonts/6.7.2/fa-solid-900.woff2', family: 'YD Font Awesome 6 Free', weight: '900' },
             { path: 'webfonts/6.7.2/fa-regular-400.woff2', family: 'YD Font Awesome 6 Free', weight: '400' },
