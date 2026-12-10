@@ -1264,3 +1264,586 @@ body > .yd-modal-backdrop textarea {
         transition-duration: .01ms !important;
     }
 }
+
+
+#login {
+    min-height: 100vh !important;
+    padding: 24px !important;
+    background:
+        radial-gradient(circle at 12% 12%, rgba(241, 229, 239, .92), transparent 34%),
+        radial-gradient(circle at 90% 88%, rgba(243, 220, 233, .82), transparent 32%),
+        var(--yd-m3-background) !important;
+    font-family: Roboto, "Segoe UI", Arial, sans-serif !important;
+}
+
+#login .login-card {
+    width: min(100%, 440px) !important;
+    padding: clamp(26px, 5vw, 42px) !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-xl) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    box-shadow: var(--yd-m3-shadow-raised) !important;
+}
+
+#login .brand {
+    color: var(--yd-m3-primary) !important;
+    font-family: Roboto, "Segoe UI", Arial, sans-serif !important;
+    font-size: 26px !important;
+    font-weight: 800 !important;
+    letter-spacing: -.035em !important;
+}
+
+#login .muted {
+    color: var(--yd-m3-on-surface-variant) !important;
+}
+
+#login .field {
+    gap: 8px !important;
+    margin: 18px 0 !important;
+    color: var(--yd-m3-on-surface-variant) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+#login .field input {
+    min-height: 48px !important;
+    padding: 12px 14px !important;
+    border: 1px solid var(--yd-m3-outline) !important;
+    border-radius: var(--yd-m3-shape-sm) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    color: var(--yd-m3-on-surface) !important;
+    outline: none !important;
+}
+
+#login .field input:focus {
+    border: 2px solid var(--yd-m3-primary) !important;
+    padding: 11px 13px !important;
+    box-shadow: 0 0 0 3px rgba(104, 70, 95, .12) !important;
+}
+
+#login button,
+#app button {
+    min-height: 40px !important;
+    padding: 9px 18px !important;
+    border: 1px solid transparent !important;
+    border-radius: var(--yd-m3-shape-full) !important;
+    background: var(--yd-m3-primary) !important;
+    color: var(--yd-m3-on-primary) !important;
+    box-shadow: none !important;
+    font-family: Roboto, "Segoe UI", Arial, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    transition: background var(--yd-m3-motion-standard) var(--yd-m3-motion-emphasized), box-shadow var(--yd-m3-motion-standard) ease !important;
+}
+
+#login button:hover,
+#app button:not(.nav):hover {
+    background: #53364d !important;
+    box-shadow: var(--yd-m3-shadow) !important;
+}
+
+#app.app {
+    min-height: 100vh !important;
+    grid-template-columns: 272px minmax(0, 1fr) !important;
+    background: var(--yd-m3-background) !important;
+    color: var(--yd-m3-on-surface) !important;
+    font-family: Roboto, "Segoe UI", Arial, sans-serif !important;
+}
+
+#app .sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    height: 100vh !important;
+    padding: 24px 16px !important;
+    border-right: 1px solid var(--yd-m3-outline-variant) !important;
+    background: var(--yd-m3-surface-container-low) !important;
+    color: var(--yd-m3-on-surface) !important;
+    gap: 8px !important;
+}
+
+#app .sidebar .brand {
+    padding: 10px 14px 24px !important;
+    color: var(--yd-m3-primary) !important;
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    letter-spacing: -.025em !important;
+}
+
+#app .nav {
+    min-height: 46px !important;
+    padding: 10px 16px !important;
+    border-radius: var(--yd-m3-shape-full) !important;
+    background: transparent !important;
+    color: var(--yd-m3-on-surface-variant) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+}
+
+#app .nav:hover {
+    background: var(--yd-m3-surface-container-high) !important;
+    color: var(--yd-m3-on-surface) !important;
+}
+
+#app .nav.active {
+    background: var(--yd-m3-secondary-container) !important;
+    color: var(--yd-m3-on-secondary-container) !important;
+    font-weight: 700 !important;
+}
+
+#app .side-user {
+    margin-top: auto !important;
+    padding: 14px 12px !important;
+    border-top: 1px solid var(--yd-m3-outline-variant) !important;
+    color: var(--yd-m3-on-surface-variant) !important;
+    line-height: 1.6 !important;
+}
+
+#app .main {
+    min-width: 0 !important;
+    background: var(--yd-m3-background) !important;
+}
+
+#app .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 3 !important;
+    min-height: 68px !important;
+    padding: 0 clamp(18px, 3vw, 36px) !important;
+    border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    color: var(--yd-m3-on-surface) !important;
+}
+
+#app .content {
+    width: 100% !important;
+    max-width: 1500px !important;
+    padding: clamp(18px, 3vw, 36px) !important;
+}
+
+#app .page-title {
+    color: var(--yd-m3-on-surface) !important;
+    font-size: clamp(24px, 2.2vw, 32px) !important;
+    font-weight: 700 !important;
+    letter-spacing: -.025em !important;
+}
+
+#app .grid {
+    gap: 14px !important;
+    margin: 22px 0 !important;
+}
+
+#app .card {
+    padding: 20px !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-lg) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    box-shadow: none !important;
+    color: var(--yd-m3-on-surface) !important;
+}
+
+#app .metric {
+    color: var(--yd-m3-primary) !important;
+    font-size: 30px !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+#app .muted {
+    color: var(--yd-m3-on-surface-variant) !important;
+}
+
+#app .table-wrap {
+    overflow: auto !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-lg) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    box-shadow: none !important;
+}
+
+#app table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+#app th {
+    padding: 13px 16px !important;
+    border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
+    background: var(--yd-m3-surface-container) !important;
+    color: var(--yd-m3-on-surface-variant) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: .05em !important;
+    text-transform: uppercase !important;
+}
+
+#app td {
+    padding: 13px 16px !important;
+    border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
+    color: var(--yd-m3-on-surface) !important;
+    font-size: 13px !important;
+}
+
+#app tr:last-child td {
+    border-bottom: 0 !important;
+}
+
+#app tbody tr:hover td {
+    background: var(--yd-m3-surface-container-low) !important;
+}
+
+#app .badge {
+    min-height: 26px !important;
+    padding: 4px 10px !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-full) !important;
+    background: var(--yd-m3-secondary-container) !important;
+    color: var(--yd-m3-on-secondary-container) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+}
+
+#app .tool-icon {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: var(--yd-m3-shape-sm) !important;
+    background: var(--yd-m3-primary-container) !important;
+    color: var(--yd-m3-on-primary-container) !important;
+}
+
+#app .notice {
+    padding: 14px 16px !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-md) !important;
+    background: var(--yd-m3-primary-container) !important;
+    color: var(--yd-m3-on-primary-container) !important;
+}
+
+#app .notice.error {
+    border-color: #e9b9b5 !important;
+    background: var(--yd-m3-error-container) !important;
+    color: var(--yd-m3-on-error-container) !important;
+}
+
+#app .field {
+    gap: 8px !important;
+    margin: 16px 0 !important;
+    color: var(--yd-m3-on-surface-variant) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+#app .field input,
+#app .field select,
+#app .field textarea {
+    min-height: 44px !important;
+    padding: 10px 14px !important;
+    border: 1px solid var(--yd-m3-outline) !important;
+    border-radius: var(--yd-m3-shape-sm) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    color: var(--yd-m3-on-surface) !important;
+    outline: 0 !important;
+}
+
+#app .field :is(input, select, textarea):focus {
+    border: 2px solid var(--yd-m3-primary) !important;
+    padding: 9px 13px !important;
+    box-shadow: 0 0 0 3px rgba(104, 70, 95, .12) !important;
+}
+
+#app .secondary {
+    border-color: var(--yd-m3-outline) !important;
+    background: transparent !important;
+    color: var(--yd-m3-primary) !important;
+}
+
+#app .secondary:hover {
+    background: var(--yd-m3-primary-container) !important;
+    color: var(--yd-m3-on-primary-container) !important;
+}
+
+#app .danger {
+    background: var(--yd-m3-error) !important;
+    color: #ffffff !important;
+}
+
+#app .modal {
+    background: var(--yd-m3-scrim) !important;
+    backdrop-filter: blur(8px) !important;
+}
+
+#app .modal-card {
+    width: min(100%, 520px) !important;
+    padding: 24px !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-xl) !important;
+    background: var(--yd-m3-surface-container-lowest) !important;
+    color: var(--yd-m3-on-surface) !important;
+    box-shadow: var(--yd-m3-shadow-raised) !important;
+}
+
+#app .modal-card h3 {
+    margin-top: 0 !important;
+    color: var(--yd-m3-on-surface) !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+}
+
+#app .modal-actions {
+    gap: 10px !important;
+}
+
+#yd-cloud-error button,
+#yd-cloud-bootstrap-failure button {
+    border-radius: var(--yd-m3-shape-full) !important;
+    background: var(--yd-m3-primary) !important;
+    color: #fff !important;
+}
+
+.yd-mc-layer .o_form_label,
+.yd-mc-layer .o_horizontal_separator {
+    color: var(--yd-m3-on-surface-variant) !important;
+}
+
+.yd-mc-layer span[name="mobile"],
+.yd-mc-layer span[name="ticket_mobile2"],
+.yd-mc-layer span[name="ticket_phone"] {
+    color: var(--yd-m3-primary) !important;
+}
+
+#ydLogNoteTool button,
+.ydLogNoteTool button,
+#ydLogNoteToolsAdded button {
+    min-height: 34px !important;
+    padding: 6px 12px !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-radius: var(--yd-m3-shape-full) !important;
+    background: var(--yd-m3-surface-container) !important;
+    color: var(--yd-m3-primary) !important;
+    font-family: Roboto, "Nunito Sans", Arial, sans-serif !important;
+    font-weight: 700 !important;
+}
+
+@media (max-width: 900px) {
+    #app.app {
+        grid-template-columns: 220px minmax(0, 1fr) !important;
+    }
+}
+
+@media (max-width: 760px) {
+    #app.app {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    #app .sidebar {
+        position: relative !important;
+        top: auto !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        width: 100% !important;
+        height: auto !important;
+        padding: 12px !important;
+        border-right: 0 !important;
+        border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
+    }
+
+    #app .sidebar .brand,
+    #app .side-user {
+        grid-column: 1 / -1 !important;
+        padding: 8px 10px !important;
+    }
+
+    #app .nav {
+        text-align: center !important;
+    }
+
+    #app .topbar {
+        position: relative !important;
+        min-height: 58px !important;
+        padding: 0 16px !important;
+    }
+
+    #app .content {
+        padding: 18px !important;
+    }
+
+    #app .modal-card {
+        max-height: calc(100dvh - 32px) !important;
+        overflow: auto !important;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --yd-m3-primary: #e6b8d8;
+        --yd-m3-on-primary: #40263a;
+        --yd-m3-primary-container: #583d52;
+        --yd-m3-on-primary-container: #f4ddec;
+        --yd-m3-secondary: #cfc2cf;
+        --yd-m3-on-secondary: #332d34;
+        --yd-m3-secondary-container: #49414a;
+        --yd-m3-on-secondary-container: #e9dfe8;
+        --yd-m3-tertiary: #e1bad0;
+        --yd-m3-tertiary-container: #593d50;
+        --yd-m3-on-tertiary-container: #f8ddec;
+        --yd-m3-error: #f2b8b5;
+        --yd-m3-error-container: #8c1d18;
+        --yd-m3-on-error-container: #f9dedc;
+        --yd-m3-background: #151217;
+        --yd-m3-surface: #151217;
+        --yd-m3-surface-container-lowest: #100d12;
+        --yd-m3-surface-container-low: #1d1920;
+        --yd-m3-surface-container: #241f27;
+        --yd-m3-surface-container-high: #2f2932;
+        --yd-m3-surface-container-highest: #39333c;
+        --yd-m3-on-surface: #e9e1e9;
+        --yd-m3-on-surface-variant: #d0c5d1;
+        --yd-m3-outline: #988d99;
+        --yd-m3-outline-variant: #49414c;
+        --yd-m3-shadow: 0 1px 2px rgba(0, 0, 0, .24), 0 4px 12px rgba(0, 0, 0, .2);
+        --yd-m3-shadow-raised: 0 8px 28px rgba(0, 0, 0, .42);
+        --yd-m3-scrim: rgba(0, 0, 0, .62);
+    }
+
+    #yd-dashboard-root {
+        color-scheme: dark !important;
+        --brand-dark: #e6b8d8;
+        --brand-soft: var(--yd-m3-primary-container);
+        --ink: var(--yd-m3-on-surface);
+        --text: var(--yd-m3-on-surface-variant);
+        --muted: #c0b6c2;
+        --subtle: #a99eab;
+        --border: var(--yd-m3-outline-variant);
+        --border-soft: #39323c;
+        --canvas: var(--yd-m3-background);
+        --surface: var(--yd-m3-surface-container-lowest);
+        --surface-soft: var(--yd-m3-surface-container-low);
+    }
+
+    #yd-dashboard-root #yd-header,
+    #yd-dashboard-root #yd-modal,
+    #yd-dashboard-root .yd-card,
+    #yd-dashboard-root .yd-table-card,
+    #yd-dashboard-root .yd-tool-accordion-item,
+    #yd-dashboard-root .yd-accordion-item,
+    #app .card,
+    #app .modal-card {
+        background: var(--yd-m3-surface-container-lowest) !important;
+        color: var(--yd-m3-on-surface) !important;
+        border-color: var(--yd-m3-outline-variant) !important;
+    }
+
+    #yd-dashboard-root #yd-sidebar,
+    #yd-dashboard-root #yd-main,
+    #yd-dashboard-root #yd-body,
+    #yd-dashboard-root .yd-tool-accordion-item[open] > summary,
+    #app.app,
+    #app .main,
+    #app .content {
+        background: var(--yd-m3-background) !important;
+        color: var(--yd-m3-on-surface) !important;
+    }
+
+    #yd-dashboard-root .yd-nav.active,
+    #app .nav.active {
+        background: var(--yd-m3-secondary-container) !important;
+        color: var(--yd-m3-on-secondary-container) !important;
+    }
+
+    #yd-dashboard-root :is(.yd-kpi-card, .yd-portal-admin-tools, .yd-portal-account-value),
+    #yd-dashboard-root .yd-tool-settings-placeholder,
+    #app .sidebar,
+    #app .topbar,
+    #app th {
+        background: var(--yd-m3-surface-container) !important;
+        color: var(--yd-m3-on-surface) !important;
+        border-color: var(--yd-m3-outline-variant) !important;
+    }
+
+    #yd-dashboard-root :is(.yd-welcome h1, .yd-card-title, .yd-table-card-title, .yd-tool-accordion-copy strong, .yd-kpi-value),
+    #app :is(.page-title, .metric, .card, td, .topbar) {
+        color: var(--yd-m3-on-surface) !important;
+    }
+
+    #yd-dashboard-root :is(input, select, textarea, .yd-search, .yd-input, .yd-textarea),
+    #app :is(input, select, textarea) {
+        background: var(--yd-m3-surface-container-high) !important;
+        border-color: var(--yd-m3-outline) !important;
+        color: var(--yd-m3-on-surface) !important;
+    }
+
+    #yd-dashboard-root tbody td,
+    #yd-dashboard-root tbody th,
+    #app td {
+        background: var(--yd-m3-surface-container-lowest) !important;
+        color: var(--yd-m3-on-surface) !important;
+        border-color: var(--yd-m3-outline-variant) !important;
+    }
+
+    #yd-dashboard-root tbody tr:hover td,
+    #yd-dashboard-root tbody tr:hover th,
+    #app tbody tr:hover td {
+        background: var(--yd-m3-surface-container-high) !important;
+    }
+
+    #yd-dashboard-root .yd-pill.green {
+        background: #183d2d !important;
+        color: #a8d9bb !important;
+        border-color: #315c46 !important;
+    }
+
+    #yd-dashboard-root .yd-pill.red {
+        background: #5b2524 !important;
+        color: #f2b8b5 !important;
+        border-color: #8c4a46 !important;
+    }
+
+    #yd-dashboard-root .yd-pill.blue {
+        background: #1e384d !important;
+        color: #b5d4ef !important;
+        border-color: #3b5870 !important;
+    }
+
+    #yd-dashboard-root .yd-pill.yellow {
+        background: #4b3d20 !important;
+        color: #ebd39a !important;
+        border-color: #6b5830 !important;
+    }
+
+    #noitems-panel,
+    #ordered-panel,
+    #ms-stock-panel,
+    .yds-panel,
+    .yd-open-erx-modal,
+    #tm-alt-call-popup,
+    .tm-alt-call-box,
+    .modal.yd-create-om-wide .modal-content {
+        background: var(--yd-m3-surface-container-lowest) !important;
+        color: var(--yd-m3-on-surface) !important;
+        border-color: var(--yd-m3-outline-variant) !important;
+    }
+
+    #noitems-panel #noitems-header,
+    #ordered-panel #ordered-header,
+    #ms-stock-panel #ms-stock-header,
+    .yds-panel .yds-head,
+    .yd-open-erx-modal > header,
+    .modal.yd-create-om-wide .modal-header,
+    .modal.yd-create-om-wide .modal-footer {
+        background: var(--yd-m3-surface-container) !important;
+        color: var(--yd-m3-on-surface) !important;
+        border-color: var(--yd-m3-outline-variant) !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #app *,
+    #app *::before,
+    #app *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+    }
+}
