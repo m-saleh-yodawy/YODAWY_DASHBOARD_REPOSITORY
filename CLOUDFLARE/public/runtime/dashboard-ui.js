@@ -599,6 +599,7 @@
     const injectStyles = () => {
         document.getElementById('yd-nunito-font')?.remove();
         document.getElementById('yd-poppins-font')?.remove();
+        ensureExternalStylesheet('yd-roboto-font', 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700;800&display=swap');
         ensureExternalStylesheet('yd-nunito-sans-font', 'https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,300..900&display=swap');
         ensureExternalStylesheet('yd-cairo-font', 'https://fonts.googleapis.com/css2?family=Cairo:wght@300..900&display=swap');
         const style = document.getElementById(CONFIG.STYLE_ID) || document.createElement('style');
