@@ -672,6 +672,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         if (!engine || typeof YODAWY.init !== 'function') throw new Error('ROLE_ENGINE_UNAVAILABLE');
         await YODAWY.init();
         await YODAWY.tools.sync();
+        (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
         await loadScript('live-update-engine.js');
         await PAGE.YODAWY_LIVE_UPDATE_ENGINE?.start?.();
         const toolSyncFailures = YODAWY.tools.getSyncFailures?.() || [];
