@@ -270,6 +270,13 @@ const materialThemePath = path.join(cloudflareRoot, "public", "runtime", "materi
 const materialThemeSource = await fs.readFile(materialThemePath, "utf8").catch(() => "");
 const standaloneDashboardSource = await fs.readFile(path.join(cloudflareRoot, "public", "index.html"), "utf8").catch(() => "");
 const requiredMaterialSelectors = [
+  "#875a7b",
+  "#32a09d",
+  "#f7f7f7",
+  "#343a40",
+  "color-scheme: light !important",
+  ".yd-users-table tbody tr:nth-child(even)",
+  "#yd-dashboard-root .yd-tool-accordion-item > summary",
   "--yd-m3-primary",
   "--yd-m3-surface-container",
   "#yd-dashboard-root",
