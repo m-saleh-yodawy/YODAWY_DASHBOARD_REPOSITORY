@@ -285,6 +285,8 @@ const requiredMaterialSelectors = [
   ".o_Message_commands [data-yd-log-note-tool]",
   "#yd-screenshot-overlay",
   "#yd-provider-approval-toast",
+  "#yd-open-provider-approval",
+  "#yd-nd-receipt-bridge-toast",
   "#yd-nd-receipt-fallback",
   "#app.app",
   "@media (prefers-color-scheme: dark)"
