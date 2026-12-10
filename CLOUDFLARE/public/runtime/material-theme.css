@@ -2157,3 +2157,78 @@ body > .yd-modal-backdrop textarea {
         width: 100% !important;
     }
 }
+
+
+#yd-open-provider-approval-wrap {
+    display: inline-flex !important;
+    align-items: center !important;
+    vertical-align: middle !important;
+    margin-inline-start: 8px !important;
+}
+
+#yd-open-provider-approval {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: min(240px, calc(100vw - 32px)) !important;
+    min-height: 42px !important;
+    padding: 9px 18px !important;
+    border: 1px solid var(--yd-m3-primary) !important;
+    border-radius: var(--yd-m3-shape-full) !important;
+    background: var(--yd-m3-primary) !important;
+    color: var(--yd-m3-on-primary) !important;
+    box-shadow: none !important;
+    font: 700 13px/1.35 Roboto, "Nunito Sans", Arial, sans-serif !important;
+    letter-spacing: .025em !important;
+    cursor: pointer !important;
+    transition: background var(--yd-m3-motion-standard) var(--yd-m3-motion-emphasized), box-shadow var(--yd-m3-motion-standard) ease !important;
+}
+
+#yd-open-provider-approval:hover {
+    border-color: #53364d !important;
+    background: #53364d !important;
+    box-shadow: var(--yd-m3-shadow) !important;
+}
+
+#yd-open-provider-approval:focus-visible {
+    outline: 2px solid var(--yd-m3-primary) !important;
+    outline-offset: 3px !important;
+}
+
+#yd-nd-receipt-bridge-toast {
+    z-index: 2147483647 !important;
+    max-width: min(440px, calc(100vw - 32px)) !important;
+    padding: 14px 18px !important;
+    border: 1px solid var(--yd-m3-outline-variant) !important;
+    border-left: 4px solid var(--yd-m3-primary) !important;
+    border-radius: var(--yd-m3-shape-md) !important;
+    background: #322d33 !important;
+    color: #ffffff !important;
+    box-shadow: var(--yd-m3-shadow-raised) !important;
+    font: 600 13px/1.5 Roboto, "Nunito Sans", Arial, sans-serif !important;
+}
+
+@media (max-width: 620px) {
+    #yd-open-provider-approval-wrap {
+        margin-inline-start: 0 !important;
+        margin-block-start: 8px !important;
+    }
+
+    #yd-open-provider-approval {
+        width: 100% !important;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    #yd-open-provider-approval {
+        border-color: var(--yd-m3-primary) !important;
+        background: var(--yd-m3-primary) !important;
+        color: var(--yd-m3-on-primary) !important;
+    }
+
+    #yd-nd-receipt-bridge-toast {
+        border-color: var(--yd-m3-outline-variant) !important;
+        background: #322d33 !important;
+        color: #ffffff !important;
+    }
+}
