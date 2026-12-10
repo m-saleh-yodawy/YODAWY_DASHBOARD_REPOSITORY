@@ -266,6 +266,31 @@ if (/^\s{2}push:/m.test(productionDeploymentSource)) failures.push("Production d
 if (!productionDeploymentSource.includes("confirm_production") || !productionDeploymentSource.includes("github.event.inputs.confirm_production == 'YES'")) failures.push("Production deployment does not require an explicit dispatch confirmation.");
 if (!productionDeploymentSource.includes("environment: production") || !productionDeploymentSource.includes('if [ -z "$CLOUDFLARE_D1_API_TOKEN" ]')) failures.push("Production deployment must require its protected environment and D1 credentials.");
 if (await fs.access(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-worker.yml")).then(() => true).catch(() => false)) failures.push("The duplicate Production deployment workflow is still present.");
+const materialThemePath = path.join(cloudflareRoot, "public", "runtime", "material-theme.css");
+const materialThemeSource = await fs.readFile(materialThemePath, "utf8").catch(() => "");
+const standaloneDashboardSource = await fs.readFile(path.join(cloudflareRoot, "public", "index.html"), "utf8").catch(() => "");
+const requiredMaterialSelectors = [
+  "--yd-m3-primary",
+  "--yd-m3-surface-container",
+  "#yd-dashboard-root",
+  "#noitems-panel",
+  "#ordered-panel",
+  "#ms-stock-panel",
+  ".yds-panel",
+  ".yd-open-erx-modal",
+  ".yodawy-limited-accordion",
+  ".yd-com-toast",
+  ".yd-mc-layer",
+  "#app.app",
+  "@media (prefers-color-scheme: dark)"
+];
+for (const selector of requiredMaterialSelectors) {
+  if (!materialThemeSource.includes(selector)) failures.push("Material Design 3 theme is missing " + selector + ".");
+}
+if (!cloudBootstrapSource.includes("material-theme.css?v=") || !cloudBootstrapSource.includes("yd-material-theme-style") || !cloudBootstrapSource.includes("MATERIAL_THEME_STYLESHEET_NOT_APPLIED")) failures.push("Cloud bootstrap does not load and apply the shared Material Design 3 theme.");
+if (!standaloneDashboardSource.includes("/runtime/material-theme.css")) failures.push("Standalone Dashboard does not load the shared Material Design 3 theme.");
+checkFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"));
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
