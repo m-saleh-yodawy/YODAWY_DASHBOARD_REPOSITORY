@@ -276,11 +276,16 @@ const requiredMaterialSelectors = [
   "#noitems-panel",
   "#ordered-panel",
   "#ms-stock-panel",
+  "#ms-stock-search",
   ".yds-panel",
   ".yd-open-erx-modal",
   ".yodawy-limited-accordion",
   ".yd-com-toast",
   ".yd-mc-layer",
+  ".o_Message_commands [data-yd-log-note-tool]",
+  "#yd-screenshot-overlay",
+  "#yd-provider-approval-toast",
+  "#yd-nd-receipt-fallback",
   "#app.app",
   "@media (prefers-color-scheme: dark)"
 ];
