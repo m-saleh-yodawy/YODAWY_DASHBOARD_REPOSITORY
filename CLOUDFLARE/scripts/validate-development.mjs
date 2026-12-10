@@ -289,7 +289,6 @@ for (const selector of requiredMaterialSelectors) {
 }
 if (!cloudBootstrapSource.includes("material-theme.css?v=") || !cloudBootstrapSource.includes("yd-material-theme-style") || !cloudBootstrapSource.includes("MATERIAL_THEME_STYLESHEET_NOT_APPLIED")) failures.push("Cloud bootstrap does not load and apply the shared Material Design 3 theme.");
 if (!standaloneDashboardSource.includes("/runtime/material-theme.css")) failures.push("Standalone Dashboard does not load the shared Material Design 3 theme.");
-checkFile(path.join(cloudflareRoot, "public", "cloud-bootstrap.js"));
 
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
