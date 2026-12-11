@@ -105,7 +105,14 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             if (['GET', 'HEAD', 'OPTIONS'].includes(verb)) return '';
             if (externalHosts.has(target.hostname)) return 'DEV_EXTERNAL_MUTATION_BLOCKED';
             if (target.origin !== PAGE.location.origin) return '';
-            if (/\/web\/dataset\/call_button(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_ACTION_BLOCKED';
+            if (/\/web\/dataset\/call_button(?:\/|$)/.test(target.pathname)) {
+                let payload = body;
+                if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
+                const pathParts = target.pathname.split('/');
+                const model = String(payload?.params?.model || pathParts[pathParts.indexOf('call_button') + 1] || 'unknown');
+                const actionMethod = String(payload?.params?.method || payload?.method || pathParts[pathParts.indexOf('call_button') + 2] || 'unknown').toLowerCase();
+                return 'DEV_ODOO_ACTION_BLOCKED:' + model + '.' + actionMethod;
+            }
             if (/\/web\/binary\/(?:upload_attachment|saveas_ajax)(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_UPLOAD_BLOCKED';
             if (/\/web\/dataset\/call_kw(?:\/|$)/.test(target.pathname)) {
                 let payload = body;
@@ -240,7 +247,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-dev-helpdesk-dashboard-read-v5';
+    const ASSET_VERSION = '20261211-dev-action-diagnostic-v6';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
