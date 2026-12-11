@@ -204,7 +204,7 @@ if (!runtimeConfig.includes("VERSION: 1")) throw new Error("Could not mark the D
 runtimeConfig = runtimeConfig.replace("VERSION: 1", "ENVIRONMENT: 'DEVELOPMENT',\n        VERSION: 1");
 await fs.writeFile(runtimeConfigPath, runtimeConfig);
 
-const banner = '<div id="yodawy-dev-mode-banner" data-yd-screenshot-exclude="true" title="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED" aria-label="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED" style="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none">YODAWY DEVELOPMENT — LIVE WRITES BLOCKED</div>';
+const banner = '<div id="yodawy-dev-mode-banner" data-yd-screenshot-exclude="true" title="YODAWY DEVELOPMENT" aria-label="YODAWY DEVELOPMENT" style="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none">YODAWY DEVELOPMENT</div>';
 const indexPath = path.join(publicRoot, "index.html");
 let html = await fs.readFile(indexPath, "utf8");
 if (!html.includes("yodawy-dev-mode-banner")) {
@@ -215,7 +215,7 @@ await fs.writeFile(indexPath, html);
 
 const bootstrapPath = path.join(publicRoot, "cloud-bootstrap.js");
 let bootstrap = await fs.readFile(bootstrapPath, "utf8");
-const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED";e.setAttribute("aria-label","YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED");e.textContent="YODAWY DEVELOPMENT — LIVE WRITES BLOCKED";e.style.cssText="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none";d.body.append(e)}catch{}})();\n';
+const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT";e.setAttribute("aria-label","YODAWY DEVELOPMENT");e.textContent="YODAWY DEVELOPMENT";e.style.cssText="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none";d.body.append(e)}catch{}})();\n';
 await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 
 const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");

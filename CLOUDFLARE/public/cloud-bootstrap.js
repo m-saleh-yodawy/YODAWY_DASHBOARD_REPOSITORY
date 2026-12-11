@@ -93,122 +93,8 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const ENVIRONMENT = new URL(API).hostname.startsWith('yodawy-dashboard-dev.') ? 'DEVELOPMENT' : 'PRODUCTION';
-    const installDevelopmentMutationGuard = () => {
-        if (PAGE.__YD_DEV_MUTATION_GUARD__) return;
-        const safeMethods = new Set(['search', 'search_read', 'read', 'web_read', 'web_search_read', 'web_read_group', 'read_group', 'fields_get', 'name_search', 'name_get', 'default_get', 'check_access_rights', 'check_access_rule', 'has_group', 'get_views', 'get_view', 'load_views', 'load_menus', 'fields_view_get', 'context_get', 'get_bindings', 'get_action', 'get_empty_list_help', 'get_formview_id', 'get_view_id', 'get_metadata', 'get_external_id', 'get_base_url', 'get_param', 'get_values', 'get_installed_modules', 'get_module_info', 'get_company', 'get_companies', 'get_user_companies', 'get_model_access', 'get_access_action', 'get_selection', 'get_field_selection', 'get_property_definition', 'get_property_definitions', 'get_export_formats', 'get_import_templates', 'search_count', 'search_panel_select_range', 'search_panel_select_multi_range', 'message_fetch', 'message_format', 'message_partner_info', 'get_activity_data', 'get_activity_summary']);
-        const safeModelMethods = new Map([['helpdesk.team', new Set(['retrieve_dashboard'])]]);
-        const safeButtonMethods = new Map([['helpdesk.team', new Set(['action_view_ticket'])]]);
-        const externalHosts = new Set(['portal.yodawy.com', 'chronicapi.yodawy.com', 'aws.yodawy.com']);
-        const blockReason = (url, method, body) => {
-            let target;
-            try { target = new URL(url, PAGE.location.href); } catch { return ''; }
-            const verb = String(method || 'GET').toUpperCase();
-            if (['GET', 'HEAD', 'OPTIONS'].includes(verb)) return '';
-            if (externalHosts.has(target.hostname)) return 'DEV_EXTERNAL_MUTATION_BLOCKED';
-            if (target.origin !== PAGE.location.origin) return '';
-            if (/\/web\/dataset\/call_button(?:\/|$)/.test(target.pathname)) {
-                let payload = body;
-                if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
-                const pathParts = target.pathname.split('/');
-                const model = String(payload?.params?.model || pathParts[pathParts.indexOf('call_button') + 1] || 'unknown');
-                const actionMethod = String(payload?.params?.method || payload?.method || pathParts[pathParts.indexOf('call_button') + 2] || 'unknown').toLowerCase();
-                if (!safeButtonMethods.get(model)?.has(actionMethod)) return 'DEV_ODOO_ACTION_BLOCKED:' + model + '.' + actionMethod;
-            }
-            if (/\/web\/binary\/(?:upload_attachment|saveas_ajax)(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_UPLOAD_BLOCKED';
-            if (/\/web\/dataset\/call_kw(?:\/|$)/.test(target.pathname)) {
-                let payload = body;
-                if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
-                const routeMethod = target.pathname.match(/\/call_kw\/[^/]+\/([^/]+)$/)?.[1] || '';
-                const rpcMethod = String(payload?.params?.method || routeMethod).toLowerCase();
-                const pathParts = target.pathname.split('/');
-                const callKwIndex = pathParts.indexOf('call_kw');
-                const model = String(payload?.params?.model || (callKwIndex >= 0 ? pathParts[callKwIndex + 1] : '') || 'unknown');
-                if (!safeMethods.has(rpcMethod) && !safeModelMethods.get(model)?.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED:' + model + '.' + (rpcMethod || 'unknown');
-            }
-            return '';
-        };
-        const blockedBody = (reason, id = null) => JSON.stringify({
-            jsonrpc: '2.0',
-            id,
-            error: {
-                code: 200,
-                message: 'Odoo Server Error',
-                data: {
-                    name: 'odoo.exceptions.UserError',
-                    message: 'Development safety mode blocked a live Odoo or Portal mutation.',
-                    arguments: [reason],
-                    debug: reason
-                }
-            }
-        });
-        const blockedExternalBody = reason => JSON.stringify({ error: { code: 403, message: reason, data: { message: 'Development safety mode blocked a live Odoo or Portal mutation.' } } });
-        const parsePayload = body => {
-            if (typeof body !== 'string') return body;
-            try { return JSON.parse(body); } catch { return null; }
-        };
-        const isOdooRpc = target => target.origin === PAGE.location.origin && /\/web\/dataset\/call_(?:kw|button)(?:\/|$)/.test(target.pathname);
-        const originalFetch = PAGE.fetch.bind(PAGE);
-        PAGE.fetch = async (input, init = {}) => {
-            const url = typeof input === 'string' ? input : input?.url || String(input);
-            const target = new URL(url, PAGE.location.href);
-            const method = init.method || input?.method || 'GET';
-            let body = init.body;
-            if (body === undefined && typeof input?.clone === 'function') {
-                try { body = await input.clone().text(); } catch {}
-            }
-            const reason = blockReason(url, method, body);
-            if (reason) {
-                const localOdooRequest = target.origin === PAGE.location.origin;
-                const responseBody = isOdooRpc(target) ? blockedBody(reason, parsePayload(body)?.id) : blockedExternalBody(reason);
-                return new PAGE.Response(responseBody, { status: localOdooRequest ? 200 : 403, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-            }
-            return originalFetch(input, init);
-        };
-        const xhr = PAGE.XMLHttpRequest?.prototype;
-        if (!xhr || typeof xhr.open !== 'function' || typeof xhr.send !== 'function') throw new Error('DEV_MUTATION_GUARD_XHR_UNAVAILABLE');
-        if (!xhr.__ydDevGuardInstalled) {
-            const originalOpen = xhr.open;
-            const originalSend = xhr.send;
-            xhr.open = function (method, url) {
-                this.__ydDevRequest = { method, url };
-                return originalOpen.apply(this, arguments);
-            };
-            xhr.send = function (body) {
-                const request = this.__ydDevRequest;
-                const reason = request ? blockReason(request.url, request.method, body) : '';
-                if (!reason) return originalSend.apply(this, arguments);
-                const target = new URL(request.url, PAGE.location.href);
-                const payload = parsePayload(body);
-                const localOdooRequest = target.origin === PAGE.location.origin;
-                const responseText = isOdooRpc(target) ? blockedBody(reason, payload?.id) : blockedExternalBody(reason);
-                let responseValue = responseText;
-                if (this.responseType === 'json') {
-                    try { responseValue = JSON.parse(responseText); } catch { responseValue = null; }
-                }
-                const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: () => value }); } catch {} };
-                const setMethod = (key, method) => { try { Object.defineProperty(this, key, { configurable: true, writable: true, value: method }); } catch {} };
-                setValue('readyState', 4);
-                setValue('status', localOdooRequest ? 200 : 403);
-                setValue('statusText', localOdooRequest ? 'OK' : 'Forbidden');
-                setValue('responseText', responseText);
-                setValue('response', responseValue);
-                setValue('responseURL', new URL(request.url, PAGE.location.href).href);
-                setMethod('getResponseHeader', name => {
-                    const key = String(name || '').toLowerCase();
-                    if (key === 'content-type') return 'application/json; charset=utf-8';
-                    if (key === 'cache-control') return 'no-store';
-                    return null;
-                });
-                setMethod('getAllResponseHeaders', () => 'content-type: application/json; charset=utf-8\r\ncache-control: no-store\r\n');
-                PAGE.queueMicrotask(() => {
-                    try { this.dispatchEvent(new PAGE.Event('readystatechange')); } catch {}
-                    try { this.dispatchEvent(new PAGE.Event('load')); } catch {}
-                    try { this.dispatchEvent(new PAGE.Event('loadend')); } catch {}
-                });
-                return undefined;
-            };
-            Object.defineProperty(xhr, '__ydDevGuardInstalled', { value: true });
-        }
+    const installDevelopmentStorageIsolation = () => {
+        if (PAGE.__YD_DEV_STORAGE_ISOLATION__) return;
         const isolateStorage = (name, prefix) => {
             const storage = PAGE[name];
             if (!storage) throw new Error('DEV_STORAGE_UNAVAILABLE_' + name);
@@ -244,11 +130,11 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         };
         isolateStorage('localStorage', '__YD_DEV__:local:');
         isolateStorage('sessionStorage', '__YD_DEV__:session:');
-        PAGE.__YD_DEV_MUTATION_GUARD__ = true;
+        PAGE.__YD_DEV_STORAGE_ISOLATION__ = true;
     };
-    if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
+    if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentStorageIsolation();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-dev-helpdesk-open-ticket-action-v7';
+    const ASSET_VERSION = '20261211-dev-production-rpc-parity-v8';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
