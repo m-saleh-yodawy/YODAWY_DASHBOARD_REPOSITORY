@@ -94,45 +94,6 @@ return (async function (PAGE, STORE) {
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const ENVIRONMENT = new URL(API).hostname.startsWith('yodawy-dashboard-dev.') ? 'DEVELOPMENT' : 'PRODUCTION';
     PAGE.__YD_CLOUD_ENVIRONMENT__ = ENVIRONMENT;
-    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === '192.168.192.232' && PAGE.location.pathname.toLowerCase() === '/qcc/qcc.php') {
-        try {
-            if (STORE.shared !== true) throw new Error('DEV_BRIDGE_SHARED_STORAGE_REQUIRED: Activate the YODAWY DEVELOPMENT Loader on both Odoo and CTOPIA QCC.');
-            const bridgeUrl = API + '/runtime/ctopia-call-bridge.js?v=20261211-ctopia-call-dashboard-v3';
-            let source = '';
-            if (typeof STORE.request === 'function') source = await STORE.request(bridgeUrl);
-            else if (typeof GM_xmlhttpRequest === 'function') {
-                source = await new Promise((resolve, reject) => GM_xmlhttpRequest({
-                    method: 'GET',
-                    url: bridgeUrl,
-                    anonymous: true,
-                    nocache: true,
-                    timeout: 10000,
-                    onload: response => response.status === 200 && response.responseText?.trim() ? resolve(response.responseText) : reject(new Error('DEV_BRIDGE_HTTP_' + response.status)),
-                    onerror: () => reject(new Error('DEV_BRIDGE_NETWORK_ERROR')),
-                    ontimeout: () => reject(new Error('DEV_BRIDGE_TIMEOUT')),
-                    onabort: () => reject(new Error('DEV_BRIDGE_ABORTED'))
-                }));
-            } else throw new Error('DEV_BRIDGE_TRANSPORT_UNAVAILABLE: The central Development Loader is not active on CTOPIA QCC.');
-            if (typeof source !== 'string' || !source.trim()) throw new Error('DEV_BRIDGE_EMPTY_RESPONSE');
-            new Function('PAGE', 'STORE', source)(PAGE, sharedStore);
-            PAGE.__YD_CTOPIA_CALL_BRIDGE_STATUS__ = { state: 'READY', timestamp: Date.now() };
-        } catch (error) {
-            const message = String(error?.message || error);
-            PAGE.__YD_CTOPIA_CALL_BRIDGE_STATUS__ = { state: 'ERROR', message, timestamp: Date.now() };
-            const display = () => {
-                if (PAGE.document.getElementById('yd-ctopia-bridge-error')) return;
-                const node = PAGE.document.createElement('div');
-                node.id = 'yd-ctopia-bridge-error';
-                node.setAttribute('data-yd-screenshot-exclude', 'true');
-                node.textContent = 'YODAWY DEVELOPMENT CTOPIA BRIDGE: ' + message;
-                node.style.cssText = 'position:fixed;z-index:2147483647;top:42px;right:14px;max-width:min(540px,calc(100% - 28px));padding:11px 14px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0004';
-                (PAGE.document.body || PAGE.document.documentElement).append(node);
-            };
-            if (PAGE.document.body || PAGE.document.documentElement) display();
-            else PAGE.document.addEventListener('DOMContentLoaded', display, { once: true });
-        }
-        return;
-    }
     const installDevelopmentStorageIsolation = () => {
         if (PAGE.__YD_DEV_STORAGE_ISOLATION__) return;
         const isolateStorage = (name, prefix) => {
@@ -174,7 +135,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentStorageIsolation();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-ctopia-call-dashboard-v3';
+    const ASSET_VERSION = '20261211-ctopia-call-dashboard-v4';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
