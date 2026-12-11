@@ -111,7 +111,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
                 if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
                 const routeMethod = target.pathname.match(/\/call_kw\/[^/]+\/([^/]+)$/)?.[1] || '';
                 const rpcMethod = String(payload?.params?.method || routeMethod).toLowerCase();
-                if (!safeMethods.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED:' + String(payload?.params?.model || target.pathname.match(/\\/call_kw\\/([^/]+)/)?.[1] || 'unknown') + '.' + (rpcMethod || 'unknown');
+                const pathParts = target.pathname.split('/');
+                const callKwIndex = pathParts.indexOf('call_kw');
+                const model = String(payload?.params?.model || (callKwIndex >= 0 ? pathParts[callKwIndex + 1] : '') || 'unknown');
+                if (!safeMethods.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED:' + model + '.' + (rpcMethod || 'unknown');
             }
             return '';
         };
