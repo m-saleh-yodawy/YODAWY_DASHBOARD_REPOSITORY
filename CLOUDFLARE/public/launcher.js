@@ -1,11 +1,21 @@
 (function () {
     'use strict';
-    const host = location.hostname;
+    const host = location.hostname.toLowerCase();
     if (!['odoo.yodawy.com', 'portal.yodawy.com'].includes(host)) return;
     if (window.__YD_CLOUD_LAUNCHER__) return;
+    const currentScriptUrl = document.currentScript?.src;
+    if (!currentScriptUrl) return;
+    let workerOrigin;
+    try {
+        const source = new URL(currentScriptUrl, location.href);
+        if (!source.hostname.startsWith('yodawy-dashboard') || !source.hostname.endsWith('.workers.dev')) return;
+        workerOrigin = source.origin;
+    } catch {
+        return;
+    }
     window.__YD_CLOUD_LAUNCHER__ = true;
     const script = document.createElement('script');
-    script.src = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev/bookmark-bootstrap.js?v=20261201-page-context-fetch-v33';
+    script.src = workerOrigin + '/bookmark-bootstrap.js?v=20261211-page-context-fetch-v34';
     script.async = true;
     script.onload = () => {
         window.__YD_CLOUD_LAUNCHER__ = false;
