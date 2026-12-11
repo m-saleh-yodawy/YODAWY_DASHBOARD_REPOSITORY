@@ -52,7 +52,7 @@
             }
             await wait(250);
         }
-        throw new Error('CTOPIA did not respond. Confirm that the QCC page is open in another tab.');
+        throw new Error('CTOPIA did not respond. Confirm that the YODAWY DEVELOPMENT Loader is active on the QCC tab and that the native QCC session is signed in.');
     };
     const call = async (node, button) => {
         if (state.busy || state.destroyed) return;
@@ -66,7 +66,7 @@
         button.textContent = '...';
         try {
             const ready = await STORE.get(READY_KEY, null);
-            if (!ready?.online || Number(ready.expiresAt || 0) <= Date.now()) throw new Error('Open the CTOPIA QCC page and sign in first.');
+            if (!ready?.online || Number(ready.expiresAt || 0) <= Date.now()) throw new Error('CTOPIA QCC is open but not connected to this DEV session. Activate the YODAWY DEVELOPMENT Loader on both Odoo and the QCC tab; the bookmarklet alone cannot share storage across these different origins.');
             const requestId = PAGE.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
             await STORE.set(REQUEST_KEY, { requestId, phone, createdAt: Date.now(), expiresAt: Date.now() + 15000 });
             const ack = await waitForAck(requestId);
