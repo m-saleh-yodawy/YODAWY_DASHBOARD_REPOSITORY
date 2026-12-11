@@ -119,4 +119,4 @@
     }, { once: true });
     show(DEVICE.pairingCode ? 'YODAWY DEVELOPMENT · Pairing code: ' + DEVICE.pairingCode + ' · Enter this code in the Odoo CALL button.' : 'YODAWY DEVELOPMENT · Connecting CTOPIA QCC...', 'info');
     void poll();
-})(PAGE, DEVICE);
+})(window, window.__YD_CTOPIA_DEVICE__);
