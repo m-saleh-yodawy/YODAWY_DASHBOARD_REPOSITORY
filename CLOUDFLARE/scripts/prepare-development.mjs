@@ -127,6 +127,7 @@ try {
 }
 
 const activeFiles = new Set([...toolFiles, approvalToolFile, receiptToolFile]);
+if (!activeFiles.has('ctopia-call.js') || !activeTools.some(tool => tool.id === 'TOOL-025' && tool.file === 'ctopia-call.js')) throw new Error('CTOPIA Call must be included in the Development dashboard tools registry.');
 for (const tool of manifest.tools) {
   if (!activeFiles.has(tool.file)) tool.enabled = false;
   delete tool.version;
