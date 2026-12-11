@@ -96,6 +96,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const installDevelopmentMutationGuard = () => {
         if (PAGE.__YD_DEV_MUTATION_GUARD__) return;
         const safeMethods = new Set(['search', 'search_read', 'read', 'web_read', 'web_search_read', 'web_read_group', 'read_group', 'fields_get', 'name_search', 'name_get', 'default_get', 'check_access_rights', 'check_access_rule', 'has_group', 'get_views', 'get_view', 'load_views', 'load_menus', 'fields_view_get', 'context_get', 'get_bindings', 'get_action', 'get_empty_list_help', 'get_formview_id', 'get_view_id', 'get_metadata', 'get_external_id', 'get_base_url', 'get_param', 'get_values', 'get_installed_modules', 'get_module_info', 'get_company', 'get_companies', 'get_user_companies', 'get_model_access', 'get_access_action', 'get_selection', 'get_field_selection', 'get_property_definition', 'get_property_definitions', 'get_export_formats', 'get_import_templates', 'search_count', 'search_panel_select_range', 'search_panel_select_multi_range', 'message_fetch', 'message_format', 'message_partner_info', 'get_activity_data', 'get_activity_summary']);
+        const safeModelMethods = new Map([['helpdesk.team', new Set(['retrieve_dashboard'])]]);
         const externalHosts = new Set(['portal.yodawy.com', 'chronicapi.yodawy.com', 'aws.yodawy.com']);
         const blockReason = (url, method, body) => {
             let target;
@@ -114,7 +115,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
                 const pathParts = target.pathname.split('/');
                 const callKwIndex = pathParts.indexOf('call_kw');
                 const model = String(payload?.params?.model || (callKwIndex >= 0 ? pathParts[callKwIndex + 1] : '') || 'unknown');
-                if (!safeMethods.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED:' + model + '.' + (rpcMethod || 'unknown');
+                if (!safeMethods.has(rpcMethod) && !safeModelMethods.get(model)?.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED:' + model + '.' + (rpcMethod || 'unknown');
             }
             return '';
         };
@@ -239,7 +240,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-dev-odoo-read-rpc-allowlist-v4';
+    const ASSET_VERSION = '20261211-dev-helpdesk-dashboard-read-v5';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
