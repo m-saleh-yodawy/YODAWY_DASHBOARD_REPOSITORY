@@ -188,6 +188,17 @@ if (!dashboardUIForPasswords.includes("Sites Passwords") || !dashboardUIForPassw
 if (!dashboardApiForPasswords.includes("getInsurancePasswords") || !dashboardApiForPasswords.includes("getInsurancePassword") || !dashboardApiForPasswords.includes("saveInsurancePassword") || !dashboardApiForPasswords.includes("resetInsurancePasswordToShared")) failures.push("Cloud API engine is missing insurance credential methods.");
 
 const confirmationSource = await fs.readFile(path.join(toolsRoot, "confirmation-type.js"), "utf8").catch(() => "");
+const confirmationTooltipMappings = [
+  "[1, 'W - W', 'Confirmed with alternatives']",
+  "[2, 'WO - W', 'Confirmed without alternatives']",
+  "[3, 'UR', 'Unresolved']",
+  "[4, 'W - WO', 'Confirmed with alternative ( without call )']",
+  "[5, 'WO - WO', 'Confirmed without alternative ( without call )']"
+];
+for (const mapping of confirmationTooltipMappings) {
+  if (!confirmationSource.includes(mapping)) failures.push("Confirmation Type tooltip mapping is missing: " + mapping);
+}
+if (!confirmationSource.includes("TYPES.forEach(([id, label, description])") || !confirmationSource.includes("title: description") || !confirmationSource.includes("button.setAttribute('aria-label', description)")) failures.push("Confirmation Type buttons must expose their matching description on hover and to assistive technology.");
 const confirmationWidthRules = confirmationSource.match(/#\$\{C\.I\}\{display:flex;flex:2 1 0%/g) || [];
 if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-width:68px")) failures.push("Confirmation Type: dedicated toolbar width or readable equal button sizing is missing.");
 

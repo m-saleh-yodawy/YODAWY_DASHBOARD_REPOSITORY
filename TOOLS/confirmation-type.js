@@ -24,11 +24,11 @@
     };
 
     const TYPES = [
-        [1, 'W - W'],
-        [2, 'WO - W'],
-        [3, 'UR'],
-        [4, 'W - WO'],
-        [5, 'WO - WO']
+        [1, 'W - W', 'Confirmed with alternatives'],
+        [2, 'WO - W', 'Confirmed without alternatives'],
+        [3, 'UR', 'Unresolved'],
+        [4, 'W - WO', 'Confirmed with alternative ( without call )'],
+        [5, 'WO - WO', 'Confirmed without alternative ( without call )']
     ];
 
     const registry = window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
@@ -332,13 +332,15 @@
         createContainer() {
             const container = utils.element('div', { id: C.I });
 
-            TYPES.forEach(([id, label]) => {
+            TYPES.forEach(([id, label, description]) => {
                 const button = utils.element('button', {
                     className: 'tm-confirm-btn',
                     textContent: label,
+                    title: description,
                     type: 'button'
                 });
 
+                button.setAttribute('aria-label', description);
                 button.dataset.id = id;
                 container.appendChild(button);
             });
