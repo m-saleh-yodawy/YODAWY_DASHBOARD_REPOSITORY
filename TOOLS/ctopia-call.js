@@ -58,7 +58,7 @@
         if (state.busy || state.destroyed) return;
         const phone = getPhone(node);
         if (!phone) {
-            showToast('رقم الهاتف غير صالح.', 'error');
+            showToast('Invalid phone number.', 'error');
             return;
         }
         state.busy = true;
@@ -66,13 +66,13 @@
         button.textContent = '...';
         try {
             const ready = await STORE.get(READY_KEY, null);
-            if (!ready?.online || Number(ready.expiresAt || 0) <= Date.now()) throw new Error('افتح صفحة CTOPIA QCC وسجّل الدخول أولاً.');
+            if (!ready?.online || Number(ready.expiresAt || 0) <= Date.now()) throw new Error('Open the CTOPIA QCC page and sign in first.');
             const requestId = PAGE.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
             await STORE.set(REQUEST_KEY, { requestId, phone, createdAt: Date.now(), expiresAt: Date.now() + 15000 });
             const ack = await waitForAck(requestId);
-            showToast('تم إرسال طلب الاتصال إلى CTOPIA: ' + phone, 'success');
+            showToast('Call request sent to CTOPIA: ' + phone, 'success');
         } catch (error) {
-            showToast(error?.message || 'تعذر إرسال طلب الاتصال إلى CTOPIA.', 'error');
+            showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
         } finally {
             state.busy = false;
             if (!state.destroyed && button.isConnected) {

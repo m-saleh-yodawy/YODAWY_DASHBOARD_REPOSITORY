@@ -29,16 +29,16 @@
         if (!requestId || requestId === state.lastRequestId) return;
         state.lastRequestId = requestId;
         if (state.busy) {
-            await writeAck(requestId, 'error', 'يوجد طلب اتصال آخر قيد التنفيذ.');
+            await writeAck(requestId, 'error', 'Another call request is already being processed.');
             return;
         }
         if (Number(request.expiresAt || 0) <= Date.now()) {
-            await writeAck(requestId, 'error', 'انتهت صلاحية طلب الاتصال. أعد المحاولة.');
+            await writeAck(requestId, 'error', 'Call request expired. Please try again.');
             return;
         }
         const phone = normalizePhone(request.phone);
         if (!phone) {
-            await writeAck(requestId, 'error', 'رقم الهاتف غير صالح.');
+            await writeAck(requestId, 'error', 'Invalid phone number.');
             return;
         }
         state.busy = true;
@@ -46,7 +46,7 @@
             const input = PAGE.document.getElementById('Dial_Number');
             const dial = PAGE.Dial_Number_From_QCC;
             const jquery = PAGE.jQuery || PAGE.$;
-            if (!input || typeof dial !== 'function' || !jquery || typeof jquery.get !== 'function') throw new Error('زر الاتصال الأصلي غير متاح في صفحة CTOPIA QCC.');
+            if (!input || typeof dial !== 'function' || !jquery || typeof jquery.get !== 'function') throw new Error('The native dial control is unavailable on the CTOPIA QCC page.');
             let xhr = null;
             const originalGet = jquery.get;
             jquery.get = function (url) {
@@ -64,9 +64,9 @@
             } finally {
                 jquery.get = originalGet;
             }
-            if (!xhr || typeof xhr.done !== 'function' || typeof xhr.fail !== 'function') throw new Error('تعذر التقاط استجابة CTD.php من CTOPIA.');
+            if (!xhr || typeof xhr.done !== 'function' || typeof xhr.fail !== 'function') throw new Error('Could not capture the CTD.php response from CTOPIA.');
             const result = await new Promise((resolve, reject) => {
-                const timer = PAGE.setTimeout(() => reject(new Error('انتهت مهلة استجابة CTOPIA.')), 15000);
+                const timer = PAGE.setTimeout(() => reject(new Error('CTOPIA response timed out.')), 15000);
                 xhr.done((data, textStatus, response) => {
                     PAGE.clearTimeout(timer);
                     const status = Number(response?.status || xhr.status || 0);
@@ -78,9 +78,9 @@
                     reject(new Error(error || textStatus || 'CTOPIA call request failed.'));
                 });
             });
-            await writeAck(requestId, 'sent', 'تم إرسال الرقم إلى CTOPIA.', { phone, httpStatus: result.status });
+            await writeAck(requestId, 'sent', 'Call request submitted to CTOPIA.', { phone, httpStatus: result.status });
         } catch (error) {
-            await writeAck(requestId, 'error', error?.message || 'تعذر تنفيذ طلب الاتصال.');
+            await writeAck(requestId, 'error', error?.message || 'Could not submit the call request.');
         } finally {
             state.busy = false;
         }
