@@ -231,13 +231,29 @@ devLoader = devLoader.replace(
 );
 devLoader = devLoader.replace(
   "// @match        https://portal.yodawy.com/*",
-  "// @match        https://portal.yodawy.com/*\\n// @match        https://mini-screens.yodawy.com/approval-task-view/*\\n// @match        https://nicedeer.net/*\\n// @match        https://pulse-egp.nextcarehealth.com/*\\n// @match        https://192.168.192.232/QCC/QCC.php*"
+  [
+    "// @match        https://portal.yodawy.com/*",
+    "// @match        https://mini-screens.yodawy.com/approval-task-view/*",
+    "// @match        https://nicedeer.net/*",
+    "// @match        https://pulse-egp.nextcarehealth.com/*",
+    "// @match        https://192.168.192.232/QCC/QCC.php*"
+  ].join("\n")
 );
 const loaderFailureMarker = "catch{delete p[k];delete p[d]}})();";
 const loaderFailureHandler = 'catch(e){delete p[k];delete p[d];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
 if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
 devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
 if (!loaderSource.includes('// @grant        GM_xmlhttpRequest') || !loaderSource.includes('GM_xmlhttpRequest({') || !loaderSource.includes('// @connect      yodawy-dashboard.m-saleh-yodawy.workers.dev')) throw new Error('The existing Tampermonkey Loader must retain its current GM_xmlhttpRequest grant and Worker connection permission.');
+const expectedDevLoaderMatches = [
+  "https://odoo.yodawy.com/*",
+  "https://portal.yodawy.com/*",
+  "https://mini-screens.yodawy.com/approval-task-view/*",
+  "https://nicedeer.net/*",
+  "https://pulse-egp.nextcarehealth.com/*",
+  "https://192.168.192.232/QCC/QCC.php*"
+];
+const actualDevLoaderMatches = devLoader.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+if (JSON.stringify(actualDevLoaderMatches) !== JSON.stringify(expectedDevLoaderMatches)) throw new Error("DEV Loader site match metadata must be six separate, exact @match lines.");
 const devLoaderIssues = [
   ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
   ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
