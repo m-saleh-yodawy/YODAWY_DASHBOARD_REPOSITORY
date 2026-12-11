@@ -390,8 +390,8 @@ if (globalDocumentStyleRules.some(match => /(?:^|\n)\s*(?:color-scheme|font-fami
 if (/@media \(prefers-color-scheme: dark\) \{\s*:root,\s*html,\s*body,/s.test(materialThemeSource)) {
   failures.push("Dark-mode Material overrides must not target the Odoo document root.");
 }
-if (!materialThemeSource.includes("#yd-dashboard-root {\\n    color-scheme: light !important;")) {
-  failures.push("Light control styling must be scoped to the dashboard root.");
+if (!/#yd-dashboard-root\s*\{[^}]*font-family:\s*Roboto,/s.test(materialThemeSource)) {
+  failures.push("Dashboard typography must remain scoped to the dashboard root.");
 }
 
 if (failures.length) {
