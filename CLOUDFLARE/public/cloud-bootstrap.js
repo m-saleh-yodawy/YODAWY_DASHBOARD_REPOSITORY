@@ -142,15 +142,22 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
                 const reason = request ? blockReason(request.url, request.method, body) : '';
                 if (!reason) return originalSend.apply(this, arguments);
                 const responseText = blockedBody(reason);
-                const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: () => value }); } catch {} };
+                let responseValue = responseText;
+                if (this.responseType === 'json') {
+                    try { responseValue = JSON.parse(responseText); } catch { responseValue = null; }
+                }
+                const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: typeof value === 'function' ? value : () => value }); } catch {} };
                 setValue('readyState', 4);
                 setValue('status', 403);
                 setValue('statusText', 'Forbidden');
                 setValue('responseText', responseText);
-                setValue('response', responseText);
+                setValue('response', responseValue);
+                setValue('responseURL', new URL(request.url, PAGE.location.href).href);
+                setValue('getResponseHeader', name => String(name).toLowerCase() === 'content-type' ? 'application/json; charset=utf-8' : null);
+                setValue('getAllResponseHeaders', () => 'content-type: application/json; charset=utf-8\\r\\n');
                 PAGE.queueMicrotask(() => {
                     try { this.dispatchEvent(new PAGE.Event('readystatechange')); } catch {}
-                    try { this.dispatchEvent(new PAGE.Event('error')); } catch {}
+                    try { this.dispatchEvent(new PAGE.Event('load')); } catch {}
                     try { this.dispatchEvent(new PAGE.Event('loadend')); } catch {}
                 });
                 return undefined;
@@ -196,7 +203,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-material-theme-spacing-icons-v2';
+    const ASSET_VERSION = '20261211-dev-xhr-http-block-v1';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
