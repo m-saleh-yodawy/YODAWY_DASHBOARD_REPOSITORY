@@ -143,7 +143,7 @@ jobs:
           printf '%s' "$ready" | grep -Fq '"success":true' || { printf 'Unexpected readiness response: %s\n' "$ready"; exit 1; }
           echo "DEV Worker health and readiness verified."
           launcher="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/launcher.js?verify=$GITHUB_SHA")"
-          [[ "$launcher" == *"$CLOUDFLARE_DEV_WORKER_URL/bookmark-bootstrap.js"* ]] || { echo "::error::DEV launcher does not route to the DEV bookmark bootstrap."; exit 1; }
+          [[ "$launcher" == *"workerOrigin + '/bookmark-bootstrap.js"* ]] || { echo "::error::Launcher does not load bookmark bootstrap from its own Worker origin."; exit 1; }
           [[ "$launcher" != *"yodawy-dashboard.m-saleh-yodawy.workers.dev"* ]] || { echo "::error::Production Worker reference found in the DEV launcher."; exit 1; }
           bookmark_bootstrap="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/bookmark-bootstrap.js?verify=$GITHUB_SHA")"
           [[ "$bookmark_bootstrap" == *"$CLOUDFLARE_DEV_WORKER_URL"* ]] || { echo "::error::DEV bookmark bootstrap does not use the DEV Worker."; exit 1; }
