@@ -777,8 +777,14 @@ const ctopiaRoutes = async (request, env, path) => {
     const body = await readBody(request);
     const pairingCode = String(body.pairingCode || "").trim();
     if (!/^\d{10}$/.test(pairingCode)) return respond(request, env, { success: false, error: "INVALID_CTOPIA_PAIRING_CODE" }, 400);
+    const attemptStart = new Date((now - 600) * 1000).toISOString();
+    const recentAttempts = await env.DB.prepare("SELECT COUNT(*) AS total FROM audit_logs WHERE actor_id = ? AND action = 'CTOPIA_PAIR_FAILED' AND created_at > ?").bind(actor.user_id, attemptStart).first();
+    if (Number(recentAttempts?.total || 0) >= 10) return respond(request, env, { success: false, error: "CTOPIA_PAIR_RATE_LIMITED" }, 429);
     const device = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE pairing_code_hash = ? AND status = 'PAIRING' AND expires_at > ?").bind(await digest(pairingCode), now).first();
-    if (!device) return respond(request, env, { success: false, error: "CTOPIA_PAIRING_CODE_INVALID_OR_EXPIRED" }, 404);
+    if (!device) {
+      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'CTOPIA_PAIR_FAILED', 'CTOPIA_DEVICE', 'PAIRING', '{}', ?)").bind(actor.user_id, new Date(now * 1000).toISOString()).run();
+      return respond(request, env, { success: false, error: "CTOPIA_PAIRING_CODE_INVALID_OR_EXPIRED" }, 404);
+    }
     await env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = ?, pairing_code_hash = NULL, status = 'PAIRED', expires_at = 0 WHERE device_id = ? AND status = 'PAIRING'").bind(actor.user_id, device.device_id).run();
     await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'PAIR_CTOPIA_DEVICE', 'CTOPIA_DEVICE', ?, ?, ?)").bind(actor.user_id, device.device_id, JSON.stringify({ deviceId: device.device_id }), new Date(now * 1000).toISOString()).run();
     return respond(request, env, { success: true, deviceId: device.device_id, paired: true });
@@ -814,7 +820,7 @@ const ctopiaRoutes = async (request, env, path) => {
   if (path === "/api/ctopia/bridge/next" && request.method === "GET") {
     const device = await deviceFromRequest();
     if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_INVALID_OR_EXPIRED" }, 401);
-    await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
+    if (now - Number(device.last_seen_at || 0) >= 5) await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
     if (device.status !== "PAIRED" || !device.owner_user_id) return respond(request, env, { success: true, paired: false, request: null });
     await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'EXPIRED', updated_at = ? WHERE device_id = ? AND status IN ('PENDING', 'PROCESSING') AND expires_at <= ?").bind(now, device.device_id, now).run();
     const pending = await env.DB.prepare("SELECT request_id, phone, expires_at FROM ctopia_call_requests WHERE device_id = ? AND status = 'PENDING' AND expires_at > ? ORDER BY created_at ASC LIMIT 1").bind(device.device_id, now).first();
