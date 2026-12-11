@@ -73,15 +73,16 @@
         button.disabled = true;
         button.textContent = '...';
         try {
-            let deviceId = await getDeviceId();
+            const deviceId = await getDeviceId();
             let created;
             try {
                 created = await sendRequest(deviceId, phone);
             } catch (error) {
-                if (error?.code !== 'CTOPIA_DEVICE_NOT_PAIRED' && error?.code !== 'CTOPIA_DEVICE_OFFLINE') throw error;
-                PAGE.localStorage.removeItem(DEVICE_KEY);
-                deviceId = await pairDevice();
-                created = await sendRequest(deviceId, phone);
+                if (error?.code === 'CTOPIA_DEVICE_NOT_PAIRED' || error?.code === 'CTOPIA_DEVICE_OFFLINE') {
+                    PAGE.localStorage.removeItem(DEVICE_KEY);
+                    throw new Error('CTOPIA QCC is offline or no longer paired. Activate the QCC bookmarklet again, then press CALL to pair the device.');
+                }
+                throw error;
             }
             const result = await waitForResult(created.requestId);
             showToast('CTOPIA accepted the call request: ' + phone, 'success');
