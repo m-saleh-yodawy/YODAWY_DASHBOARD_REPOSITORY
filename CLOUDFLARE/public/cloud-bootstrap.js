@@ -115,17 +115,41 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             }
             return '';
         };
-        const blockedBody = reason => JSON.stringify({ error: { code: 403, message: reason, data: { message: 'Development safety mode blocked a live Odoo or Portal mutation.' } } });
+        const blockedBody = (reason, id = null) => JSON.stringify({
+            jsonrpc: '2.0',
+            id,
+            error: {
+                code: 200,
+                message: 'Odoo Server Error',
+                data: {
+                    name: 'odoo.exceptions.UserError',
+                    message: 'Development safety mode blocked a live Odoo or Portal mutation.',
+                    arguments: [reason],
+                    debug: reason
+                }
+            }
+        });
+        const blockedExternalBody = reason => JSON.stringify({ error: { code: 403, message: reason, data: { message: 'Development safety mode blocked a live Odoo or Portal mutation.' } } });
+        const parsePayload = body => {
+            if (typeof body !== 'string') return body;
+            try { return JSON.parse(body); } catch { return null; }
+        };
+        const isOdooRpc = target => target.origin === PAGE.location.origin && /\/web\/dataset\/call_(?:kw|button)(?:\/|$)/.test(target.pathname);
         const originalFetch = PAGE.fetch.bind(PAGE);
         PAGE.fetch = async (input, init = {}) => {
             const url = typeof input === 'string' ? input : input?.url || String(input);
+            const target = new URL(url, PAGE.location.href);
             const method = init.method || input?.method || 'GET';
             let body = init.body;
             if (body === undefined && typeof input?.clone === 'function') {
                 try { body = await input.clone().text(); } catch {}
             }
             const reason = blockReason(url, method, body);
-            if (reason) return new PAGE.Response(blockedBody(reason), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+            if (reason) {
+                const localOdooRequest = target.origin === PAGE.location.origin;
+                const responseBody = isOdooRpc(target) ? blockedBody(reason, parsePayload(body)?.id) : blockedExternalBody(reason);
+                return new PAGE.Response(responseBody, { status: localOdooRequest ? 200 : 403, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+            }
             return originalFetch(input, init);
         };
         const xhr = PAGE.XMLHttpRequest?.prototype;
@@ -141,7 +165,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
                 const request = this.__ydDevRequest;
                 const reason = request ? blockReason(request.url, request.method, body) : '';
                 if (!reason) return originalSend.apply(this, arguments);
-                const responseText = blockedBody(reason);
+                const target = new URL(request.url, PAGE.location.href);
+                const payload = parsePayload(body);
+                const localOdooRequest = target.origin === PAGE.location.origin;
+                const responseText = isOdooRpc(target) ? blockedBody(reason, payload?.id) : blockedExternalBody(reason);
                 let responseValue = responseText;
                 if (this.responseType === 'json') {
                     try { responseValue = JSON.parse(responseText); } catch { responseValue = null; }
@@ -149,8 +176,8 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
                 const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: () => value }); } catch {} };
                 const setMethod = (key, method) => { try { Object.defineProperty(this, key, { configurable: true, writable: true, value: method }); } catch {} };
                 setValue('readyState', 4);
-                setValue('status', 403);
-                setValue('statusText', 'Forbidden');
+                setValue('status', localOdooRequest ? 200 : 403);
+                setValue('statusText', localOdooRequest ? 'OK' : 'Forbidden');
                 setValue('responseText', responseText);
                 setValue('response', responseValue);
                 setValue('responseURL', new URL(request.url, PAGE.location.href).href);
@@ -209,7 +236,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-dev-xhr-http-methods-v2';
+    const ASSET_VERSION = '20261211-dev-odoo-rpc-server-error-v3';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
