@@ -220,58 +220,6 @@ let bootstrap = await fs.readFile(bootstrapPath, "utf8");
 const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT";e.setAttribute("aria-label","YODAWY DEVELOPMENT");e.textContent="YODAWY DEVELOPMENT";e.style.cssText="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none";d.body.append(e)}catch{}})();\n';
 await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
 
-const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
-let devLoader = loaderSource
-  .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
-  .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
-  .replace("k='__YD_CLOUD_LOADER__',d='__YD_DEV_CLOUD_LOADER__'", "k='__YD_DEV_CLOUD_LOADER__',d='__YD_CLOUD_LOADER__'")
-  .split(productionUrl).join(workerUrl);
-devLoader = devLoader.replace(
-  "(p,{get:GM_getValue,set:GM_setValue,remove:GM_deleteValue})",
-  "(p,{shared:true,get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key),request:get})"
-);
-devLoader = devLoader.replace(
-  "// @match        https://portal.yodawy.com/*",
-  [
-    "// @match        https://portal.yodawy.com/*",
-    "// @match        https://mini-screens.yodawy.com/approval-task-view/*",
-    "// @match        https://nicedeer.net/*",
-    "// @match        https://pulse-egp.nextcarehealth.com/*",
-    "// @match        https://192.168.192.232/QCC/QCC.php*"
-  ].join("\n")
-);
-const loaderFailureMarker = "catch{delete p[k];delete p[d]}})();";
-const loaderFailureHandler = 'catch(e){delete p[k];delete p[d];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
-if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
-devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
-if (!loaderSource.includes('// @grant        GM_xmlhttpRequest') || !loaderSource.includes('GM_xmlhttpRequest({') || !loaderSource.includes('// @connect      yodawy-dashboard.m-saleh-yodawy.workers.dev')) throw new Error('The existing Tampermonkey Loader must retain its current GM_xmlhttpRequest grant and Worker connection permission.');
-const expectedDevLoaderMatches = [
-  "https://odoo.yodawy.com/*",
-  "https://portal.yodawy.com/*",
-  "https://mini-screens.yodawy.com/approval-task-view/*",
-  "https://nicedeer.net/*",
-  "https://pulse-egp.nextcarehealth.com/*",
-  "https://192.168.192.232/QCC/QCC.php*"
-];
-const actualDevLoaderMatches = devLoader.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
-if (JSON.stringify(actualDevLoaderMatches) !== JSON.stringify(expectedDevLoaderMatches)) throw new Error("DEV Loader site match metadata must be six separate, exact @match lines.");
-const devLoaderIssues = [
-  ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
-  ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
-  ...(!devLoader.includes("k='__YD_DEV_CLOUD_LOADER__',d='__YD_CLOUD_LOADER__'") || !devLoader.includes("p[k]||p[d]") ? ["DEV and Production Loader mutual exclusion is missing"] : []),
-  ...(!devLoader.includes("yd-dev:'+key") ? ["DEV Tampermonkey storage namespace is missing"] : []),
-  ...(!devLoader.includes("// @match        https://odoo.yodawy.com/*") ? ["Odoo match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://portal.yodawy.com/*") ? ["Portal match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://mini-screens.yodawy.com/approval-task-view/*") ? ["Mini Screens Approval match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://nicedeer.net/*") ? ["NiceDeer match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://pulse-egp.nextcarehealth.com/*") ? ["NextCare PULSE match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://192.168.192.232/QCC/QCC.php*") ? ["CTOPIA QCC match is missing"] : []),
-  ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
-  ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : []),
-];
-if (devLoaderIssues.length) throw new Error("Failed to isolate DEV Tampermonkey Loader: " + devLoaderIssues.join(", "));
-await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);
-
 const verifyIsolation = async directory => {
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
     const target = path.join(directory, entry.name);
@@ -298,4 +246,4 @@ process.stdout.write("Worker: " + workerUrl + "\n");
 process.stdout.write("DEV D1: yodawy-dashboard-dev (" + databaseId + ")\n");
 process.stdout.write("Allowed sites: https://odoo.yodawy.com, https://portal.yodawy.com\n");
 process.stdout.write("Production URL rewrites: " + replacements + "\n");
-process.stdout.write("DEV userscript: " + workerUrl + "/yodawy-dev-loader.user.js\n");
+process.stdout.write("DEV bookmarklet launcher: " + workerUrl + "/launcher.js\n");
