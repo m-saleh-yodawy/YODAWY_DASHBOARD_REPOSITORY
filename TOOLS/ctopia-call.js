@@ -1,7 +1,7 @@
 // @name         CTOPIA Call
 // @version      1
 // @author       Mohamed Saleh
-// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session.
+// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session through the Development Worker.
 // @match        https://odoo.yodawy.com/web*
 // @grant        none
 
@@ -11,14 +11,13 @@
     const registry = PAGE.YODAWY_TOOL_INSTANCES ||= Object.create(null);
     if (registry[TOOL_ID]) return;
     const STORE = PAGE.YODAWY_SHARED_STORE;
-    if (!STORE || typeof STORE.get !== 'function' || typeof STORE.set !== 'function') throw new Error('CTOPIA shared storage is unavailable.');
-    const REQUEST_KEY = 'yd_ctopia_call_request_v1';
-    const ACK_KEY = 'yd_ctopia_call_ack_v1';
-    const READY_KEY = 'yd_ctopia_call_ready_v1';
+    const API = PAGE.YODAWY_CLOUD_CONTEXT?.request;
+    if (!STORE || typeof STORE.get !== 'function' || typeof STORE.set !== 'function' || typeof API !== 'function') throw new Error('CTOPIA Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
+    const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
     const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), toast: null, toastTimer: 0 };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
-    style.textContent = '[data-yd-ctopia-call]{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;margin-inline-start:7px!important;padding:2px 9px!important;border:0!important;border-radius:4px!important;background:#875A7B!important;color:#fff!important;font:600 11px/1.3 Arial,sans-serif!important;cursor:pointer!important;vertical-align:middle!important;white-space:nowrap!important}[data-yd-ctopia-call]:hover{background:#68465f!important}[data-yd-ctopia-call]:disabled{opacity:.55!important;cursor:wait!important}#yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(380px,calc(100vw - 32px));padding:10px 14px;border-radius:7px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}#yd-ctopia-call-toast[data-type=error]{background:#842029}#yd-ctopia-call-toast[data-type=success]{background:#276749}';
+    style.textContent = '[data-yd-ctopia-call]{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;margin-inline-start:7px!important;padding:2px 9px!important;border:0!important;border-radius:4px!important;background:#875A7B!important;color:#fff!important;font:600 11px/1.3 Arial,sans-serif!important;cursor:pointer!important;vertical-align:middle!important;white-space:nowrap!important}[data-yd-ctopia-call]:hover{background:#68465f!important}[data-yd-ctopia-call]:disabled{opacity:.55!important;cursor:wait!important}#yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:7px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}#yd-ctopia-call-toast[data-type=error]{background:#842029}#yd-ctopia-call-toast[data-type=success]{background:#276749}';
     (PAGE.document.head || PAGE.document.documentElement).append(style);
     const normalizePhone = value => {
         let number = String(value || '').trim().replace(/[^\d+]/g, '');
@@ -38,25 +37,35 @@
         state.toast.textContent = message;
         state.toast.dataset.type = type;
         PAGE.clearTimeout(state.toastTimer);
-        state.toastTimer = PAGE.setTimeout(() => state.toast?.remove(), 4500);
+        state.toastTimer = PAGE.setTimeout(() => state.toast?.remove(), 6000);
     };
-    const getPhone = node => normalizePhone(node?.matches('a[href^="tel:"]') ? node.getAttribute('href')?.slice(4) : node?.textContent);
     const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
-    const waitForAck = async requestId => {
-        const deadline = Date.now() + 18000;
+    const pairDevice = async () => {
+        const code = PAGE.prompt('Enter the 10-digit pairing code displayed in the CTOPIA QCC tab.');
+        if (!code) throw new Error('CTOPIA pairing was cancelled.');
+        const result = await API('/api/ctopia/device/pair', { method: 'POST', body: { pairingCode: code.trim() } });
+        await STORE.set(DEVICE_KEY, result.deviceId);
+        return result.deviceId;
+    };
+    const getDeviceId = async () => {
+        const current = String(await STORE.get(DEVICE_KEY, '') || '');
+        return current || pairDevice();
+    };
+    const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
+    const waitForResult = async requestId => {
+        const deadline = Date.now() + 32000;
         while (Date.now() < deadline && !state.destroyed) {
-            const ack = await STORE.get(ACK_KEY, null);
-            if (ack?.requestId === requestId) {
-                if (ack.status === 'sent') return ack;
-                throw new Error(ack.message || 'CTOPIA rejected the call request.');
-            }
-            await wait(250);
+            const result = await API('/api/ctopia/requests/' + encodeURIComponent(requestId));
+            if (result.status === 'SENT') return result;
+            if (result.status === 'ERROR') throw new Error(result.result?.message || 'CTOPIA rejected the call request.');
+            if (result.status === 'EXPIRED') throw new Error('CTOPIA call request expired. Try again.');
+            await wait(500);
         }
-        throw new Error('CTOPIA did not respond. Confirm that the YODAWY DEVELOPMENT Loader is active on the QCC tab and that the native QCC session is signed in.');
+        throw new Error('CTOPIA did not confirm the call request. Check the QCC tab and try again.');
     };
     const call = async (node, button) => {
         if (state.busy || state.destroyed) return;
-        const phone = getPhone(node);
+        const phone = normalizePhone(node?.matches('a[href^="tel:"]') ? node.getAttribute('href')?.slice(4) : node?.textContent);
         if (!phone) {
             showToast('Invalid phone number.', 'error');
             return;
@@ -65,12 +74,18 @@
         button.disabled = true;
         button.textContent = '...';
         try {
-            const ready = await STORE.get(READY_KEY, null);
-            if (!ready?.online || Number(ready.expiresAt || 0) <= Date.now()) throw new Error('CTOPIA QCC is open but not connected to this DEV session. Activate the YODAWY DEVELOPMENT Loader on both Odoo and the QCC tab; the bookmarklet alone cannot share storage across these different origins.');
-            const requestId = PAGE.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
-            await STORE.set(REQUEST_KEY, { requestId, phone, createdAt: Date.now(), expiresAt: Date.now() + 15000 });
-            const ack = await waitForAck(requestId);
-            showToast('Call request sent to CTOPIA: ' + phone, 'success');
+            let deviceId = await getDeviceId();
+            let created;
+            try {
+                created = await sendRequest(deviceId, phone);
+            } catch (error) {
+                if (error?.code !== 'CTOPIA_DEVICE_NOT_PAIRED' && error?.code !== 'CTOPIA_DEVICE_OFFLINE') throw error;
+                await STORE.remove(DEVICE_KEY);
+                deviceId = await pairDevice();
+                created = await sendRequest(deviceId, phone);
+            }
+            const result = await waitForResult(created.requestId);
+            showToast('CTOPIA accepted the call request: ' + phone, 'success');
         } catch (error) {
             showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
         } finally {
@@ -83,12 +98,12 @@
     };
     const bind = node => {
         if (!(node instanceof PAGE.Element) || !node.isConnected || node.closest('.modal,.o_dialog')) return;
-        const phone = getPhone(node);
-        if (!phone || node.parentElement?.querySelector(':scope > [data-yd-ctopia-call]')) return;
+        const value = node.matches('a[href^="tel:"]') ? node.getAttribute('href')?.slice(4) : node.textContent;
+        if (!normalizePhone(value) || node.parentElement?.querySelector(':scope > [data-yd-ctopia-call]')) return;
         const button = PAGE.document.createElement('button');
         button.type = 'button';
         button.textContent = 'CALL';
-        button.title = 'Call via CTOPIA';
+        button.title = 'Call via CTOPIA QCC';
         button.setAttribute('data-yd-ctopia-call', '');
         button.addEventListener('click', event => {
             event.preventDefault();
