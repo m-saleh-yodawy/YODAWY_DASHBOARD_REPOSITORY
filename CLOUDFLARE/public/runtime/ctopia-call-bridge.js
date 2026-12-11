@@ -107,9 +107,8 @@
                     try { PAGE.localStorage.setItem('__YD_DEV_CTOPIA_DEVICE_V1__', JSON.stringify(DEVICE)); } catch {}
                 }
                 if (result.request) await process(result.request);
+                else show('YODAWY DEVELOPMENT · CTOPIA connected · Waiting for calls', 'success');
             }
-            else if (state.lastMessage.startsWith('CTOPIA CALL FAILED')) show('YODAWY DEVELOPMENT · CTOPIA connected · Waiting for calls', 'success');
-            else show('YODAWY DEVELOPMENT · CTOPIA connected · Waiting for calls', 'success');
         } catch (error) {
             const message = String(error?.message || error || 'CTOPIA connection failed.');
             if (/INVALID_OR_EXPIRED|NOT_PAIRED/.test(message)) show('CTOPIA DEVICE EXPIRED · Run the QCC bookmarklet again.', 'error');
