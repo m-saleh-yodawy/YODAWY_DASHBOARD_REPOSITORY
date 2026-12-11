@@ -196,9 +196,6 @@ if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.incl
 
 if (!confirmationSource.includes(".tm-confirm-btn:hover{cursor:pointer}") || !confirmationSource.includes(".tm-confirm-btn:focus-visible") || !confirmationSource.includes("background:\${C.COLOR};color:#fff;border:0;outline:0;box-shadow:none;transform:none;opacity:1")) failures.push("Confirmation Type buttons must retain the Odoo fill with cursor-only hover feedback and no state decoration.");
 if (confirmationSource.includes(".tm-confirm-btn:hover{opacity:.85}") || confirmationSource.includes(".tm-confirm-btn:active{transform:scale(.96)") || confirmationSource.includes("0 0 0 2px #fff inset")) failures.push("Confirmation Type buttons must not change opacity, scale or add active-state shadows.");
-const confirmationThemeContract = materialThemeSource.slice(materialThemeSource.lastIndexOf("#yd-ticket-action-bar .tm-confirm-btn,"));
-if (!confirmationThemeContract.includes("background: #875A7B !important;") || !confirmationThemeContract.includes("border: 0 !important;") || !confirmationThemeContract.includes("outline: 0 !important;") || !confirmationThemeContract.includes("box-shadow: none !important;") || !confirmationThemeContract.includes("cursor: pointer !important;")) failures.push("Confirmation Type Material theme must enforce Odoo fill and pointer-only hover without borders or outlines.");
-
 
 const splitToolbarSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8").catch(() => "");
 if (!splitToolbarSource.includes("function findButtonBox()") || !splitToolbarSource.includes("nativeCount > 0") || !splitToolbarSource.includes("rect.width > 0") || !splitToolbarSource.includes("item.style.visibility !== 'hidden'")) failures.push("Split: visible Odoo statistics toolbar selection is missing.");
@@ -277,6 +274,8 @@ if (!productionDeploymentSource.includes("environment: production") || !producti
 if (await fs.access(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-worker.yml")).then(() => true).catch(() => false)) failures.push("The duplicate Production deployment workflow is still present.");
 const materialThemePath = path.join(cloudflareRoot, "public", "runtime", "material-theme.css");
 const materialThemeSource = await fs.readFile(materialThemePath, "utf8").catch(() => "");
+const confirmationThemeContract = materialThemeSource.slice(materialThemeSource.lastIndexOf("#yd-ticket-action-bar .tm-confirm-btn,"));
+if (!confirmationThemeContract.includes("background: #875A7B !important;") || !confirmationThemeContract.includes("border: 0 !important;") || !confirmationThemeContract.includes("outline: 0 !important;") || !confirmationThemeContract.includes("box-shadow: none !important;") || !confirmationThemeContract.includes("cursor: pointer !important;")) failures.push("Confirmation Type Material theme must enforce Odoo fill and pointer-only hover without borders or outlines.");
 const standaloneDashboardSource = await fs.readFile(path.join(cloudflareRoot, "public", "index.html"), "utf8").catch(() => "");
 const requiredMaterialSelectors = [
   "#875a7b",
