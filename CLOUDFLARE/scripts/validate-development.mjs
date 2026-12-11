@@ -258,10 +258,10 @@ checkFile(ctopiaBridgePath);
 const ctopiaMigration = await fs.readFile(path.join(cloudflareRoot, "migrations", "0028_ctopia_call_bridge.sql"), "utf8").catch(() => "");
 if (!ctopiaMigration.includes("CREATE TABLE ctopia_devices") || !ctopiaMigration.includes("CREATE TABLE ctopia_call_requests") || !ctopiaMigration.includes("device_token_hash") || !ctopiaMigration.includes("pairing_code_hash")) failures.push("CTOPIA pairing and call queue migration is incomplete.");
 if (!workerSource.includes("const ctopiaRoutes = async") || !workerSource.includes("/api/ctopia/device/pair") || !workerSource.includes("/api/ctopia/bridge/next") || !workerSource.includes("/api/ctopia/bridge/ack") || !workerSource.includes("CTOPIA_DEVICE_OFFLINE") || !workerSource.includes("CTOPIA_PAIR_RATE_LIMITED") || !workerSource.includes("if (!qccOrigin) return forbidden();") || !workerSource.includes("if (!odooOrigin) return forbidden();")) failures.push("Worker must authenticate Odoo pairing and restrict device queue operations to the QCC origin.");
-if (!cloudBootstrapSource.includes("YODAWY_CLOUD_ENVIRONMENT")) failures.push("Cloud bootstrap must continue to expose its environment marker.");
+if (!cloudBootstrapSource.includes("PAGE.__YD_CLOUD_ENVIRONMENT__")) failures.push("Cloud bootstrap must continue to expose its environment marker.");
 if (cloudBootstrapSource.includes("ctopia-call-bridge.js") || cloudBootstrapSource.includes("STORE.shared !== true") || cloudBootstrapSource.includes("DEV_BRIDGE_SHARED_STORAGE_REQUIRED")) failures.push("CTOPIA QCC activation must not be embedded in the Dashboard bootstrap.");
 const launcherSource = await fs.readFile(path.join(cloudflareRoot, "public", "launcher.js"), "utf8");
-if (!launcherSource.includes("document.currentScript?.src") || !launcherSource.includes("workerOrigin + '/bookmark-bootstrap.js'")) failures.push("The bookmarklet launcher must load the bootstrap from its own Worker origin.");
+if (!launcherSource.includes("document.currentScript?.src") || !launcherSource.includes("workerOrigin + '/bookmark-bootstrap.js?v=")) failures.push("The bookmarklet launcher must load the bootstrap from its own Worker origin.");
 if (!developmentPreparation.includes("productionUrl") || !developmentPreparation.includes("patchAssets")) failures.push("DEV bookmarklet preparation must rewrite all Worker assets into the isolated DEV origin.");
 
 const receiptToolPath = path.join(repoRoot, "DEVELOPMENT", "TOOLS", "multi-provider-receipt-bridge.js");
