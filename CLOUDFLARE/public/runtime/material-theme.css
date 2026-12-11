@@ -3961,3 +3961,922 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     border-color: #b28aa8 !important;
     background: var(--yd-ui-surface-subtle) !important;
 }
+
+
+:root,
+#yd-dashboard-root,
+#app,
+#login {
+    --yd-ui-surface-contract: 2;
+    --yd-ui-canvas: #f7f5f7;
+    --yd-ui-surface-parent: #ffffff;
+    --yd-ui-surface-child: #faf8fa;
+    --yd-ui-surface-subtle: #f5f2f5;
+    --yd-ui-surface-hover: #f0eaf0;
+    --yd-ui-surface-selected: #f3eaf1;
+    --yd-ui-outline: #e4dde4;
+    --yd-ui-outline-strong: #cec2cf;
+    --yd-ui-text: #34313a;
+    --yd-ui-muted: #706a74;
+    --yd-ui-primary: #875a7b;
+    --yd-ui-primary-hover: #68465f;
+    --yd-ui-primary-container: #f3eaf1;
+    --yd-ui-primary-text: #68465f;
+    --yd-ui-external-accent: #32a09d;
+    --yd-ui-success: #2f7d5b;
+    --yd-ui-success-container: #e8f4ed;
+    --yd-ui-danger: #b94b59;
+    --yd-ui-danger-container: #fbecee;
+    --yd-ui-warning: #9b6b24;
+    --yd-ui-warning-container: #fbf3e3;
+    --yd-ui-info: #496d8a;
+    --yd-ui-info-container: #eaf1f7;
+    --yd-ui-focus: rgba(135, 90, 123, .24);
+    --yd-ui-shadow: 0 1px 2px rgba(52, 39, 52, .05), 0 6px 18px rgba(52, 39, 52, .045);
+    --yd-space-1: 4px;
+    --yd-space-2: 8px;
+    --yd-space-3: 12px;
+    --yd-space-4: 16px;
+    --yd-space-5: 20px;
+    --yd-space-6: 24px;
+    --yd-space-7: 28px;
+    --yd-space-8: 32px;
+    --yd-icon-nav: 16px;
+    --yd-icon-tool: 18px;
+    --yd-icon-control: 16px;
+    --yd-icon-kpi: 20px;
+    --yd-radius-control: 9px;
+    --yd-radius-card: 14px;
+    --yd-radius-dialog: 20px;
+    --yd-m3-primary: #875a7b !important;
+    --yd-m3-on-primary: #ffffff !important;
+    --yd-m3-primary-container: #f3eaf1 !important;
+    --yd-m3-on-primary-container: #68465f !important;
+    --yd-m3-secondary: #706a74 !important;
+    --yd-m3-on-secondary: #ffffff !important;
+    --yd-m3-secondary-container: #f0eaf0 !important;
+    --yd-m3-on-secondary-container: #34313a !important;
+    --yd-m3-background: #f7f5f7 !important;
+    --yd-m3-surface: #ffffff !important;
+    --yd-m3-surface-container-lowest: #ffffff !important;
+    --yd-m3-surface-container-low: #faf8fa !important;
+    --yd-m3-surface-container: #f5f2f5 !important;
+    --yd-m3-surface-container-high: #f0eaf0 !important;
+    --yd-m3-surface-container-highest: #e9e1e9 !important;
+    --yd-m3-on-surface: #34313a !important;
+    --yd-m3-on-surface-variant: #706a74 !important;
+    --yd-m3-outline: #cec2cf !important;
+    --yd-m3-outline-variant: #e4dde4 !important;
+}
+
+#yd-dashboard-root {
+    --canvas: var(--yd-ui-canvas) !important;
+    --surface: var(--yd-ui-surface-parent) !important;
+    --surface-soft: var(--yd-ui-surface-child) !important;
+    --border: var(--yd-ui-outline) !important;
+    --border-soft: var(--yd-ui-outline) !important;
+    --brand: var(--yd-ui-primary) !important;
+    --brand-dark: var(--yd-ui-primary-hover) !important;
+    --brand-soft: var(--yd-ui-primary-container) !important;
+    --brand-ring: var(--yd-ui-focus) !important;
+    --ink: var(--yd-ui-text) !important;
+    --text: var(--yd-ui-muted) !important;
+    --muted: var(--yd-ui-muted) !important;
+    --subtle: #817b84 !important;
+    --success: var(--yd-ui-success) !important;
+    --success-bg: var(--yd-ui-success-container) !important;
+    --danger: var(--yd-ui-danger) !important;
+    --danger-bg: var(--yd-ui-danger-container) !important;
+    --warning: var(--yd-ui-warning) !important;
+    --warning-bg: var(--yd-ui-warning-container) !important;
+    --info: var(--yd-ui-info) !important;
+    --info-bg: var(--yd-ui-info-container) !important;
+    --yd-dropdown-surface: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-text) !important;
+    color-scheme: light !important;
+}
+
+#yd-dashboard-root #yd-overlay {
+    padding: clamp(12px, 2vw, 24px) !important;
+    background: rgba(37, 30, 38, .48) !important;
+}
+
+#yd-dashboard-root #yd-modal {
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: var(--yd-radius-dialog) !important;
+    background: var(--yd-ui-surface-parent) !important;
+    box-shadow: 0 22px 64px rgba(37, 30, 38, .2) !important;
+}
+
+#yd-dashboard-root #yd-header {
+    min-height: 56px !important;
+    padding: 10px 20px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, .12) !important;
+    background: #77556e !important;
+    color: #ffffff !important;
+}
+
+#yd-dashboard-root .yd-brand-logo {
+    display: grid !important;
+    place-items: center !important;
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    border: 1px solid rgba(255, 255, 255, .3) !important;
+    border-radius: 10px !important;
+    background: rgba(255, 255, 255, .16) !important;
+    color: #ffffff !important;
+    font-size: 16px !important;
+}
+
+#yd-dashboard-root #yd-sidebar,
+#app .sidebar {
+    border-color: var(--yd-ui-outline) !important;
+    background: #f8f6f8 !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root #yd-sidebar {
+    padding: 16px 12px !important;
+}
+
+#yd-dashboard-root .yd-nav {
+    min-height: 44px !important;
+    margin: 2px 0 !important;
+    padding: 6px 10px !important;
+    gap: 12px !important;
+    border: 1px solid transparent !important;
+    border-radius: 12px !important;
+    background: transparent !important;
+    color: var(--yd-ui-muted) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease !important;
+}
+
+#yd-dashboard-root .yd-nav-icon {
+    display: inline-grid !important;
+    place-items: center !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    flex: 0 0 32px !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    color: var(--yd-ui-primary) !important;
+    font-size: var(--yd-icon-nav) !important;
+    line-height: 1 !important;
+}
+
+#yd-dashboard-root .yd-nav-icon > :is(i, svg),
+#yd-dashboard-root .yd-nav-icon .yd-fa-icon {
+    display: block !important;
+    width: var(--yd-icon-nav) !important;
+    height: var(--yd-icon-nav) !important;
+    font-size: var(--yd-icon-nav) !important;
+    line-height: 1 !important;
+}
+
+#yd-dashboard-root .yd-nav:not(.active):hover,
+#yd-dashboard-root .yd-nav:not(.active):focus-visible {
+    border-color: var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-nav.active {
+    border-color: #e7dce6 !important;
+    background: var(--yd-ui-primary-container) !important;
+    color: var(--yd-ui-primary-text) !important;
+    font-weight: 700 !important;
+}
+
+#yd-dashboard-root .yd-nav.active .yd-nav-icon {
+    border-color: #e7dce6 !important;
+    background: #ffffff !important;
+    color: var(--yd-ui-primary) !important;
+}
+
+#yd-dashboard-root #yd-main {
+    padding: clamp(20px, 2.6vw, 32px) !important;
+    background: var(--yd-ui-canvas) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-welcome {
+    margin: 0 0 var(--yd-space-6) !important;
+}
+
+#yd-dashboard-root .yd-welcome h1,
+#yd-dashboard-root .yd-card-title,
+#yd-dashboard-root .yd-table-card-title,
+#yd-dashboard-root .yd-tool-category-title,
+#yd-dashboard-root .yd-logs-title {
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-welcome p,
+#yd-dashboard-root .yd-muted,
+#yd-dashboard-root .yd-help,
+#yd-dashboard-root .yd-sidebar-bottom,
+#yd-dashboard-root .yd-kpi-label {
+    color: var(--yd-ui-muted) !important;
+}
+
+#yd-dashboard-root .yd-stats,
+#yd-dashboard-root .yd-card-grid,
+#yd-dashboard-root .yd-tool-grid {
+    gap: var(--yd-space-4) !important;
+}
+
+#yd-dashboard-root .yd-stats {
+    margin-bottom: var(--yd-space-6) !important;
+}
+
+#yd-dashboard-root .yd-card,
+#yd-dashboard-root .yd-kpi-card,
+#yd-dashboard-root .yd-tool-card,
+#yd-dashboard-root .yd-panel,
+#yd-dashboard-root .yd-section,
+#yd-dashboard-root .yd-table-card,
+#yd-dashboard-root .yd-announcement-card,
+#yd-dashboard-root .yd-log-entry,
+#yd-dashboard-root .yd-network-table,
+#app .card,
+#app .modal-card,
+#login .login-card {
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: var(--yd-radius-card) !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-text) !important;
+    box-shadow: var(--yd-ui-shadow) !important;
+}
+
+#yd-dashboard-root .yd-card {
+    padding: var(--yd-space-5) !important;
+}
+
+#yd-dashboard-root .yd-kpi-card {
+    min-height: 108px !important;
+    padding: var(--yd-space-4) !important;
+    background: var(--yd-ui-surface-child) !important;
+}
+
+#yd-dashboard-root .yd-tool-accordion-item,
+#yd-dashboard-root .yd-accordion-item,
+#yd-dashboard-root .yd-visibility-accordion-item {
+    overflow: hidden !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: var(--yd-radius-card) !important;
+    background: var(--yd-ui-surface-parent) !important;
+    box-shadow: none !important;
+}
+
+#yd-dashboard-root .yd-accordion-item > summary,
+#yd-dashboard-root .yd-tool-accordion-item > summary,
+#yd-dashboard-root .yd-visibility-accordion-item > summary {
+    min-height: 60px !important;
+    padding: 12px 18px !important;
+    border: 0 !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-accordion-item[open] > summary,
+#yd-dashboard-root .yd-tool-accordion-item[open] > summary,
+#yd-dashboard-root .yd-visibility-accordion-item[open] > summary {
+    border-bottom: 1px solid var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-child) !important;
+}
+
+#yd-dashboard-root .yd-accordion-item > summary:hover,
+#yd-dashboard-root .yd-tool-accordion-item > summary:hover,
+#yd-dashboard-root .yd-visibility-accordion-item > summary:hover {
+    background: var(--yd-ui-surface-hover) !important;
+}
+
+#yd-dashboard-root .yd-accordion-body,
+#yd-dashboard-root .yd-tool-accordion-body,
+#yd-dashboard-root .yd-visibility-rows {
+    margin: 0 !important;
+    padding: var(--yd-space-4) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--yd-ui-surface-subtle) !important;
+    box-shadow: none !important;
+}
+
+#yd-dashboard-root .yd-permission-search-wrap {
+    margin: 0 0 var(--yd-space-3) !important;
+}
+
+#yd-dashboard-root .yd-permission-search {
+    width: min(100%, 320px) !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding: 10px 14px !important;
+    border: 1px solid var(--yd-ui-outline-strong) !important;
+    border-radius: var(--yd-radius-control) !important;
+    background: #ffffff !important;
+    color: var(--yd-ui-text) !important;
+    font-size: 13px !important;
+}
+
+#yd-dashboard-root .yd-permission-search::placeholder {
+    color: #817b84 !important;
+    opacity: 1 !important;
+}
+
+#yd-dashboard-root .yd-permission-search:focus {
+    border-color: var(--yd-ui-primary) !important;
+    outline: 0 !important;
+    box-shadow: 0 0 0 3px var(--yd-ui-focus) !important;
+}
+
+#yd-dashboard-root .yd-permission-columns {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 8 !important;
+    display: grid !important;
+    grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(92px, .34fr)) !important;
+    align-items: center !important;
+    gap: var(--yd-space-2) !important;
+    min-height: 52px !important;
+    margin: 0 0 var(--yd-space-2) !important;
+    padding: 8px 14px !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: 11px !important;
+    background: #f0eaf0 !important;
+    box-shadow: none !important;
+}
+
+#yd-dashboard-root .yd-permission-columns > span {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    color: var(--yd-ui-primary-text) !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: .015em !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+}
+
+#yd-dashboard-root .yd-permission-row {
+    display: grid !important;
+    grid-template-columns: minmax(220px, 1fr) repeat(3, minmax(92px, .34fr)) !important;
+    align-items: center !important;
+    gap: var(--yd-space-2) !important;
+    min-height: 54px !important;
+    margin: 0 0 var(--yd-space-2) !important;
+    padding: 9px 14px !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: 11px !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-text) !important;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
+}
+
+#yd-dashboard-root .yd-permission-row:last-child {
+    margin-bottom: 0 !important;
+}
+
+#yd-dashboard-root .yd-permission-row:not(.is-pending):hover {
+    border-color: #ddcfdd !important;
+    background: var(--yd-ui-surface-hover) !important;
+}
+
+#yd-dashboard-root .yd-permission-row.is-pending {
+    border-color: #e8d3a8 !important;
+    background: var(--yd-ui-warning-container) !important;
+}
+
+#yd-dashboard-root .yd-permission-tool {
+    gap: 5px !important;
+}
+
+#yd-dashboard-root .yd-permission-tool strong {
+    gap: var(--yd-space-2) !important;
+    color: var(--yd-ui-text) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+}
+
+#yd-dashboard-root .yd-permission-tool > span {
+    color: var(--yd-ui-muted) !important;
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+}
+
+#yd-dashboard-root .yd-permission-control {
+    min-height: 36px !important;
+}
+
+#yd-dashboard-root .yd-permission-status-dot {
+    width: 7px !important;
+    height: 7px !important;
+    flex: 0 0 7px !important;
+    border-radius: 50% !important;
+    background: var(--yd-ui-danger) !important;
+    box-shadow: 0 0 0 3px rgba(185, 75, 89, .11) !important;
+}
+
+#yd-dashboard-root .yd-permission-status-dot.on {
+    background: var(--yd-ui-success) !important;
+    box-shadow: 0 0 0 3px rgba(47, 125, 91, .12) !important;
+}
+
+#yd-dashboard-root .yd-switch {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 2px !important;
+    border: 1px solid #bdb4bf !important;
+    border-radius: 999px !important;
+    background: #e9e5ea !important;
+    box-shadow: none !important;
+    transition: background-color 150ms ease, border-color 150ms ease !important;
+}
+
+#yd-dashboard-root .yd-switch .yd-switch-knob,
+#yd-dashboard-root .yd-switch.on .yd-switch-knob {
+    display: block !important;
+    width: 16px !important;
+    min-width: 16px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    flex: 0 0 16px !important;
+    border-radius: 50% !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(40, 30, 40, .18) !important;
+    transform: translateX(0) !important;
+    transition: transform 160ms ease !important;
+}
+
+#yd-dashboard-root .yd-switch.on {
+    border-color: var(--yd-ui-primary) !important;
+    background: var(--yd-ui-primary) !important;
+}
+
+#yd-dashboard-root .yd-switch.on .yd-switch-knob {
+    transform: translateX(16px) !important;
+}
+
+#yd-dashboard-root .yd-switch.yd-switch-forced.on {
+    border-color: var(--yd-ui-warning) !important;
+    background: var(--yd-ui-warning) !important;
+}
+
+#yd-dashboard-root .yd-switch:focus-visible {
+    outline: 2px solid var(--yd-ui-primary) !important;
+    outline-offset: 3px !important;
+}
+
+#yd-dashboard-root .yd-switch:disabled {
+    opacity: .55 !important;
+    cursor: not-allowed !important;
+}
+
+#yd-dashboard-root .yd-pill,
+#yd-dashboard-root .yd-id-badge {
+    min-height: 26px !important;
+    padding: 4px 10px !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: 999px !important;
+    background: var(--yd-ui-surface-subtle) !important;
+    color: var(--yd-ui-muted) !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+}
+
+#yd-dashboard-root .yd-pill.green {
+    border-color: #c6e1d1 !important;
+    background: var(--yd-ui-success-container) !important;
+    color: var(--yd-ui-success) !important;
+}
+
+#yd-dashboard-root .yd-pill.red {
+    border-color: #efc9ce !important;
+    background: var(--yd-ui-danger-container) !important;
+    color: var(--yd-ui-danger) !important;
+}
+
+#yd-dashboard-root .yd-pill.blue {
+    border-color: #cedce8 !important;
+    background: var(--yd-ui-info-container) !important;
+    color: var(--yd-ui-info) !important;
+}
+
+#yd-dashboard-root .yd-pill.yellow {
+    border-color: #ead9b7 !important;
+    background: var(--yd-ui-warning-container) !important;
+    color: var(--yd-ui-warning) !important;
+}
+
+#yd-dashboard-root .yd-tool-inline-icon {
+    display: inline-grid !important;
+    place-items: center !important;
+    box-sizing: border-box !important;
+    width: 30px !important;
+    min-width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    flex: 0 0 30px !important;
+    border: 1px solid #e7dce6 !important;
+    border-radius: 9px !important;
+    background: var(--yd-ui-primary-container) !important;
+    color: var(--yd-ui-primary) !important;
+}
+
+#yd-dashboard-root .yd-tool-inline-icon > svg,
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid {
+    display: block !important;
+    width: var(--yd-icon-tool) !important;
+    min-width: var(--yd-icon-tool) !important;
+    max-width: var(--yd-icon-tool) !important;
+    height: var(--yd-icon-tool) !important;
+    min-height: var(--yd-icon-tool) !important;
+    max-height: var(--yd-icon-tool) !important;
+    font-size: var(--yd-icon-tool) !important;
+    line-height: 1 !important;
+    flex: 0 0 var(--yd-icon-tool) !important;
+}
+
+#yd-dashboard-root .yd-kpi-icon {
+    display: grid !important;
+    place-items: center !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    flex: 0 0 44px !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+}
+
+#yd-dashboard-root .yd-kpi-icon :is(i, svg) {
+    width: var(--yd-icon-kpi) !important;
+    height: var(--yd-icon-kpi) !important;
+    font-size: var(--yd-icon-kpi) !important;
+    line-height: 1 !important;
+}
+
+#yd-dashboard-root .yd-title-icon,
+#yd-dashboard-root .yd-settings-placeholder-icon,
+#yd-dashboard-root .yd-action-icon {
+    display: inline-grid !important;
+    place-items: center !important;
+    box-sizing: border-box !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    flex: 0 0 32px !important;
+    border: 1px solid #e7dce6 !important;
+    border-radius: 10px !important;
+    background: var(--yd-ui-primary-container) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#yd-dashboard-root .yd-title-icon :is(i, svg),
+#yd-dashboard-root .yd-settings-placeholder-icon :is(i, svg),
+#yd-dashboard-root .yd-action-icon :is(i, svg),
+#yd-dashboard-root .yd-icon-btn > .yd-fa-icon,
+#yd-dashboard-root .yd-close-btn .yd-inline-icon {
+    width: var(--yd-icon-control) !important;
+    min-width: var(--yd-icon-control) !important;
+    height: var(--yd-icon-control) !important;
+    font-size: var(--yd-icon-control) !important;
+    line-height: 1 !important;
+}
+
+#yd-dashboard-root .yd-icon-btn {
+    display: inline-grid !important;
+    place-items: center !important;
+    box-sizing: border-box !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: 10px !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#yd-dashboard-root .yd-gb-btn,
+#yd-dashboard-root .yd-close-btn {
+    display: inline-grid !important;
+    place-items: center !important;
+    box-sizing: border-box !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border: 1px solid var(--yd-ui-outline) !important;
+    border-radius: 50% !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#yd-dashboard-root .yd-icon-btn:hover,
+#yd-dashboard-root .yd-gb-btn:hover,
+#yd-dashboard-root .yd-close-btn:hover {
+    border-color: var(--yd-ui-outline-strong) !important;
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-primary-hover) !important;
+    box-shadow: none !important;
+}
+
+#yd-dashboard-root .yd-primary,
+body > .yd-modal-backdrop .yd-primary,
+#app button:not(.secondary):not(.danger):not(.nav),
+#login button {
+    border-color: var(--yd-ui-primary) !important;
+    background: var(--yd-ui-primary) !important;
+    color: #ffffff !important;
+}
+
+#yd-dashboard-root .yd-primary:hover,
+body > .yd-modal-backdrop .yd-primary:hover,
+#app button:not(.secondary):not(.danger):not(.nav):hover,
+#login button:hover {
+    border-color: var(--yd-ui-primary-hover) !important;
+    background: var(--yd-ui-primary-hover) !important;
+    color: #ffffff !important;
+}
+
+#yd-dashboard-root .yd-secondary,
+body > .yd-modal-backdrop .yd-secondary,
+#app button.secondary {
+    border-color: var(--yd-ui-outline-strong) !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#yd-dashboard-root .yd-secondary:hover,
+body > .yd-modal-backdrop .yd-secondary:hover,
+#app button.secondary:hover {
+    border-color: var(--yd-ui-outline-strong) !important;
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-danger,
+body > .yd-modal-backdrop .yd-danger,
+#app button.danger {
+    border-color: var(--yd-ui-danger) !important;
+    background: var(--yd-ui-danger) !important;
+    color: #ffffff !important;
+}
+
+#yd-dashboard-root .yd-danger:hover,
+body > .yd-modal-backdrop .yd-danger:hover,
+#app button.danger:hover {
+    border-color: #963c49 !important;
+    background: #963c49 !important;
+    color: #ffffff !important;
+}
+
+#yd-dashboard-root :is(input, select, textarea),
+body > .yd-modal-backdrop :is(input, select, textarea),
+#app .field :is(input, select, textarea),
+#login .field input {
+    border-color: var(--yd-ui-outline-strong) !important;
+    border-radius: var(--yd-radius-control) !important;
+    background: #ffffff !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root :is(input, select, textarea):focus,
+body > .yd-modal-backdrop :is(input, select, textarea):focus,
+#app .field :is(input, select, textarea):focus,
+#login .field input:focus {
+    border-color: var(--yd-ui-primary) !important;
+    outline: 0 !important;
+    box-shadow: 0 0 0 3px var(--yd-ui-focus) !important;
+}
+
+#yd-dashboard-root table thead th,
+#app table thead th {
+    border-color: var(--yd-ui-outline) !important;
+    background: #f0eaf0 !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#yd-dashboard-root table tbody td,
+#app table tbody td {
+    border-color: var(--yd-ui-outline) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root table tbody tr:nth-child(even) td,
+#app table tbody tr:nth-child(even) td {
+    background: #faf8fa !important;
+}
+
+#yd-dashboard-root table tbody tr:hover td,
+#app table tbody tr:hover td {
+    background: var(--yd-ui-surface-hover) !important;
+}
+
+#yd-dashboard-root .yd-primary,
+#yd-dashboard-root .yd-secondary,
+#yd-dashboard-root .yd-danger,
+#yd-dashboard-root .yd-icon-btn,
+#yd-dashboard-root .yd-gb-btn,
+#yd-dashboard-root .yd-close-btn,
+#yd-dashboard-root .yd-nav,
+#yd-dashboard-root .yd-accordion-item,
+#yd-dashboard-root .yd-tool-accordion-item,
+#yd-dashboard-root .yd-visibility-accordion-item,
+#yd-dashboard-root .yd-permission-row,
+#yd-dashboard-root .yd-tool-inline-icon {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease !important;
+}
+
+#yd-dashboard-root :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+#app :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--yd-ui-primary) !important;
+    outline-offset: 2px !important;
+}
+
+#yd-open-provider-approval,
+#yd-miniscreens-dashboard-launcher,
+#yd-nd-receipt-fallback-link,
+#login button {
+    border-color: var(--yd-ui-primary) !important;
+    background: var(--yd-ui-primary) !important;
+    color: #ffffff !important;
+}
+
+#yd-open-provider-approval:hover,
+#yd-miniscreens-dashboard-launcher:hover,
+#yd-nd-receipt-fallback-link:hover {
+    border-color: var(--yd-ui-primary-hover) !important;
+    background: var(--yd-ui-primary-hover) !important;
+    color: #ffffff !important;
+}
+
+#noitems-panel,
+#ordered-panel,
+#ms-stock-panel,
+.yds-panel,
+.yd-open-erx-modal,
+#tm-alt-call-popup,
+.tm-alt-call-box,
+.yodawy-limited-accordion,
+#yd-nd-receipt-fallback {
+    border-color: var(--yd-ui-outline) !important;
+    border-radius: var(--yd-radius-card) !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-text) !important;
+    box-shadow: var(--yd-ui-shadow) !important;
+}
+
+#noitems-panel :is(#noitems-header, #noitems-body),
+#ordered-panel :is(#ordered-header, #ordered-body),
+#ms-stock-panel :is(#ms-stock-header, #ms-stock-body),
+.yds-panel :is(.yds-head, .yds-body),
+.yd-open-erx-modal > header,
+#tm-alt-call-popup > header,
+.tm-alt-call-box > header {
+    border-color: var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-child) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#noitems-panel #noitems-body,
+#ordered-panel #ordered-body,
+#ms-stock-panel #ms-stock-body,
+.yds-panel .yds-body,
+.yd-open-erx-modal .yd-open-erx-body,
+#tm-alt-call-popup .tm-alt-call-body,
+.tm-alt-call-box .tm-alt-call-body {
+    background: var(--yd-ui-surface-subtle) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#noitems-panel :is(button:not(#noitems-start):not(#noitems-resume)),
+#ordered-panel :is(button:not(#ordered-start):not(#ordered-resume)),
+#ms-stock-panel button:not(.ms-stock-primary),
+.yds-panel .yds-button:not(.yds-button-primary),
+.yd-open-erx-modal button:not(.yd-open-erx-primary),
+#tm-alt-call-popup button,
+.tm-alt-call-box button {
+    border-color: var(--yd-ui-outline-strong) !important;
+    background: var(--yd-ui-surface-parent) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#noitems-panel :is(button:not(#noitems-start):not(#noitems-resume)):hover,
+#ordered-panel :is(button:not(#ordered-start):not(#ordered-resume)):hover,
+#ms-stock-panel button:not(.ms-stock-primary):hover,
+.yds-panel .yds-button:not(.yds-button-primary):hover,
+.yd-open-erx-modal button:not(.yd-open-erx-primary):hover,
+#tm-alt-call-popup button:hover,
+.tm-alt-call-box button:hover {
+    border-color: var(--yd-ui-outline-strong) !important;
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-primary:hover,
+#noitems-panel #noitems-start:hover,
+#noitems-panel #noitems-resume:hover,
+#ordered-panel #ordered-start:hover,
+#ordered-panel #ordered-resume:hover,
+#ms-stock-panel .ms-stock-primary:hover,
+.yds-panel .yds-button-primary:hover,
+.yd-open-erx-modal .yd-open-erx-primary:hover {
+    border-color: var(--yd-ui-primary-hover) !important;
+    background: var(--yd-ui-primary-hover) !important;
+    color: #ffffff !important;
+}
+
+.o_Message_commands [data-yd-log-note-tool]:not([data-yd-log-note-tool="delete"]) {
+    border-color: var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-subtle) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+.o_Message_commands [data-yd-log-note-tool]:not([data-yd-log-note-tool="delete"]):hover {
+    border-color: var(--yd-ui-outline-strong) !important;
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+.o_Message_commands [data-yd-log-note-tool="delete"] {
+    border-color: #efc9ce !important;
+    background: var(--yd-ui-danger-container) !important;
+    color: var(--yd-ui-danger) !important;
+}
+
+.o_Message_commands [data-yd-log-note-tool="delete"]:hover {
+    border-color: #e5b4bc !important;
+    background: #f8dfe3 !important;
+    color: #963c49 !important;
+}
+
+@media (max-width: 760px) {
+    #yd-dashboard-root #yd-main {
+        padding: 16px !important;
+    }
+
+    #yd-dashboard-root .yd-permission-columns,
+    #yd-dashboard-root .yd-permission-row {
+        grid-template-columns: minmax(118px, 1fr) repeat(3, minmax(54px, .38fr)) !important;
+        gap: 6px !important;
+        padding-right: 8px !important;
+        padding-left: 8px !important;
+    }
+
+    #yd-dashboard-root .yd-permission-columns > span {
+        font-size: 9px !important;
+    }
+
+    #yd-dashboard-root .yd-permission-tool strong {
+        font-size: 11px !important;
+    }
+}
+
+@media (max-width: 620px) {
+    #yd-dashboard-root #yd-overlay {
+        padding: 0 !important;
+    }
+
+    #yd-dashboard-root #yd-modal {
+        border-radius: 0 !important;
+    }
+
+    #yd-dashboard-root #yd-sidebar {
+        width: 64px !important;
+        flex-basis: 64px !important;
+        padding: 12px 6px !important;
+    }
+
+    #yd-dashboard-root .yd-nav {
+        justify-content: center !important;
+        padding: 4px !important;
+    }
+
+    #yd-dashboard-root .yd-nav span:not(.yd-nav-icon),
+    #yd-dashboard-root .yd-nav-label,
+    #yd-dashboard-root .yd-sidebar-bottom {
+        display: none !important;
+    }
+}

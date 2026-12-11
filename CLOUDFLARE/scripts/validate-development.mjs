@@ -309,12 +309,12 @@ const dashboardUISourceForTheme = await fs.readFile(path.join(cloudflareRoot, "p
 if (!dashboardUISourceForTheme.includes("yd-roboto-font") || !standaloneDashboardSource.includes("fonts.googleapis.com/css2?family=Roboto")) failures.push("Material typography must load Roboto in the Cloud Dashboard and standalone page.");
 
 const requiredSurfaceContract = [
-  "--yd-ui-surface-contract: 1;",
-  "--yd-ui-canvas: #f7f7f7;",
+  "--yd-ui-surface-contract: 2;",
+  "--yd-ui-canvas: #f7f5f7;",
   "--yd-ui-surface-parent: #ffffff;",
-  "--yd-ui-surface-child: #f1f1f1;",
-  "--yd-ui-surface-hover: #e1e1e1;",
-  "--yd-ui-outline: #d6d6d6;"
+  "--yd-ui-surface-child: #faf8fa;",
+  "--yd-ui-surface-hover: #f0eaf0;",
+  "--yd-ui-outline: #e4dde4;"
 ];
 for (const token of requiredSurfaceContract) {
   if (!materialThemeSource.includes(token)) failures.push("Surface hierarchy contract is missing " + token);
@@ -347,6 +347,39 @@ const requiredToolHoverSelectors = [
 for (const selector of requiredToolHoverSelectors) {
   if (!materialThemeSource.includes(selector)) failures.push("Nested tool hover or surface state is missing " + selector);
 }
+
+
+const requiredVisualSystem = [
+  "--yd-space-1: 4px;",
+  "--yd-space-2: 8px;",
+  "--yd-space-3: 12px;",
+  "--yd-space-4: 16px;",
+  "--yd-space-5: 20px;",
+  "--yd-space-6: 24px;",
+  "--yd-icon-nav: 16px;",
+  "--yd-icon-tool: 18px;",
+  "--yd-icon-control: 16px;",
+  "--yd-icon-kpi: 20px;",
+  "#yd-dashboard-root .yd-permission-columns",
+  "background: #f0eaf0 !important;",
+  "#yd-dashboard-root .yd-permission-row",
+  "background: var(--yd-ui-surface-parent) !important;",
+  "#yd-dashboard-root .yd-nav-icon",
+  "width: 32px !important;",
+  "#yd-dashboard-root .yd-tool-inline-icon",
+  "width: 30px !important;",
+  "#yd-dashboard-root .yd-switch",
+  "width: 40px !important;",
+  "min-height: 60px !important;",
+  "padding: var(--yd-space-4) !important;",
+  "border-radius: var(--yd-radius-card) !important;"
+];
+for (const rule of requiredVisualSystem) {
+  if (!materialThemeSource.includes(rule)) failures.push("Unified palette, spacing, icon and control system is missing " + rule);
+}
+const visualSystemVersion = materialThemeSource.lastIndexOf("--yd-ui-surface-contract: 2;");
+const finalThemeVersion = materialThemeSource.lastIndexOf("--yd-space-1: 4px;");
+if (visualSystemVersion < 0 || finalThemeVersion < visualSystemVersion) failures.push("The updated design system must be the final theme layer.");
 
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
