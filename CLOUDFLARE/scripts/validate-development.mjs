@@ -59,6 +59,8 @@ const noItemsSource = await fs.readFile(path.join(toolsRoot, "no-items-automatio
 if (!settingsEngineSource.includes("const enqueueMutation") || !settingsEngineSource.includes("const mergeSettings") || !settingsEngineSource.includes("const resolveUserToolState")) failures.push("Personal settings engine is missing serialized updates or shared User Enabled state resolution.");
 if (!dashboardSourceForSettings.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("User Permissions does not use the same default-state resolver as the personal settings engine.");
 if (!dashboardSourceForSettings.includes("userToolSettings[tool.id]") || !dashboardSourceForSettings.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("User Permissions does not preserve User Enabled state during live UI updates or legacy engine sessions.");
+if (!settingsEngineSource.includes("['TOOL-019', 'TOOL-025'].includes(toolId)")) failures.push("CTOPIA Call must default to enabled in the Development personal settings engine.");
+if (!dashboardSourceForSettings.includes("['TOOL-019', 'TOOL-025'].includes(tool.id)")) failures.push("CTOPIA Call must default to enabled in the Development dashboard permissions view.");
 if (!dashboardSourceForSettings.includes("await context.api.refresh();")) failures.push("SUPER ADMIN User Enabled status is not refreshed after personal tool updates.");
 const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
 if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation does not guarantee cleanup of its running state after errors.");
@@ -276,7 +278,7 @@ if (cloudBootstrapSource.includes("installDevelopmentMutationGuard") || cloudBoo
 if (cloudBootstrapSource.includes("PAGE.fetch = async") || cloudBootstrapSource.includes("xhr.open = function (method, url)")) failures.push("DEV must not wrap Odoo fetch or XMLHttpRequest requests with a mutation filter.");
 if (!cloudBootstrapSource.includes("const installDevelopmentStorageIsolation =") || !cloudBootstrapSource.includes("isolateStorage('localStorage'") || !cloudBootstrapSource.includes("isolateStorage('sessionStorage'")) failures.push("DEV browser storage must remain namespaced independently of Odoo request permissions.");
 if (developmentPreparationSource.includes("LIVE WRITES BLOCKED") || developmentPreparationSource.includes("LIVE ODOO WRITES BLOCKED")) failures.push("DEV environment indicator must not claim that Odoo live writes are blocked.");
-if (!cloudBootstrapSource.includes("const ASSET_VERSION = '20261211-ctopia-call-v1';")) failures.push("DEV runtime asset version must advance after confirmation button hover fixes.");
+if (!cloudBootstrapSource.includes("const ASSET_VERSION = '20261211-ctopia-call-dashboard-v2';")) failures.push("DEV runtime asset version must advance after dashboard CTOPIA integration.");
 
 if (!loaderSource.includes("// @grant        GM_xmlhttpRequest") || !loaderSource.includes("GM_xmlhttpRequest({") || !loaderSource.includes("// @connect      yodawy-dashboard.m-saleh-yodawy.workers.dev")) failures.push("The existing Loader must retain its current GM_xmlhttpRequest grant and Worker connection permission.");
 if (!loaderSource.includes("new Function('PAGE','STORE',await get(a+'/cloud-bootstrap.js'))")) failures.push("The existing Loader must keep its PAGE and STORE bootstrap arguments unchanged.");
