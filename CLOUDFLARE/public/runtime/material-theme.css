@@ -3919,3 +3919,45 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     background: rgba(255, 255, 255, .22) !important;
     color: #ffffff !important;
 }
+
+#yd-dashboard-root .yd-profile-menu .yd-dropdown-action:hover .yd-action-icon,
+#yd-dashboard-root .yd-profile-menu .yd-dropdown-action:focus-visible .yd-action-icon,
+#yd-dashboard-root .yd-dropdown-action:hover .yd-action-icon {
+    border-color: var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-subtle) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-profile-menu .yd-logout-action:hover .yd-action-icon,
+#yd-dashboard-root .yd-profile-menu .yd-logout-action:focus-visible .yd-action-icon {
+    border-color: #fecaca !important;
+    background: #fff1f2 !important;
+    color: #b42318 !important;
+}
+
+#yd-dashboard-root .yd-nav:not(.active):focus {
+    border-color: var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+#yd-dashboard-root .yd-tool-accordion-item[open] > summary,
+#yd-dashboard-root .yd-accordion-item[open] > summary {
+    border-color: var(--yd-ui-outline) !important;
+    background: var(--yd-ui-surface-child) !important;
+    color: var(--yd-ui-primary-text) !important;
+}
+
+#noitems-panel tbody tr:hover td,
+#ordered-panel tbody tr:hover td,
+#ms-stock-panel tbody tr:hover td,
+.yds-panel tbody tr:hover td,
+.yd-open-erx-modal tbody tr:hover td {
+    background: var(--yd-ui-surface-hover) !important;
+    color: var(--yd-ui-text) !important;
+}
+
+:is(#noitems-panel, #ordered-panel, #ms-stock-panel, .yds-panel, .yd-open-erx-modal) :is(input, select, textarea):hover:not(:disabled) {
+    border-color: #b28aa8 !important;
+    background: var(--yd-ui-surface-subtle) !important;
+}

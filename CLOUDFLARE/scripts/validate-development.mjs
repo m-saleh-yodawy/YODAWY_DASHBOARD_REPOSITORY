@@ -337,6 +337,17 @@ if (!materialThemeSource.includes("background: var(--yd-ui-surface-hover) !impor
   failures.push("Neutral and primary hover colors must remain distinct.");
 }
 
+const requiredToolHoverSelectors = [
+  "#yd-dashboard-root .yd-profile-menu .yd-dropdown-action:hover .yd-action-icon",
+  "#noitems-panel tbody tr:hover td",
+  ".yd-open-erx-modal tbody tr:hover td",
+  ":is(#noitems-panel, #ordered-panel, #ms-stock-panel, .yds-panel, .yd-open-erx-modal) :is(input, select, textarea):hover:not(:disabled)",
+  "#yd-dashboard-root .yd-tool-accordion-item[open] > summary"
+];
+for (const selector of requiredToolHoverSelectors) {
+  if (!materialThemeSource.includes(selector)) failures.push("Nested tool hover or surface state is missing " + selector);
+}
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
