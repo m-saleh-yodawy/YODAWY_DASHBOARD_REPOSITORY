@@ -382,6 +382,18 @@ const visualSystemVersion = materialThemeSource.lastIndexOf("--yd-ui-surface-con
 const finalThemeVersion = materialThemeSource.lastIndexOf("--yd-space-1: 4px;");
 if (visualSystemVersion < 0 || finalThemeVersion < visualSystemVersion) failures.push("The updated design system must be the final theme layer.");
 
+
+const globalDocumentStyleRules = [...materialThemeSource.matchAll(/(?:^|\n)\s*((?::root|html|body)(?:\s*,\s*(?::root|html|body))*)\s*\{([^}]*)\}/g)];
+if (globalDocumentStyleRules.some(match => /(?:^|\n)\s*(?:color-scheme|font-family|font-size|line-height|letter-spacing|background|color)\s*:/m.test(match[2]))) {
+  failures.push("Material theme must not change Odoo document typography, color scheme, background or text colors.");
+}
+if (/@media \(prefers-color-scheme: dark\) \{\s*:root,\s*html,\s*body,/s.test(materialThemeSource)) {
+  failures.push("Dark-mode Material overrides must not target the Odoo document root.");
+}
+if (!materialThemeSource.includes("#yd-dashboard-root {\\n    color-scheme: light !important;")) {
+  failures.push("Light control styling must be scoped to the dashboard root.");
+}
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);

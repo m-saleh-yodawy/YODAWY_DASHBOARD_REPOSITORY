@@ -1674,8 +1674,7 @@ body > .yd-modal-backdrop textarea {
 }
 
 @media (prefers-color-scheme: dark) {
-    :root {
-        color-scheme: dark;
+:root {
         --yd-m3-primary: #e6b8d8;
         --yd-m3-on-primary: #40263a;
         --yd-m3-primary-container: #583d52;
@@ -2232,12 +2231,7 @@ body > .yd-modal-backdrop textarea {
         color: #ffffff !important;
     }
 }
-
-
-:root,
-html,
-body {
-    color-scheme: light !important;
+:root {
     --yd-m3-primary: #875a7b !important;
     --yd-m3-on-primary: #ffffff !important;
     --yd-m3-primary-container: #f3eaf1 !important;
@@ -3464,12 +3458,11 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
 }
 
 @media (prefers-color-scheme: dark) {
-    :root,
-    html,
-    body,
     #yd-dashboard-root,
     #app,
-    #login {
+    #login,
+    body > .yd-modal-backdrop,
+    body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] {
         color-scheme: light !important;
         --yd-m3-primary: #875a7b !important;
         --yd-m3-on-primary: #ffffff !important;
