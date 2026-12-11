@@ -4943,3 +4943,23 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
     pointer-events: none !important;
     cursor: default !important;
 }
+
+
+#yd-ticket-action-bar .tm-confirm-btn:hover:not(.tm-active),
+#tm-confirmation-buttons .tm-confirm-btn:hover:not(.tm-active) {
+    background: #875A7B !important;
+    background-color: #875A7B !important;
+    color: #ffffff !important;
+    border: 0 !important;
+    border-width: 0 !important;
+    border-style: none !important;
+    outline: 0 !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    transition: none !important;
+    cursor: pointer !important;
+}
