@@ -194,6 +194,19 @@
       ],
       "icon": "fa-solid fa-file-pdf",
       "category": "APPROVAL TOOLS"
+    },
+    {
+      "id": "TOOL-025",
+      "file": "ctopia-call.js",
+      "name": "CTOPIA Call",
+      "description": "Call Odoo customer phone numbers through the active CTOPIA QCC session.",
+      "enabled": true,
+      "sha256": "",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-phone",
+      "category": "CALL CENTER TOOLS"
     }
   ]
 }

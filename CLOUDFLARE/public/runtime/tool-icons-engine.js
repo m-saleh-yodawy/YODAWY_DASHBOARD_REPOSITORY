@@ -6,6 +6,7 @@
         'fa-clipboard-check': '<rect x="5" y="4.5" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 11h3M8.5 15l2 2 5-5"/>',
         'fa-user-check': '<circle cx="9" cy="8" r="3"/><path d="M3 20c.4-3 2.6-5 6-5 1.5 0 2.8.4 3.8 1.2M15 12l2 2 4-4"/>',
         'fa-file-pdf': '<path d="M6 3h8l4 4v14H6zM14 3v5h5"/><path d="M8 13h8M8 17h6"/>',
+        'fa-phone': '<path d="M4 3h4l2 5-3 2a15 15 0 0 0 7 7l2-3 5 2v4a2 2 0 0 1-2 2C9 22 2 15 2 5a2 2 0 0 1 2-2Z"/>',
         'fa-table-list': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M13 13h4M13 16h4"/>',
         'fa-triangle-exclamation': '<path d="M10.3 3.8 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3h.01"/>',
         'fa-id-card': '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5.5 16c.5-2 4.5-2 5 0M13 10h5M13 14h5"/>',

@@ -8,7 +8,8 @@ const CORE_SITE_CONFIGS = Object.freeze([
 const DEVELOPMENT_SITE_CONFIGS = Object.freeze([
   { host: "mini-screens.yodawy.com", paths: ["/approval-task-view/*"] },
   { host: "nicedeer.net", paths: ["/*"] },
-  { host: "pulse-egp.nextcarehealth.com", paths: ["/*"] }
+  { host: "pulse-egp.nextcarehealth.com", paths: ["/*"] },
+  { host: "192.168.192.232", paths: ["/QCC/QCC.php*"] }
 ]);
 const getSiteConfigs = env => env?.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? [...CORE_SITE_CONFIGS, ...DEVELOPMENT_SITE_CONFIGS] : [...CORE_SITE_CONFIGS];
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });

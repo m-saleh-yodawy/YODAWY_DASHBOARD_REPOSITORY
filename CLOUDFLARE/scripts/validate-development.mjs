@@ -240,6 +240,23 @@ if (!dashboardUIForApproval.includes("const platformTools = tools.filter(matches
 if (!dashboardUIForApproval.includes("['mini-screens.yodawy.com', 'nicedeer.net', 'pulse-egp.nextcarehealth.com'].includes(host)")) failures.push("Dashboard launcher is not available on all Approval sites.");
 checkFile(approvalToolPath);
 
+const ctopiaToolPath = path.join(toolsRoot, "ctopia-call.js");
+const ctopiaToolSource = await fs.readFile(ctopiaToolPath, "utf8").catch(() => "");
+const ctopiaMatches = ctopiaToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+if (!ctopiaToolSource.includes("const TOOL_ID = 'TOOL-025'") || !ctopiaToolSource.includes("registry[TOOL_ID]") || !ctopiaToolSource.includes("YODAWY_SHARED_STORE") || !ctopiaToolSource.includes("destroy: async")) failures.push("CTOPIA Call must use dashboard registration, shared storage and destroy lifecycle.");
+if (JSON.stringify(ctopiaMatches) !== JSON.stringify(["https://odoo.yodawy.com/web*"])) failures.push("CTOPIA Call must run only on the Odoo ticket site.");
+if (!ctopiaToolSource.includes("yd_ctopia_call_request_v1") || !ctopiaToolSource.includes("yd_ctopia_call_ready_v1") || !ctopiaToolSource.includes("waitForAck") || !ctopiaToolSource.includes("normalizePhone")) failures.push("CTOPIA Call request channel, readiness and phone validation are incomplete.");
+if (!manifest.tools.some(tool => tool.id === "TOOL-025" && tool.file === "ctopia-call.js" && tool.enabled === true)) failures.push("TOOL-025 must be registered and enabled in the Development tool manifest.");
+checkFile(ctopiaToolPath);
+const ctopiaBridgePath = path.join(cloudflareRoot, "public", "runtime", "ctopia-call-bridge.js");
+const ctopiaBridgeSource = await fs.readFile(ctopiaBridgePath, "utf8").catch(() => "");
+if (!ctopiaBridgeSource.includes("Dial_Number_From_QCC") || !ctopiaBridgeSource.includes("CTD.php") || !ctopiaBridgeSource.includes("192.168.192.232") || !ctopiaBridgeSource.includes("YODAWY_SHARED_STORE")) failures.push("CTOPIA bridge must use the native QCC dial action on the approved CTOPIA page.");
+if (!cloudBootstrapSource.includes("PAGE.location.hostname.toLowerCase() === '192.168.192.232'") || !cloudBootstrapSource.includes("ctopia-call-bridge.js") || cloudBootstrapSource.indexOf("ctopia-call-bridge.js") > cloudBootstrapSource.indexOf("const installDevelopmentStorageIsolation")) failures.push("CTOPIA bootstrap must install the QCC bridge before DEV storage isolation.");
+if (!workerSource.includes('{ host: "192.168.192.232", paths: ["/QCC/QCC.php*"] }') || !developmentPreparation.includes('host: "192.168.192.232", paths: ["/QCC/QCC.php*"]') || !developmentWorkflow.includes("https://192.168.192.232")) failures.push("CTOPIA must be restricted to the exact QCC page and DEV Worker site access.");
+if (!developmentPreparation.includes("// @match        https://192.168.192.232/QCC/QCC.php*") || !developmentPreparation.includes("'TOOL-025'")) failures.push("DEV Loader match or default CTOPIA tool access is missing.");
+if (!developmentWorkflow.includes("runtime/ctopia-call-bridge.js") || !developmentWorkflow.includes("api/tools/assets/ctopia-call.js") || !developmentWorkflow.includes("https://192.168.192.232")) failures.push("DEV workflow must verify CTOPIA tool, bridge and CORS origin.");
+checkFile(ctopiaBridgePath);
+
 const receiptToolPath = path.join(repoRoot, "DEVELOPMENT", "TOOLS", "multi-provider-receipt-bridge.js");
 const receiptToolSource = await fs.readFile(receiptToolPath, "utf8").catch(() => "");
 const receiptToolMatches = receiptToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());

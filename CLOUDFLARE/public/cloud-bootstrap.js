@@ -93,6 +93,28 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const ENVIRONMENT = new URL(API).hostname.startsWith('yodawy-dashboard-dev.') ? 'DEVELOPMENT' : 'PRODUCTION';
+    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === '192.168.192.232' && PAGE.location.pathname.toLowerCase() === '/qcc/qcc.php') {
+        try {
+            const source = await new Promise((resolve, reject) => {
+                if (typeof GM_xmlhttpRequest !== 'function') return reject(new Error('DEV_BRIDGE_TRANSPORT_UNAVAILABLE'));
+                GM_xmlhttpRequest({
+                    method: 'GET',
+                    url: API + '/runtime/ctopia-call-bridge.js?v=20261211-ctopia-call-v1',
+                    anonymous: true,
+                    timeout: 10000,
+                    onload: response => response.status === 200 && response.responseText?.trim() ? resolve(response.responseText) : reject(new Error('DEV_BRIDGE_HTTP_' + response.status)),
+                    onerror: () => reject(new Error('DEV_BRIDGE_NETWORK_ERROR')),
+                    ontimeout: () => reject(new Error('DEV_BRIDGE_TIMEOUT')),
+                    onabort: () => reject(new Error('DEV_BRIDGE_ABORTED'))
+                });
+            });
+            new Function('PAGE', 'STORE', source)(PAGE, sharedStore);
+            PAGE.__YD_CTOPIA_CALL_BRIDGE_STATUS__ = { state: 'READY', timestamp: Date.now() };
+        } catch (error) {
+            PAGE.__YD_CTOPIA_CALL_BRIDGE_STATUS__ = { state: 'ERROR', message: String(error?.message || error), timestamp: Date.now() };
+        }
+        return;
+    }
     const installDevelopmentStorageIsolation = () => {
         if (PAGE.__YD_DEV_STORAGE_ISOLATION__) return;
         const isolateStorage = (name, prefix) => {
@@ -134,7 +156,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentStorageIsolation();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-confirmation-hover-neutralized-v9';
+    const ASSET_VERSION = '20261211-ctopia-call-v1';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');

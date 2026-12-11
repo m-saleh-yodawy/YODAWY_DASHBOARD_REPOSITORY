@@ -37,7 +37,8 @@ if (devSiteAccess.enabled !== true || JSON.stringify(actualCoreHosts) !== JSON.s
 const developmentSites = [
   { host: "mini-screens.yodawy.com", paths: ["/approval-task-view/*"] },
   { host: "nicedeer.net", paths: ["/*"] },
-  { host: "pulse-egp.nextcarehealth.com", paths: ["/*"] }
+  { host: "pulse-egp.nextcarehealth.com", paths: ["/*"] },
+  { host: "192.168.192.232", paths: ["/QCC/QCC.php*"] }
 ];
 devSiteAccess.sites = [...devSiteAccess.sites, ...developmentSites.map(site => ({ host: site.host, enabled: true, protocols: ["https:"], paths: [...site.paths] }))];
 await fs.writeFile(devSiteAccessPath, JSON.stringify(devSiteAccess, null, 2) + "\\n");
@@ -151,7 +152,7 @@ for (const tool of manifest.tools.filter(item => !item.enabled)) {
   statements.push("UPDATE tools SET enabled=0, updated_at=CURRENT_TIMESTAMP WHERE tool_id=" + quote(tool.id) + ";");
 }
 for (const tool of activeTools) {
-  const visibility = ["TOOL-004", "TOOL-019", "TOOL-023", "TOOL-024"].includes(tool.id) ? "PUBLIC" : "PRIVATE";
+  const visibility = ["TOOL-004", "TOOL-019", "TOOL-023", "TOOL-024", "TOOL-025"].includes(tool.id) ? "PUBLIC" : "PRIVATE";
   statements.push("INSERT OR IGNORE INTO tool_visibility (tool_id, mode, updated_at) VALUES (" + quote(tool.id) + ", " + quote(visibility) + ", CURRENT_TIMESTAMP);");
 }
 await fs.writeFile(path.join(buildRoot, "sync-tools.sql"), statements.join("\n") + "\n");
@@ -186,16 +187,16 @@ const devPermissionsPath = path.join(publicRoot, "runtime", "core-permissions-en
 let devPermissions = await fs.readFile(devPermissionsPath, "utf8");
 const permissionMarker = "toolId === 'TOOL-019'";
 if ((devPermissions.match(/toolId === 'TOOL-019'/g) || []).length < 3) throw new Error("Unexpected DEV permissions engine structure.");
-devPermissions = devPermissions.replaceAll(permissionMarker, "(toolId === 'TOOL-019' || toolId === 'TOOL-023' || toolId === 'TOOL-024')");
+devPermissions = devPermissions.replaceAll(permissionMarker, "(toolId === 'TOOL-019' || toolId === 'TOOL-023' || toolId === 'TOOL-024' || toolId === 'TOOL-025')");
 await fs.writeFile(devPermissionsPath, devPermissions);
 const devSettingsPath = path.join(publicRoot, "runtime", "core-settings-engine.js");
 let devSettings = await fs.readFile(devSettingsPath, "utf8");
-devSettings = devSettings.replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
-if (!devSettings.includes("['TOOL-019', 'TOOL-023', 'TOOL-024'].includes(toolId)")) throw new Error("DEV Approval default-enabled state was not configured.");
+devSettings = devSettings.replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
+if (!devSettings.includes("['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId)")) throw new Error("DEV Approval default-enabled state was not configured.");
 await fs.writeFile(devSettingsPath, devSettings);
 const devDashboardPath = path.join(publicRoot, "runtime", "dashboard-ui.js");
 let devDashboard = await fs.readFile(devDashboardPath, "utf8");
-devDashboard = devDashboard.replaceAll("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')", "(['TOOL-019', 'TOOL-023', 'TOOL-024'].includes(tool.id) ? 'ENABLED' : 'DISABLED')");
+devDashboard = devDashboard.replaceAll("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')", "(['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(tool.id) ? 'ENABLED' : 'DISABLED')");
 await fs.writeFile(devDashboardPath, devDashboard);
 
 const runtimeConfigPath = path.join(publicRoot, "runtime-config.js");
@@ -230,7 +231,7 @@ devLoader = devLoader.replace(
 );
 devLoader = devLoader.replace(
   "// @match        https://portal.yodawy.com/*",
-  "// @match        https://portal.yodawy.com/*\\n// @match        https://mini-screens.yodawy.com/approval-task-view/*\\n// @match        https://nicedeer.net/*\\n// @match        https://pulse-egp.nextcarehealth.com/*"
+  "// @match        https://portal.yodawy.com/*\\n// @match        https://mini-screens.yodawy.com/approval-task-view/*\\n// @match        https://nicedeer.net/*\\n// @match        https://pulse-egp.nextcarehealth.com/*\\n// @match        https://192.168.192.232/QCC/QCC.php*"
 );
 const loaderFailureMarker = "catch{delete p[k];delete p[d]}})();";
 const loaderFailureHandler = 'catch(e){delete p[k];delete p[d];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
@@ -247,6 +248,7 @@ const devLoaderIssues = [
   ...(!devLoader.includes("// @match        https://mini-screens.yodawy.com/approval-task-view/*") ? ["Mini Screens Approval match is missing"] : []),
   ...(!devLoader.includes("// @match        https://nicedeer.net/*") ? ["NiceDeer match is missing"] : []),
   ...(!devLoader.includes("// @match        https://pulse-egp.nextcarehealth.com/*") ? ["NextCare PULSE match is missing"] : []),
+  ...(!devLoader.includes("// @match        https://192.168.192.232/QCC/QCC.php*") ? ["CTOPIA QCC match is missing"] : []),
   ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
   ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : []),
 ];
