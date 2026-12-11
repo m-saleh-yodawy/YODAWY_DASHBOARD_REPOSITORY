@@ -308,6 +308,35 @@ if (!standaloneDashboardSource.includes('<meta name="theme-color" content="#875A
 const dashboardUISourceForTheme = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8").catch(() => "");
 if (!dashboardUISourceForTheme.includes("yd-roboto-font") || !standaloneDashboardSource.includes("fonts.googleapis.com/css2?family=Roboto")) failures.push("Material typography must load Roboto in the Cloud Dashboard and standalone page.");
 
+const requiredSurfaceContract = [
+  "--yd-ui-surface-contract: 1;",
+  "--yd-ui-canvas: #f7f7f7;",
+  "--yd-ui-surface-parent: #ffffff;",
+  "--yd-ui-surface-child: #f1f1f1;",
+  "--yd-ui-surface-hover: #e1e1e1;",
+  "--yd-ui-outline: #d6d6d6;"
+];
+for (const token of requiredSurfaceContract) {
+  if (!materialThemeSource.includes(token)) failures.push("Surface hierarchy contract is missing " + token);
+}
+const requiredHoverSelectors = [
+  "#yd-dashboard-root .yd-nav:not(.active):hover",
+  "#yd-dashboard-root tbody tr:hover td",
+  ":is(#yd-dashboard-root, body > .yd-modal-backdrop) .ui-select-item:hover",
+  ".yds-panel .yds-drug:hover",
+  "#ms-stock-panel .ms-stock-product:hover",
+  ".yodawy-limited-accordion .yodawy-accordion-header:hover",
+  "#yd-ticket-action-bar .tm-confirm-btn:hover:not(.tm-active)",
+  "#yds-buttons .yds-button:hover:not(.yds-button-primary):not(:disabled)"
+];
+for (const selector of requiredHoverSelectors) {
+  if (!materialThemeSource.includes(selector)) failures.push("Unified hover contract is missing " + selector);
+}
+if (!materialThemeSource.includes("background: var(--yd-ui-surface-hover) !important;") ||
+    !materialThemeSource.includes("background: var(--yd-ui-primary-hover) !important;")) {
+  failures.push("Neutral and primary hover colors must remain distinct.");
+}
+
 if (failures.length) {
   process.stderr.write(failures.map(item => "ERROR: " + item).join("\n") + "\n");
   process.exit(1);
