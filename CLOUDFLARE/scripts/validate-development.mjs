@@ -194,6 +194,12 @@ if (confirmationWidthRules.length !== 2 || !confirmationSource.includes("max-wid
 if (!confirmationSource.includes("findButtonBox()") || !confirmationSource.includes("nativeCount > 0") || !confirmationSource.includes("rect.width > 0")) failures.push("Confirmation Type: visible Odoo statistics toolbar selection is missing.");
 if (!confirmationSource.includes("scheduleRender()") || !confirmationSource.includes("node.matches('.oe_button_box, .oe_stat_button')") || !confirmationSource.includes("container.parentElement !== box")) failures.push("Confirmation Type: toolbar reinjection after Odoo rerender is missing.");
 
+if (!confirmationSource.includes(".tm-confirm-btn:hover{cursor:pointer}") || !confirmationSource.includes(".tm-confirm-btn:focus-visible") || !confirmationSource.includes("background:\${C.COLOR};color:#fff;border:0;outline:0;box-shadow:none;transform:none;opacity:1")) failures.push("Confirmation Type buttons must retain the Odoo fill with cursor-only hover feedback and no state decoration.");
+if (confirmationSource.includes(".tm-confirm-btn:hover{opacity:.85}") || confirmationSource.includes(".tm-confirm-btn:active{transform:scale(.96)") || confirmationSource.includes("0 0 0 2px #fff inset")) failures.push("Confirmation Type buttons must not change opacity, scale or add active-state shadows.");
+const confirmationThemeContract = materialThemeSource.slice(materialThemeSource.lastIndexOf("#yd-ticket-action-bar .tm-confirm-btn,"));
+if (!confirmationThemeContract.includes("background: #875A7B !important;") || !confirmationThemeContract.includes("border: 0 !important;") || !confirmationThemeContract.includes("outline: 0 !important;") || !confirmationThemeContract.includes("box-shadow: none !important;") || !confirmationThemeContract.includes("cursor: pointer !important;")) failures.push("Confirmation Type Material theme must enforce Odoo fill and pointer-only hover without borders or outlines.");
+
+
 const splitToolbarSource = await fs.readFile(path.join(toolsRoot, "split-prescription.js"), "utf8").catch(() => "");
 if (!splitToolbarSource.includes("function findButtonBox()") || !splitToolbarSource.includes("nativeCount > 0") || !splitToolbarSource.includes("rect.width > 0") || !splitToolbarSource.includes("item.style.visibility !== 'hidden'")) failures.push("Split: visible Odoo statistics toolbar selection is missing.");
 if (!splitToolbarSource.includes("const existing = document.getElementById(CONFIG.BUTTON_ID);") || !splitToolbarSource.includes("button.parentElement !== container") || !splitToolbarSource.includes("button.nextSibling !== target")) failures.push("Split: an existing button cannot be relocated to the active Odoo toolbar.");
@@ -329,7 +335,6 @@ const requiredHoverSelectors = [
   ".yds-panel .yds-drug:hover",
   "#ms-stock-panel .ms-stock-product:hover",
   ".yodawy-limited-accordion .yodawy-accordion-header:hover",
-  "#yd-ticket-action-bar .tm-confirm-btn:hover:not(.tm-active)",
   "#yds-buttons .yds-button:hover:not(.yds-button-primary):not(:disabled)"
 ];
 for (const selector of requiredHoverSelectors) {

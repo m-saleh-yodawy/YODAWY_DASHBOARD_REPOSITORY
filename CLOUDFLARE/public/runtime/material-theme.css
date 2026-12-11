@@ -4873,3 +4873,73 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
         display: none !important;
     }
 }
+
+
+#yd-ticket-action-bar .tm-confirm-btn,
+#tm-confirmation-buttons .tm-confirm-btn,
+#yd-ticket-action-bar .tm-confirm-btn:hover,
+#tm-confirmation-buttons .tm-confirm-btn:hover,
+#yd-ticket-action-bar .tm-confirm-btn:focus,
+#tm-confirmation-buttons .tm-confirm-btn:focus,
+#yd-ticket-action-bar .tm-confirm-btn:focus-visible,
+#tm-confirmation-buttons .tm-confirm-btn:focus-visible,
+#yd-ticket-action-bar .tm-confirm-btn:active,
+#tm-confirmation-buttons .tm-confirm-btn:active,
+#yd-ticket-action-bar .tm-confirm-btn.tm-active,
+#tm-confirmation-buttons .tm-confirm-btn.tm-active,
+#yd-ticket-action-bar .tm-confirm-btn.tm-active:hover,
+#tm-confirmation-buttons .tm-confirm-btn.tm-active:hover {
+    background: #875A7B !important;
+    background-color: #875A7B !important;
+    color: #ffffff !important;
+    border: 0 !important;
+    border-width: 0 !important;
+    border-style: none !important;
+    outline: 0 !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transform: none !important;
+    transition: none !important;
+    text-decoration: none !important;
+    cursor: default !important;
+}
+
+#yd-ticket-action-bar .tm-confirm-btn:hover,
+#tm-confirmation-buttons .tm-confirm-btn:hover,
+#yd-ticket-action-bar .tm-confirm-btn.tm-active:hover,
+#tm-confirmation-buttons .tm-confirm-btn.tm-active:hover {
+    background: #875A7B !important;
+    background-color: #875A7B !important;
+    color: #ffffff !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    cursor: pointer !important;
+}
+
+#yd-ticket-action-bar .tm-confirm-btn:focus,
+#tm-confirmation-buttons .tm-confirm-btn:focus,
+#yd-ticket-action-bar .tm-confirm-btn:focus-visible,
+#tm-confirmation-buttons .tm-confirm-btn:focus-visible,
+#yd-ticket-action-bar .tm-confirm-btn:active,
+#tm-confirmation-buttons .tm-confirm-btn:active {
+    background: #875A7B !important;
+    background-color: #875A7B !important;
+    color: #ffffff !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+#yd-ticket-action-bar .tm-confirm-btn.tm-loading,
+#tm-confirmation-buttons .tm-confirm-btn.tm-loading {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    opacity: .5 !important;
+    pointer-events: none !important;
+    cursor: default !important;
+}
