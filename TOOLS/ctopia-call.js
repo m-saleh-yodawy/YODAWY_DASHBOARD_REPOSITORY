@@ -10,9 +10,8 @@
     const TOOL_ID = 'TOOL-025';
     const registry = PAGE.YODAWY_TOOL_INSTANCES ||= Object.create(null);
     if (registry[TOOL_ID]) return;
-    const STORE = PAGE.YODAWY_SHARED_STORE;
     const API = PAGE.YODAWY_CLOUD_CONTEXT?.request;
-    if (!STORE || typeof STORE.get !== 'function' || typeof STORE.set !== 'function' || typeof API !== 'function') throw new Error('CTOPIA Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
+    if (typeof API !== 'function') throw new Error('CTOPIA Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
     const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
     const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), toast: null, toastTimer: 0 };
     const style = PAGE.document.createElement('style');
@@ -44,11 +43,11 @@
         const code = PAGE.prompt('Enter the 10-digit pairing code displayed in the CTOPIA QCC tab.');
         if (!code) throw new Error('CTOPIA pairing was cancelled.');
         const result = await API('/api/ctopia/device/pair', { method: 'POST', body: { pairingCode: code.trim() } });
-        await STORE.set(DEVICE_KEY, result.deviceId);
+        PAGE.localStorage.setItem(DEVICE_KEY, result.deviceId);
         return result.deviceId;
     };
     const getDeviceId = async () => {
-        const current = String(await STORE.get(DEVICE_KEY, '') || '');
+        const current = String(PAGE.localStorage.getItem(DEVICE_KEY) || '');
         return current || pairDevice();
     };
     const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
@@ -80,7 +79,7 @@
                 created = await sendRequest(deviceId, phone);
             } catch (error) {
                 if (error?.code !== 'CTOPIA_DEVICE_NOT_PAIRED' && error?.code !== 'CTOPIA_DEVICE_OFFLINE') throw error;
-                await STORE.remove(DEVICE_KEY);
+                PAGE.localStorage.removeItem(DEVICE_KEY);
                 deviceId = await pairDevice();
                 created = await sendRequest(deviceId, phone);
             }
