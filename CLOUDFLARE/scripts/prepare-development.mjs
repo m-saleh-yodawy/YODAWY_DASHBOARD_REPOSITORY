@@ -228,7 +228,7 @@ let devLoader = loaderSource
   .split(productionUrl).join(workerUrl);
 devLoader = devLoader.replace(
   "(p,{get:GM_getValue,set:GM_setValue,remove:GM_deleteValue})",
-  "(p,{get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key)})"
+  "(p,{shared:true,get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key),request:get})"
 );
 devLoader = devLoader.replace(
   "// @match        https://portal.yodawy.com/*",
