@@ -1,11 +1,11 @@
 (async function (PAGE, STORE) {
     'use strict';
-    if (PAGE.__YD_CLOUD_LOADER__) return;
-    PAGE.__YD_CLOUD_LOADER__ = true;
+    if (PAGE.__YD_BOOKMARK_BOOTSTRAP__) return;
+    PAGE.__YD_BOOKMARK_BOOTSTRAP__ = true;
 try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-page-context-fetch-v34';
+    const ASSET_VERSION = '20261211-page-context-fetch-v35';
     const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
     const showError = failure => {
         if (PAGE.document.getElementById('yd-cloud-error')) return;
@@ -260,7 +260,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         if (toolSyncFailures.length) PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-tools-sync-error', { detail: { failures: toolSyncFailures } }));
         PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-cloud-ready', { detail: { user, data } }));
     } catch (error) {
-        PAGE.__YD_CLOUD_LOADER__ = false;
+        PAGE.__YD_BOOKMARK_BOOTSTRAP__ = false;
         showError(error);
     }
 
