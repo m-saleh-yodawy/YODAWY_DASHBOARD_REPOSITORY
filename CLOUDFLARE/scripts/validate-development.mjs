@@ -261,6 +261,8 @@ if (!workerSource.includes("const ctopiaRoutes = async") || !workerSource.includ
 if (!cloudBootstrapSource.includes("PAGE.__YD_CLOUD_ENVIRONMENT__")) failures.push("Cloud bootstrap must continue to expose its environment marker.");
 if (cloudBootstrapSource.includes("ctopia-call-bridge.js") || cloudBootstrapSource.includes("STORE.shared !== true") || cloudBootstrapSource.includes("DEV_BRIDGE_SHARED_STORAGE_REQUIRED")) failures.push("CTOPIA QCC activation must not be embedded in the Dashboard bootstrap.");
 const launcherSource = await fs.readFile(path.join(cloudflareRoot, "public", "launcher.js"), "utf8");
+const bookmarkBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "bookmark-bootstrap.js"), "utf8");
+if (!bookmarkBootstrapSource.includes("20261211-page-context-fetch-v35") || !bookmarkBootstrapSource.includes("__YD_BOOKMARK_BOOTSTRAP__")) failures.push("Bookmarklet bootstrap guard or fixed asset version is outdated.");
 if (!launcherSource.includes("document.currentScript?.src") || !launcherSource.includes("workerOrigin + '/bookmark-bootstrap.js?v=")) failures.push("The bookmarklet launcher must load the bootstrap from its own Worker origin.");
 if (!developmentPreparation.includes("productionUrl") || !developmentPreparation.includes("patchAssets")) failures.push("DEV bookmarklet preparation must rewrite all Worker assets into the isolated DEV origin.");
 
