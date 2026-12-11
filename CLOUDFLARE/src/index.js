@@ -736,6 +736,108 @@ const portalAccountRoutes = async (request, env, path) => {
   return null;
 };
 
+const ctopiaDeviceFromRequest = async (request, env) => {
+  const token = String((request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim());
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
+  return env.DB.prepare("SELECT device_id, owner_user_id, status, expires_at, last_seen_at FROM ctopia_devices WHERE device_token_hash = ?").bind(await digest(token)).first();
+};
+const ctopiaRoutes = async (request, env, path) => {
+  const now = Math.floor(Date.now() / 1000);
+  const origin = request.headers.get("origin") || "";
+  const qccOrigin = origin === "https://192.168.192.232";
+  const odooOrigin = origin === "https://odoo.yodawy.com";
+  const forbidden = () => respond(request, env, { success: false, error: "FORBIDDEN" }, 403);
+  const deviceFromRequest = async () => {
+    if (!qccOrigin) return null;
+    const device = await ctopiaDeviceFromRequest(request, env);
+    if (!device || device.status === "REVOKED" || (device.status === "PAIRING" && Number(device.expires_at) <= now)) return null;
+    return device;
+  };
+  if (path === "/api/ctopia/device" && request.method === "POST") {
+    if (!qccOrigin) return forbidden();
+    const active = await env.DB.prepare("SELECT COUNT(*) AS total FROM ctopia_devices WHERE status = 'PAIRING' AND expires_at > ?").bind(now).first();
+    if (Number(active?.total || 0) >= 100) return respond(request, env, { success: false, error: "PAIRING_CAPACITY_REACHED" }, 429);
+    const deviceId = "CT-" + randomToken().slice(0, 24).toUpperCase();
+    const pairingCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000000000).padStart(10, "0");
+    const deviceToken = randomToken();
+    await env.DB.prepare("INSERT INTO ctopia_devices (device_id, pairing_code_hash, device_token_hash, status, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, 'PAIRING', ?, ?, ?)").bind(deviceId, await digest(pairingCode), await digest(deviceToken), now, now + 600, now).run();
+    await env.DB.prepare("DELETE FROM ctopia_devices WHERE status = 'PAIRING' AND expires_at <= ?").bind(now).run();
+    return respond(request, env, { success: true, deviceId, pairingCode, deviceToken, expiresAt: (now + 600) * 1000 });
+  }
+  if (path === "/api/ctopia/device/status" && request.method === "GET") {
+    const device = await deviceFromRequest();
+    if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_INVALID_OR_EXPIRED" }, 401);
+    await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
+    return respond(request, env, { success: true, deviceId: device.device_id, paired: device.status === "PAIRED", online: true });
+  }
+  if (path === "/api/ctopia/device/pair" && request.method === "POST") {
+    if (!odooOrigin) return forbidden();
+    const actor = await authenticate(request, env);
+    if (!actor) return respond(request, env, { success: false, error: "UNAUTHORIZED" }, 401);
+    const body = await readBody(request);
+    const pairingCode = String(body.pairingCode || "").trim();
+    if (!/^\d{10}$/.test(pairingCode)) return respond(request, env, { success: false, error: "INVALID_CTOPIA_PAIRING_CODE" }, 400);
+    const device = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE pairing_code_hash = ? AND status = 'PAIRING' AND expires_at > ?").bind(await digest(pairingCode), now).first();
+    if (!device) return respond(request, env, { success: false, error: "CTOPIA_PAIRING_CODE_INVALID_OR_EXPIRED" }, 404);
+    await env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = ?, pairing_code_hash = NULL, status = 'PAIRED', expires_at = 0 WHERE device_id = ? AND status = 'PAIRING'").bind(actor.user_id, device.device_id).run();
+    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'PAIR_CTOPIA_DEVICE', 'CTOPIA_DEVICE', ?, ?, ?)").bind(actor.user_id, device.device_id, JSON.stringify({ deviceId: device.device_id }), new Date(now * 1000).toISOString()).run();
+    return respond(request, env, { success: true, deviceId: device.device_id, paired: true });
+  }
+  if (path === "/api/ctopia/requests" && request.method === "POST") {
+    if (!odooOrigin) return forbidden();
+    const actor = await authenticate(request, env);
+    if (!actor) return respond(request, env, { success: false, error: "UNAUTHORIZED" }, 401);
+    const body = await readBody(request);
+    const deviceId = String(body.deviceId || "").trim();
+    const phone = String(body.phone || "").replace(/\D/g, "");
+    if (!/^CT-[A-F0-9]{24}$/.test(deviceId) || phone.length < 7 || phone.length > 15) return respond(request, env, { success: false, error: "INVALID_CTOPIA_CALL_REQUEST" }, 400);
+    const device = await env.DB.prepare("SELECT device_id, last_seen_at FROM ctopia_devices WHERE device_id = ? AND owner_user_id = ? AND status = 'PAIRED'").bind(deviceId, actor.user_id).first();
+    if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_NOT_PAIRED" }, 404);
+    if (now - Number(device.last_seen_at || 0) > 15) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_OFFLINE" }, 409);
+    const requestId = "CALL-" + randomToken().slice(0, 24).toUpperCase();
+    await env.DB.prepare("INSERT INTO ctopia_call_requests (request_id, device_id, owner_user_id, phone, status, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, 'PENDING', ?, ?, ?)").bind(requestId, deviceId, actor.user_id, phone, now, now, now + 30).run();
+    return respond(request, env, { success: true, requestId, expiresAt: (now + 30) * 1000 });
+  }
+  if (path.startsWith("/api/ctopia/requests/") && request.method === "GET") {
+    if (!odooOrigin) return forbidden();
+    const actor = await authenticate(request, env);
+    if (!actor) return respond(request, env, { success: false, error: "UNAUTHORIZED" }, 401);
+    const requestId = decodeURIComponent(path.slice("/api/ctopia/requests/".length));
+    const row = await env.DB.prepare("SELECT request_id, status, result_json, expires_at FROM ctopia_call_requests WHERE request_id = ? AND owner_user_id = ?").bind(requestId, actor.user_id).first();
+    if (!row) return respond(request, env, { success: false, error: "CTOPIA_REQUEST_NOT_FOUND" }, 404);
+    if (["PENDING", "PROCESSING"].includes(row.status) && Number(row.expires_at) <= now) {
+      await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'EXPIRED', updated_at = ? WHERE request_id = ? AND status IN ('PENDING', 'PROCESSING')").bind(now, requestId).run();
+      row.status = "EXPIRED";
+    }
+    return respond(request, env, { success: true, requestId, status: row.status, result: JSON.parse(row.result_json || "{}") });
+  }
+  if (path === "/api/ctopia/bridge/next" && request.method === "GET") {
+    const device = await deviceFromRequest();
+    if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_INVALID_OR_EXPIRED" }, 401);
+    await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
+    if (device.status !== "PAIRED" || !device.owner_user_id) return respond(request, env, { success: true, paired: false, request: null });
+    await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'EXPIRED', updated_at = ? WHERE device_id = ? AND status IN ('PENDING', 'PROCESSING') AND expires_at <= ?").bind(now, device.device_id, now).run();
+    const pending = await env.DB.prepare("SELECT request_id, phone, expires_at FROM ctopia_call_requests WHERE device_id = ? AND status = 'PENDING' AND expires_at > ? ORDER BY created_at ASC LIMIT 1").bind(device.device_id, now).first();
+    if (!pending) return respond(request, env, { success: true, paired: true, request: null });
+    const claimed = await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'PROCESSING', updated_at = ? WHERE request_id = ? AND status = 'PENDING'").bind(now, pending.request_id).run();
+    if (!claimed.meta?.changes) return respond(request, env, { success: true, paired: true, request: null });
+    return respond(request, env, { success: true, paired: true, request: { requestId: pending.request_id, phone: pending.phone, expiresAt: Number(pending.expires_at) * 1000 } });
+  }
+  if (path === "/api/ctopia/bridge/ack" && request.method === "POST") {
+    const device = await deviceFromRequest();
+    if (!device || device.status !== "PAIRED") return respond(request, env, { success: false, error: "CTOPIA_DEVICE_NOT_PAIRED" }, 401);
+    const body = await readBody(request);
+    const requestId = String(body.requestId || "").trim();
+    const status = body.status === "SENT" ? "SENT" : "ERROR";
+    const message = String(body.message || "").slice(0, 300);
+    const result = { message, phone: String(body.phone || "").replace(/\D/g, "").slice(0, 15), httpStatus: Number(body.httpStatus || 0) || 0 };
+    const updated = await env.DB.prepare("UPDATE ctopia_call_requests SET status = ?, result_json = ?, updated_at = ? WHERE request_id = ? AND device_id = ? AND status = 'PROCESSING' AND expires_at > ?").bind(status, JSON.stringify(result), now, requestId, device.device_id, now).run();
+    if (!updated.meta?.changes) return respond(request, env, { success: false, error: "CTOPIA_REQUEST_NOT_ACTIVE" }, 404);
+    return respond(request, env, { success: true, requestId, status });
+  }
+  return respond(request, env, { success: false, error: "NOT_FOUND" }, 404);
+};
+
 const dashboardRoutes = async (request, env, path) => {
   const actor = await authenticate(request, env);
   if (!actor) return respond(request, env, { success: false, error: "UNAUTHORIZED" }, 401);
@@ -1237,7 +1339,7 @@ export default {
       if (url.pathname === "/api/health" && request.method === "GET") return respond(request, env, { success: true, service: "YODAWY Dashboard API", status: "online", version: "2", environment: env.YODAWY_ENVIRONMENT || "PRODUCTION" });
       if (url.pathname === "/api/ready" && request.method === "GET") {
         try {
-          const required = ["users", "sessions", "tools", "tool_permissions", "tool_visibility", "tool_visibility_users", "user_settings", "announcements", "network_transactions", "audit_logs", "user_activity_logs", "portal_accounts", "insurance_password_defaults", "insurance_password_overrides"];
+          const required = ["users", "sessions", "tools", "tool_permissions", "tool_visibility", "tool_visibility_users", "user_settings", "announcements", "network_transactions", "audit_logs", "user_activity_logs", "portal_accounts", "insurance_password_defaults", "insurance_password_overrides", "ctopia_devices", "ctopia_call_requests"];
           const result = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + required.map(() => "?").join(",") + ")").bind(...required).all();
           const existing = new Set((result.results || []).map(item => item.name));
           const missing = required.filter(name => !existing.has(name));
@@ -1245,6 +1347,7 @@ export default {
           return respond(request, env, { success: ready, database: ready ? "connected" : "schema_incomplete", missingTables: missing }, ready ? 200 : 503);
         } catch { return respond(request, env, { success: false, database: "unavailable" }, 503); }
       }
+      if (url.pathname.startsWith("/api/ctopia/")) return ctopiaRoutes(request, env, url.pathname);
       if (url.pathname.startsWith("/api/portal-accounts") || url.pathname.startsWith("/api/open-erx/")) {
         const accounts = await portalAccountRoutes(request, env, url.pathname);
         if (accounts) return accounts;
