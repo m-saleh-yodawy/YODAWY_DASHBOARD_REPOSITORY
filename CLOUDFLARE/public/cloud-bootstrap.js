@@ -135,7 +135,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentStorageIsolation();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-ctopia-call-dashboard-v4';
+    const ASSET_VERSION = '20261211-odoo-material-v5';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
@@ -283,9 +283,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         const root = PAGE.document.createElement('div');
         root.id = 'yd-cloud-error';
         root.setAttribute('data-yd-screenshot-exclude', 'true');
-        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:rgba(33,37,41,.56);font:13px/1.5 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif';
         const card = PAGE.document.createElement('section');
-        card.style.cssText = 'width:min(420px,calc(100% - 32px));padding:26px;border-radius:14px;background:#fff;color:#302833;border-top:5px solid #875A7B;box-shadow:0 18px 60px #0005';
+        card.setAttribute('role', 'alertdialog');
+        card.style.cssText = 'width:min(440px,100%);box-sizing:border-box;padding:24px;border-radius:16px;background:#fff;color:#212529;border-top:4px solid #b42318;box-shadow:0 12px 40px rgba(33,37,41,.22)';
         const title = PAGE.document.createElement('h3');
         title.textContent = item.title || 'SYSTEM ERROR';
         const message = PAGE.document.createElement('p');
@@ -293,7 +294,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         message.textContent = (item.message || 'AN UNEXPECTED ERROR OCCURRED.') + (detail && detail !== code && detail !== item.message ? '\n\nDETAIL: ' + detail : '') + '\nERROR CODE: ' + code;
         const button = PAGE.document.createElement('button');
         button.textContent = 'CLOSE';
-        button.style.cssText = 'padding:10px 22px;border:0;border-radius:7px;background:#875A7B;color:#fff;cursor:pointer';
+        button.style.cssText = 'height:36px;padding:0 16px;border:1px solid #8c959f;border-radius:8px;background:#fff;color:#017e84;font:inherit;font-weight:700;cursor:pointer';
         button.onclick = () => root.remove();
         card.append(title, message, button);
         root.append(card);
@@ -463,27 +464,55 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     const mountLogin = () => new Promise(resolve => {
         const root = PAGE.document.createElement('div');
-        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        root.id = 'yd-cloud-login';
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:rgba(33,37,41,.56);font:13px/1.5 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif;color:#212529';
+        const style = PAGE.document.createElement('style');
+        style.textContent = '#yd-cloud-login form{width:min(400px,100%);box-sizing:border-box;padding:32px;border-radius:16px;background:#fff;display:grid;gap:16px;box-shadow:0 12px 40px rgba(33,37,41,.22);border-top:4px solid #875A7B}' +
+            '#yd-cloud-login h2{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:#212529}' +
+            '#yd-cloud-login .yd-login-sub{margin:-12px 0 0;font-size:13px;color:#5c636a}' +
+            '#yd-cloud-login label{display:grid;gap:4px;font-size:12px;font-weight:600;color:#495057}' +
+            '#yd-cloud-login input{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid #8c959f;border-radius:8px;background:#fff;color:#212529;font:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}' +
+            '#yd-cloud-login input:hover{border-color:#495057}' +
+            '#yd-cloud-login input:focus{border-color:#017e84;box-shadow:0 0 0 3px rgba(1,126,132,.32)}' +
+            '#yd-cloud-login input::placeholder{color:#5c636a;opacity:1}' +
+            '#yd-cloud-login button{height:40px;margin-top:4px;border:0;border-radius:8px;background:#017e84;color:#fff;font:inherit;font-size:14px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:background-color .15s,box-shadow .15s}' +
+            '#yd-cloud-login button:hover:not(:disabled){background:#01666b;box-shadow:0 1px 3px rgba(33,37,41,.2)}' +
+            '#yd-cloud-login button:active:not(:disabled){background:#015a5e}' +
+            '#yd-cloud-login button:focus-visible{outline:2px solid #017e84;outline-offset:2px}' +
+            '#yd-cloud-login button:disabled{opacity:.6;cursor:progress}' +
+            '#yd-cloud-login .yd-login-error{margin:0;min-height:20px;font-size:13px;color:#b42318}' +
+            '#yd-cloud-login .yd-login-error:not(:empty){padding:8px 12px;border-radius:8px;background:#fdecea}';
         const form = PAGE.document.createElement('form');
-        form.style.cssText = 'width:min(380px,calc(100% - 32px));padding:28px;border-radius:16px;background:#fff;color:#302833;display:grid;gap:14px;box-shadow:0 18px 60px #0005';
+        form.setAttribute('aria-labelledby', 'yd-cloud-login-title');
         const heading = PAGE.document.createElement('h2');
+        heading.id = 'yd-cloud-login-title';
         heading.textContent = 'YODAWY Dashboard';
+        const subtitle = PAGE.document.createElement('p');
+        subtitle.className = 'yd-login-sub';
+        subtitle.textContent = 'Sign in to your workspace';
         const username = PAGE.document.createElement('input');
         username.placeholder = 'User ID';
         username.autocomplete = 'username';
         username.required = true;
+        username.spellcheck = false;
         const password = PAGE.document.createElement('input');
         password.placeholder = 'Password';
         password.type = 'password';
         password.autocomplete = 'current-password';
         password.required = true;
+        const field = (text, input) => {
+            const label = PAGE.document.createElement('label');
+            label.append(text, input);
+            return label;
+        };
         const button = PAGE.document.createElement('button');
+        button.type = 'submit';
         button.textContent = 'SIGN IN';
-        button.style.cssText = 'padding:12px;border:0;border-radius:7px;background:#875A7B;color:#fff;font-weight:700;cursor:pointer';
         const error = PAGE.document.createElement('p');
-        error.style.cssText = 'margin:0;color:#a22;min-height:18px';
-        form.append(heading, username, password, button, error);
-        root.append(form);
+        error.className = 'yd-login-error';
+        error.setAttribute('role', 'alert');
+        form.append(heading, subtitle, field('User ID', username), field('Password', password), button, error);
+        root.append(style, form);
         PAGE.document.body.append(root);
         form.onsubmit = async event => {
             event.preventDefault();

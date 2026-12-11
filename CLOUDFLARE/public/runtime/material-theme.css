@@ -142,15 +142,15 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] * {
 }
 
 #yd-dashboard-root #yd-sidebar {
-    padding: 18px 12px !important;
+    padding: 20px 12px !important;
     border-right: 1px solid var(--yd-m3-outline-variant) !important;
     background: var(--yd-m3-surface-container-low) !important;
 }
 
 #yd-dashboard-root .yd-nav-label {
-    padding: 12px 14px 8px !important;
+    padding: 12px 16px 8px !important;
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: .08em !important;
     text-transform: uppercase !important;
@@ -159,7 +159,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] * {
 #yd-dashboard-root .yd-nav {
     min-height: 46px !important;
     margin: 2px 0 !important;
-    padding: 10px 14px !important;
+    padding: 12px 16px !important;
     border: 0 !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: transparent !important;
@@ -190,11 +190,11 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] * {
 }
 
 #yd-dashboard-root .yd-sidebar-bottom {
-    margin: 18px 4px 0 !important;
-    padding: 14px 12px !important;
+    margin: 20px 4px 0 !important;
+    padding: 16px 12px !important;
     border-top: 1px solid var(--yd-m3-outline-variant) !important;
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     line-height: 1.65 !important;
 }
 
@@ -216,14 +216,14 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] * {
 }
 
 #yd-dashboard-root .yd-welcome p {
-    margin-top: 7px !important;
+    margin-top: 8px !important;
     color: var(--yd-m3-on-surface-variant) !important;
     font-size: 14px !important;
     line-height: 1.55 !important;
 }
 
 #yd-dashboard-root .yd-stats {
-    gap: 14px !important;
+    gap: 16px !important;
     margin: 0 0 20px !important;
 }
 
@@ -249,8 +249,8 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] * {
 
 #yd-dashboard-root .yd-kpi-card {
     min-height: 108px !important;
-    padding: 18px !important;
-    gap: 14px !important;
+    padding: 20px !important;
+    gap: 16px !important;
     background: var(--yd-m3-surface-container-low) !important;
 }
 
@@ -321,12 +321,12 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] * {
 #yd-dashboard-root .yd-id-badge,
 #yd-dashboard-root .yd-pill {
     min-height: 26px !important;
-    padding: 4px 10px !important;
+    padding: 4px 12px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-surface-container) !important;
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 600 !important;
 }
 
@@ -363,7 +363,7 @@ body > .yd-modal-backdrop .yd-primary,
 body > .yd-modal-backdrop .yd-secondary,
 body > .yd-modal-backdrop .yd-danger {
     min-height: 40px !important;
-    padding: 9px 18px !important;
+    padding: 8px 20px !important;
     border: 1px solid transparent !important;
     border-radius: var(--yd-m3-shape-full) !important;
     box-shadow: none !important;
@@ -430,7 +430,7 @@ body > .yd-modal-backdrop input,
 body > .yd-modal-backdrop select,
 body > .yd-modal-backdrop textarea {
     min-height: 44px !important;
-    padding: 10px 14px !important;
+    padding: 12px 16px !important;
     border: 1px solid var(--yd-m3-outline) !important;
     border-radius: var(--yd-m3-shape-sm) !important;
     background: var(--yd-m3-surface-container-lowest) !important;
@@ -459,7 +459,7 @@ body > .yd-modal-backdrop select:focus,
 body > .yd-modal-backdrop textarea:focus {
     border: 2px solid var(--yd-m3-primary) !important;
     outline: 0 !important;
-    padding-inline: 13px !important;
+    padding-inline: 12px !important;
     box-shadow: 0 0 0 3px rgba(104, 70, 95, .12) !important;
 }
 
@@ -486,11 +486,11 @@ body > .yd-modal-backdrop textarea:focus {
 }
 
 #yd-dashboard-root thead th {
-    padding: 13px 16px !important;
+    padding: 12px 16px !important;
     border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
     background: var(--yd-m3-surface-container) !important;
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: .055em !important;
     text-transform: uppercase !important;
@@ -498,7 +498,7 @@ body > .yd-modal-backdrop textarea:focus {
 
 #yd-dashboard-root tbody td,
 #yd-dashboard-root tbody th {
-    padding: 13px 16px !important;
+    padding: 12px 16px !important;
     border-bottom: 1px solid #eee8ef !important;
     background: var(--yd-m3-surface-container-lowest) !important;
     color: var(--yd-m3-on-surface) !important;
@@ -516,8 +516,8 @@ body > .yd-modal-backdrop textarea:focus {
 }
 
 #yd-dashboard-root .yd-tool-category-section + .yd-tool-category-section {
-    margin-top: 22px !important;
-    padding-top: 18px !important;
+    margin-top: 24px !important;
+    padding-top: 20px !important;
     border-top: 1px solid var(--yd-m3-outline-variant) !important;
 }
 
@@ -545,7 +545,7 @@ body > .yd-modal-backdrop textarea:focus {
 #yd-dashboard-root .yd-tool-accordion-item > summary,
 #yd-dashboard-root .yd-accordion-item > summary {
     min-height: 56px !important;
-    padding: 10px 16px !important;
+    padding: 12px 16px !important;
     background: transparent !important;
     color: var(--yd-m3-on-surface) !important;
 }
@@ -571,7 +571,7 @@ body > .yd-modal-backdrop textarea:focus {
 #yd-dashboard-root .yd-tool-accordion-copy small,
 #yd-dashboard-root .yd-accordion-user > small {
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
 }
 
 #yd-dashboard-root .yd-accordion-body,
@@ -639,7 +639,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] {
 }
 
 #yd-dashboard-root .yd-profile-menu {
-    padding: 10px !important;
+    padding: 12px !important;
 }
 
 #yd-dashboard-root .yd-toast {
@@ -679,7 +679,7 @@ body > .yd-modal-backdrop textarea {
 #yd-dashboard-root .yd-portal-admin-actions button,
 #yd-dashboard-root .yd-portal-section-link {
     min-height: 40px !important;
-    padding: 8px 14px !important;
+    padding: 8px 16px !important;
     border: 1px solid var(--yd-m3-outline) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: transparent !important;
@@ -797,7 +797,7 @@ body > .yd-modal-backdrop textarea {
 .tm-alt-call-box button,
 #yd-cloud-error button {
     min-height: 40px !important;
-    padding: 9px 16px !important;
+    padding: 8px 16px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-surface-container) !important;
@@ -875,7 +875,7 @@ body > .yd-modal-backdrop textarea {
 #tm-alt-call-popup .tm-alt-call-title,
 .tm-alt-call-box .tm-alt-call-title {
     min-height: 60px !important;
-    padding: 14px 18px !important;
+    padding: 16px 20px !important;
     border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
     background: var(--yd-m3-surface-container-low) !important;
     color: var(--yd-m3-on-surface) !important;
@@ -896,7 +896,7 @@ body > .yd-modal-backdrop textarea {
 #ordered-panel #ordered-body,
 #ms-stock-panel #ms-stock-body,
 .yds-panel .yds-body {
-    padding: 18px !important;
+    padding: 20px !important;
     background: var(--yd-m3-surface) !important;
 }
 
@@ -917,7 +917,7 @@ body > .yd-modal-backdrop textarea {
 #ms-stock-panel .ms-stock-group-count,
 #ms-stock-panel .ms-stock-row-location {
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: .045em !important;
 }
@@ -959,7 +959,7 @@ body > .yd-modal-backdrop textarea {
 .yd-open-erx-modal select,
 .yds-panel select {
     min-height: 44px !important;
-    padding: 10px 14px !important;
+    padding: 12px 16px !important;
     border: 1px solid var(--yd-m3-outline) !important;
     border-radius: var(--yd-m3-shape-sm) !important;
     background: var(--yd-m3-surface-container-lowest) !important;
@@ -1001,11 +1001,11 @@ body > .yd-modal-backdrop textarea {
 #ms-stock-panel .ms-stock-group-count,
 .yd-open-erx-modal .yd-open-erx-status-pill,
 .yd-open-erx-modal .yd-open-erx-item-status {
-    padding: 4px 9px !important;
+    padding: 4px 8px !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-secondary-container) !important;
     color: var(--yd-m3-on-secondary-container) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
 }
 
@@ -1033,7 +1033,7 @@ body > .yd-modal-backdrop textarea {
 .yd-open-erx-modal .yd-open-erx-patient-copy > span,
 .yd-open-erx-modal .yd-open-erx-summary > div > span {
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: .06em !important;
 }
@@ -1081,14 +1081,14 @@ body > .yd-modal-backdrop textarea {
 
 #tm-alt-call-popup,
 .tm-alt-call-box {
-    padding: 18px !important;
+    padding: 20px !important;
     border-radius: var(--yd-m3-shape-lg) !important;
     background: var(--yd-m3-surface-container-lowest) !important;
 }
 
 #tm-alt-call-popup .tm-alt-call-title,
 .tm-alt-call-box .tm-alt-call-title {
-    margin: -18px -18px 14px !important;
+    margin: -20px -20px 16px !important;
     border-radius: var(--yd-m3-shape-lg) var(--yd-m3-shape-lg) 0 0 !important;
 }
 
@@ -1225,7 +1225,7 @@ body > .yd-modal-backdrop textarea {
     }
 
     #yd-dashboard-root #yd-sidebar {
-        padding: 10px !important;
+        padding: 12px !important;
     }
 
     #yd-dashboard-root .yd-nav {
@@ -1299,7 +1299,7 @@ body > .yd-modal-backdrop textarea {
 
 #login .field {
     gap: 8px !important;
-    margin: 18px 0 !important;
+    margin: 20px 0 !important;
     color: var(--yd-m3-on-surface-variant) !important;
     font-size: 13px !important;
     font-weight: 600 !important;
@@ -1307,7 +1307,7 @@ body > .yd-modal-backdrop textarea {
 
 #login .field input {
     min-height: 48px !important;
-    padding: 12px 14px !important;
+    padding: 12px 16px !important;
     border: 1px solid var(--yd-m3-outline) !important;
     border-radius: var(--yd-m3-shape-sm) !important;
     background: var(--yd-m3-surface-container-lowest) !important;
@@ -1317,14 +1317,14 @@ body > .yd-modal-backdrop textarea {
 
 #login .field input:focus {
     border: 2px solid var(--yd-m3-primary) !important;
-    padding: 11px 13px !important;
+    padding: 12px 12px !important;
     box-shadow: 0 0 0 3px rgba(104, 70, 95, .12) !important;
 }
 
 #login button,
 #app button {
     min-height: 40px !important;
-    padding: 9px 18px !important;
+    padding: 8px 20px !important;
     border: 1px solid transparent !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-primary) !important;
@@ -1362,7 +1362,7 @@ body > .yd-modal-backdrop textarea {
 }
 
 #app .sidebar .brand {
-    padding: 10px 14px 24px !important;
+    padding: 12px 16px 24px !important;
     color: var(--yd-m3-primary) !important;
     font-size: 21px !important;
     font-weight: 800 !important;
@@ -1371,7 +1371,7 @@ body > .yd-modal-backdrop textarea {
 
 #app .nav {
     min-height: 46px !important;
-    padding: 10px 16px !important;
+    padding: 12px 16px !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: transparent !important;
     color: var(--yd-m3-on-surface-variant) !important;
@@ -1393,7 +1393,7 @@ body > .yd-modal-backdrop textarea {
 
 #app .side-user {
     margin-top: auto !important;
-    padding: 14px 12px !important;
+    padding: 16px 12px !important;
     border-top: 1px solid var(--yd-m3-outline-variant) !important;
     color: var(--yd-m3-on-surface-variant) !important;
     line-height: 1.6 !important;
@@ -1429,8 +1429,8 @@ body > .yd-modal-backdrop textarea {
 }
 
 #app .grid {
-    gap: 14px !important;
-    margin: 22px 0 !important;
+    gap: 16px !important;
+    margin: 24px 0 !important;
 }
 
 #app .card {
@@ -1467,18 +1467,18 @@ body > .yd-modal-backdrop textarea {
 }
 
 #app th {
-    padding: 13px 16px !important;
+    padding: 12px 16px !important;
     border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
     background: var(--yd-m3-surface-container) !important;
     color: var(--yd-m3-on-surface-variant) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: .05em !important;
     text-transform: uppercase !important;
 }
 
 #app td {
-    padding: 13px 16px !important;
+    padding: 12px 16px !important;
     border-bottom: 1px solid var(--yd-m3-outline-variant) !important;
     color: var(--yd-m3-on-surface) !important;
     font-size: 13px !important;
@@ -1494,12 +1494,12 @@ body > .yd-modal-backdrop textarea {
 
 #app .badge {
     min-height: 26px !important;
-    padding: 4px 10px !important;
+    padding: 4px 12px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-secondary-container) !important;
     color: var(--yd-m3-on-secondary-container) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
 }
 
@@ -1512,7 +1512,7 @@ body > .yd-modal-backdrop textarea {
 }
 
 #app .notice {
-    padding: 14px 16px !important;
+    padding: 16px 16px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-radius: var(--yd-m3-shape-md) !important;
     background: var(--yd-m3-primary-container) !important;
@@ -1537,7 +1537,7 @@ body > .yd-modal-backdrop textarea {
 #app .field select,
 #app .field textarea {
     min-height: 44px !important;
-    padding: 10px 14px !important;
+    padding: 12px 16px !important;
     border: 1px solid var(--yd-m3-outline) !important;
     border-radius: var(--yd-m3-shape-sm) !important;
     background: var(--yd-m3-surface-container-lowest) !important;
@@ -1547,7 +1547,7 @@ body > .yd-modal-backdrop textarea {
 
 #app .field :is(input, select, textarea):focus {
     border: 2px solid var(--yd-m3-primary) !important;
-    padding: 9px 13px !important;
+    padding: 8px 12px !important;
     box-shadow: 0 0 0 3px rgba(104, 70, 95, .12) !important;
 }
 
@@ -1590,7 +1590,7 @@ body > .yd-modal-backdrop textarea {
 }
 
 #app .modal-actions {
-    gap: 10px !important;
+    gap: 12px !important;
 }
 
 #yd-cloud-error button,
@@ -1615,7 +1615,7 @@ body > .yd-modal-backdrop textarea {
 .ydLogNoteTool button,
 #ydLogNoteToolsAdded button {
     min-height: 34px !important;
-    padding: 6px 12px !important;
+    padding: 8px 12px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-surface-container) !important;
@@ -1650,7 +1650,7 @@ body > .yd-modal-backdrop textarea {
     #app .sidebar .brand,
     #app .side-user {
         grid-column: 1 / -1 !important;
-        padding: 8px 10px !important;
+        padding: 8px 12px !important;
     }
 
     #app .nav {
@@ -1664,7 +1664,7 @@ body > .yd-modal-backdrop textarea {
     }
 
     #app .content {
-        padding: 18px !important;
+        padding: 20px !important;
     }
 
     #app .modal-card {
@@ -1945,13 +1945,13 @@ body > .yd-modal-backdrop textarea {
     align-items: center !important;
     justify-content: center !important;
     min-height: 28px !important;
-    padding: 4px 10px !important;
-    margin-inline-start: 6px !important;
+    padding: 4px 12px !important;
+    margin-inline-start: 8px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-surface-container) !important;
     color: var(--yd-m3-primary) !important;
-    font: 700 11px/1.2 Roboto, "Nunito Sans", Arial, sans-serif !important;
+    font: 700 12px/1.2 Roboto, "Nunito Sans", Arial, sans-serif !important;
     text-decoration: none !important;
     cursor: pointer !important;
     transition: background var(--yd-m3-motion-standard) var(--yd-m3-motion-emphasized), color var(--yd-m3-motion-fast) ease !important;
@@ -1976,7 +1976,7 @@ body > .yd-modal-backdrop textarea {
 #yd-provider-approval-toast {
     z-index: 2147483647 !important;
     max-width: min(440px, calc(100vw - 32px)) !important;
-    padding: 14px 18px !important;
+    padding: 16px 20px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-left: 4px solid var(--yd-m3-primary) !important;
     border-radius: var(--yd-m3-shape-md) !important;
@@ -2171,7 +2171,7 @@ body > .yd-modal-backdrop textarea {
     justify-content: center !important;
     width: min(240px, calc(100vw - 32px)) !important;
     min-height: 42px !important;
-    padding: 9px 18px !important;
+    padding: 8px 20px !important;
     border: 1px solid var(--yd-m3-primary) !important;
     border-radius: var(--yd-m3-shape-full) !important;
     background: var(--yd-m3-primary) !important;
@@ -2197,7 +2197,7 @@ body > .yd-modal-backdrop textarea {
 #yd-nd-receipt-bridge-toast {
     z-index: 2147483647 !important;
     max-width: min(440px, calc(100vw - 32px)) !important;
-    padding: 14px 18px !important;
+    padding: 16px 20px !important;
     border: 1px solid var(--yd-m3-outline-variant) !important;
     border-left: 4px solid var(--yd-m3-primary) !important;
     border-radius: var(--yd-m3-shape-md) !important;
@@ -2656,7 +2656,7 @@ body > .yd-modal-backdrop :is(input, select, textarea):focus {
 #yd-dashboard-root .yd-users-table {
     overflow: hidden !important;
     border: 1px solid #dedade !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     background: #ffffff !important;
 }
 
@@ -3522,7 +3522,7 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
     --yd-ui-surface-parent: #ffffff;
     --yd-ui-surface-child: #f1f1f1;
     --yd-ui-surface-subtle: #f7f7f7;
-    --yd-ui-surface-hover: #e1e1e1;
+    --yd-ui-surface-hover: #f1f3f5;
     --yd-ui-outline: #d6d6d6;
     --yd-ui-outline-strong: #c9c9c9;
     --yd-ui-text: #343a40;
@@ -3541,14 +3541,14 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
     --yd-m3-surface-container-low: #f7f7f7 !important;
     --yd-m3-surface-container: #f1f1f1 !important;
     --yd-m3-surface-container-high: #e9e9e9 !important;
-    --yd-m3-surface-container-highest: #e1e1e1 !important;
-    --yd-m3-secondary-container: #e1e1e1 !important;
+    --yd-m3-surface-container-highest: #f1f3f5 !important;
+    --yd-m3-secondary-container: #f1f3f5 !important;
     --yd-m3-on-secondary-container: #343a40 !important;
     --yd-m3-on-surface: #343a40 !important;
     --yd-m3-on-surface-variant: #62676d !important;
     --yd-m3-outline: #c9c9c9 !important;
     --yd-m3-outline-variant: #d6d6d6 !important;
-    --yd-dropdown-hover: #e1e1e1 !important;
+    --yd-dropdown-hover: #f1f3f5 !important;
     --yd-dropdown-hover-text: #343a40 !important;
 }
 
@@ -4063,7 +4063,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
 
 #yd-dashboard-root #yd-header {
     min-height: 56px !important;
-    padding: 10px 20px !important;
+    padding: 12px 20px !important;
     border-bottom: 1px solid rgba(255, 255, 255, .12) !important;
     background: #77556e !important;
     color: #ffffff !important;
@@ -4076,7 +4076,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     height: 32px !important;
     flex: 0 0 32px !important;
     border: 1px solid rgba(255, 255, 255, .3) !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     background: rgba(255, 255, 255, .16) !important;
     color: #ffffff !important;
     font-size: 16px !important;
@@ -4096,7 +4096,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
 #yd-dashboard-root .yd-nav {
     min-height: 44px !important;
     margin: 2px 0 !important;
-    padding: 6px 10px !important;
+    padding: 8px 12px !important;
     gap: 12px !important;
     border: 1px solid transparent !important;
     border-radius: 12px !important;
@@ -4116,7 +4116,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     min-height: 32px !important;
     flex: 0 0 32px !important;
     border: 1px solid var(--yd-ui-outline) !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     background: #ffffff !important;
     color: var(--yd-ui-primary) !important;
     font-size: var(--yd-icon-nav) !important;
@@ -4231,7 +4231,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
 #yd-dashboard-root .yd-tool-accordion-item > summary,
 #yd-dashboard-root .yd-visibility-accordion-item > summary {
     min-height: 60px !important;
-    padding: 12px 18px !important;
+    padding: 12px 20px !important;
     border: 0 !important;
     background: var(--yd-ui-surface-parent) !important;
     color: var(--yd-ui-text) !important;
@@ -4269,7 +4269,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     width: min(100%, 320px) !important;
     min-width: 0 !important;
     min-height: 44px !important;
-    padding: 10px 14px !important;
+    padding: 12px 16px !important;
     border: 1px solid var(--yd-ui-outline-strong) !important;
     border-radius: var(--yd-radius-control) !important;
     background: #ffffff !important;
@@ -4298,9 +4298,9 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     gap: var(--yd-space-2) !important;
     min-height: 52px !important;
     margin: 0 0 var(--yd-space-2) !important;
-    padding: 8px 14px !important;
+    padding: 8px 16px !important;
     border: 1px solid var(--yd-ui-outline) !important;
-    border-radius: 11px !important;
+    border-radius: 12px !important;
     background: #f0eaf0 !important;
     box-shadow: none !important;
 }
@@ -4310,11 +4310,11 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 6px !important;
+    gap: 8px !important;
     min-width: 0 !important;
     min-height: 36px !important;
     color: var(--yd-ui-primary-text) !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: .015em !important;
     text-align: center !important;
@@ -4328,9 +4328,9 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     gap: var(--yd-space-2) !important;
     min-height: 54px !important;
     margin: 0 0 var(--yd-space-2) !important;
-    padding: 9px 14px !important;
+    padding: 8px 16px !important;
     border: 1px solid var(--yd-ui-outline) !important;
-    border-radius: 11px !important;
+    border-radius: 12px !important;
     background: var(--yd-ui-surface-parent) !important;
     color: var(--yd-ui-text) !important;
     transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
@@ -4351,7 +4351,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
 }
 
 #yd-dashboard-root .yd-permission-tool {
-    gap: 5px !important;
+    gap: 4px !important;
 }
 
 #yd-dashboard-root .yd-permission-tool strong {
@@ -4363,7 +4363,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
 
 #yd-dashboard-root .yd-permission-tool > span {
     color: var(--yd-ui-muted) !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
     line-height: 1.35 !important;
 }
 
@@ -4444,12 +4444,12 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
 #yd-dashboard-root .yd-pill,
 #yd-dashboard-root .yd-id-badge {
     min-height: 26px !important;
-    padding: 4px 10px !important;
+    padding: 4px 12px !important;
     border: 1px solid var(--yd-ui-outline) !important;
     border-radius: 999px !important;
     background: var(--yd-ui-surface-subtle) !important;
     color: var(--yd-ui-muted) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 600 !important;
 }
 
@@ -4487,7 +4487,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     min-height: 30px !important;
     flex: 0 0 30px !important;
     border: 1px solid #e7dce6 !important;
-    border-radius: 9px !important;
+    border-radius: 8px !important;
     background: var(--yd-ui-primary-container) !important;
     color: var(--yd-ui-primary) !important;
 }
@@ -4537,7 +4537,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     min-height: 32px !important;
     flex: 0 0 32px !important;
     border: 1px solid #e7dce6 !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     background: var(--yd-ui-primary-container) !important;
     color: var(--yd-ui-primary-text) !important;
 }
@@ -4564,7 +4564,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button, a, 
     min-height: 36px !important;
     padding: 0 !important;
     border: 1px solid var(--yd-ui-outline) !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     background: var(--yd-ui-surface-parent) !important;
     color: var(--yd-ui-primary-text) !important;
 }
@@ -4833,17 +4833,17 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
     #yd-dashboard-root .yd-permission-columns,
     #yd-dashboard-root .yd-permission-row {
         grid-template-columns: minmax(118px, 1fr) repeat(3, minmax(54px, .38fr)) !important;
-        gap: 6px !important;
+        gap: 8px !important;
         padding-right: 8px !important;
         padding-left: 8px !important;
     }
 
     #yd-dashboard-root .yd-permission-columns > span {
-        font-size: 9px !important;
+        font-size: 12px !important;
     }
 
     #yd-dashboard-root .yd-permission-tool strong {
-        font-size: 11px !important;
+        font-size: 12px !important;
     }
 }
 
@@ -4859,7 +4859,7 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
     #yd-dashboard-root #yd-sidebar {
         width: 64px !important;
         flex-basis: 64px !important;
-        padding: 12px 6px !important;
+        padding: 12px 8px !important;
     }
 
     #yd-dashboard-root .yd-nav {
@@ -4963,3 +4963,1030 @@ body > .yd-modal-backdrop :is(button, a, input, select, textarea, [tabindex]):fo
     transition: none !important;
     cursor: pointer !important;
 }
+
+/* ==========================================================================
+   ODOO HARMONY LAYER (surface contract 3) - composed last, so it wins.
+   Matches odoo.yodawy.com (Odoo 14 Enterprise) on Material Design rules.
+   Two colour roles:
+     teal   #017E84 = what you can do (filled actions, links, focus, switches)
+              (Odoo's #00A09D / #3AADAA give white text 3.2:1 / 2.7:1, so the
+               same hue is darkened to 4.86:1 for text; #3AADAA stays decorative)
+     purple #875A7B = where you are (navigation, selection, brand marks)
+   Green / amber / red carry status only, always with a text label.
+   Scale: type >= 12px, spacing on a 4px grid, radius 4 / 8 / 12 / 16 / full.
+   Every text pair below is WCAG 2.1 AA (>= 4.5:1), UI borders >= 3:1.
+   ========================================================================== */
+:root,
+#yd-dashboard-root,
+#app,
+#login,
+body > .yd-modal-backdrop,
+body > .ui-select-menu.yd-select-portal-menu {
+    --yd-ui-surface-contract: 3;
+    --yd-o-action: #017e84;
+    --yd-o-action-hover: #01666b;
+    --yd-o-action-press: #015a5e;
+    --yd-o-on-action: #ffffff;
+    --yd-o-action-container: #e0f1f1;
+    --yd-o-on-action-container: #00474b;
+    --yd-o-teal: #3aadaa;
+    --yd-o-brand: #875a7b;
+    --yd-o-brand-dark: #68465f;
+    --yd-o-brand-light: #f8f5f7;
+    --yd-o-brand-container: #eee7ed;
+    --yd-o-on-brand-container: #5a3c52;
+    --yd-o-text: #212529;
+    --yd-o-text-2: #495057;
+    --yd-o-muted: #5c636a;
+    --yd-o-canvas: #f6f7f9;
+    --yd-o-surface: #ffffff;
+    --yd-o-surface-2: #f8f9fa;
+    --yd-o-hover: #f1f3f5;
+    --yd-o-line: #dee2e6;
+    --yd-o-line-soft: #edeff2;
+    --yd-o-outline: #8c959f;
+    --yd-o-success: #1e7e34;
+    --yd-o-success-container: #e7f4ea;
+    --yd-o-warning: #8a5a00;
+    --yd-o-warning-container: #fff4e0;
+    --yd-o-error: #b42318;
+    --yd-o-error-container: #fdecea;
+    --yd-o-info: #0b5fa5;
+    --yd-o-info-container: #e8f1fa;
+    --yd-o-focus: 0 0 0 3px rgba(1, 126, 132, .32);
+    --yd-o-elev-1: 0 1px 2px rgba(33, 37, 41, .06), 0 1px 3px rgba(33, 37, 41, .08);
+    --yd-o-elev-2: 0 2px 6px rgba(33, 37, 41, .08), 0 8px 24px rgba(33, 37, 41, .08);
+    --yd-o-elev-3: 0 12px 40px rgba(33, 37, 41, .22);
+    /* older token families, mapped onto the roles above */
+    --yd-ui-canvas: var(--yd-o-canvas);
+    --yd-ui-surface-parent: var(--yd-o-surface);
+    --yd-ui-surface-child: var(--yd-o-surface-2);
+    --yd-ui-surface-subtle: var(--yd-o-surface-2);
+    --yd-ui-surface-hover: var(--yd-o-hover);
+    --yd-ui-surface-selected: var(--yd-o-brand-container);
+    --yd-ui-outline: var(--yd-o-line);
+    --yd-ui-outline-strong: var(--yd-o-outline);
+    --yd-ui-text: var(--yd-o-text);
+    --yd-ui-muted: var(--yd-o-muted);
+    --yd-ui-primary: var(--yd-o-brand);
+    --yd-ui-primary-hover: var(--yd-o-brand-dark);
+    --yd-ui-primary-container: var(--yd-o-brand-container);
+    --yd-ui-primary-text: var(--yd-o-on-brand-container);
+    --yd-ui-external-accent: var(--yd-o-action);
+    --yd-ui-success: var(--yd-o-success);
+    --yd-ui-success-container: var(--yd-o-success-container);
+    --yd-ui-danger: var(--yd-o-error);
+    --yd-ui-danger-container: var(--yd-o-error-container);
+    --yd-ui-warning: var(--yd-o-warning);
+    --yd-ui-warning-container: var(--yd-o-warning-container);
+    --yd-ui-info: var(--yd-o-info);
+    --yd-ui-info-container: var(--yd-o-info-container);
+    --yd-ui-focus: rgba(1, 126, 132, .32);
+    --yd-radius-control: 8px;
+    --yd-radius-card: 12px;
+    --yd-radius-dialog: 16px;
+    --yd-m3-primary: var(--yd-o-brand) !important;
+    --yd-m3-on-primary: #ffffff !important;
+    --yd-m3-primary-container: var(--yd-o-brand-container) !important;
+    --yd-m3-on-primary-container: var(--yd-o-on-brand-container) !important;
+    --yd-m3-secondary: var(--yd-o-action) !important;
+    --yd-m3-on-secondary: #ffffff !important;
+    --yd-m3-secondary-container: var(--yd-o-action-container) !important;
+    --yd-m3-on-secondary-container: var(--yd-o-on-action-container) !important;
+    --yd-m3-error: var(--yd-o-error) !important;
+    --yd-m3-error-container: var(--yd-o-error-container) !important;
+    --yd-m3-on-error-container: #7a1810 !important;
+    --yd-m3-background: var(--yd-o-canvas) !important;
+    --yd-m3-surface: var(--yd-o-surface) !important;
+    --yd-m3-surface-container-lowest: var(--yd-o-surface) !important;
+    --yd-m3-surface-container-low: var(--yd-o-surface-2) !important;
+    --yd-m3-surface-container: var(--yd-o-hover) !important;
+    --yd-m3-surface-container-high: #e9ecef !important;
+    --yd-m3-surface-container-highest: var(--yd-o-line) !important;
+    --yd-m3-on-surface: var(--yd-o-text) !important;
+    --yd-m3-on-surface-variant: var(--yd-o-text-2) !important;
+    --yd-m3-outline: var(--yd-o-outline) !important;
+    --yd-m3-outline-variant: var(--yd-o-line) !important;
+    --yd-m3-shape-xs: 4px !important;
+    --yd-m3-shape-sm: 8px !important;
+    --yd-m3-shape-md: 12px !important;
+    --yd-m3-shape-lg: 16px !important;
+    --yd-m3-shape-xl: 16px !important;
+    --yd-dropdown-hover: var(--yd-o-hover) !important;
+    --yd-dropdown-hover-text: var(--yd-o-text) !important;
+}
+#yd-dashboard-root,
+body > .yd-modal-backdrop,
+body > .ui-select-menu.yd-select-portal-menu {
+    --brand: var(--yd-o-brand) !important;
+    --brand-dark: var(--yd-o-brand-dark) !important;
+    --brand-soft: var(--yd-o-brand-container) !important;
+    --brand-ring: rgba(1, 126, 132, .32) !important;
+    --ink: var(--yd-o-text) !important;
+    --text: var(--yd-o-text-2) !important;
+    --muted: var(--yd-o-muted) !important;
+    --subtle: var(--yd-o-muted) !important;
+    --border: var(--yd-o-line) !important;
+    --border-soft: var(--yd-o-line-soft) !important;
+    --canvas: var(--yd-o-canvas) !important;
+    --surface: var(--yd-o-surface) !important;
+    --surface-soft: var(--yd-o-surface-2) !important;
+    --success: var(--yd-o-success) !important;
+    --success-bg: var(--yd-o-success-container) !important;
+    --warning: var(--yd-o-warning) !important;
+    --warning-bg: var(--yd-o-warning-container) !important;
+    --danger: var(--yd-o-error) !important;
+    --danger-bg: var(--yd-o-error-container) !important;
+    --info: var(--yd-o-info) !important;
+    --info-bg: var(--yd-o-info-container) !important;
+}
+
+/* ---- Type: 13px body like the Odoo backend, 12px floor ------------------ */
+html body #yd-dashboard-root,
+html body > .yd-modal-backdrop {
+    color: var(--yd-o-text) !important;
+    font-size: 13px !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(small, .yd-field-hint, .yd-tool-summary, .yd-repository-name, time, .yd-announcement-date, .yd-kpi-label, .yd-clean-label) {
+    font-size: 12px !important;
+    color: var(--yd-o-muted) !important;
+}
+html body #yd-dashboard-root #yd-main .yd-welcome h1 {
+    font-size: 22px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+    color: var(--yd-o-text) !important;
+    margin: 0 0 4px !important;
+}
+html body #yd-dashboard-root #yd-main .yd-welcome p,
+html body #yd-dashboard-root #yd-main > p {
+    font-size: 13px !important;
+    color: var(--yd-o-muted) !important;
+}
+html body #yd-dashboard-root :is(.yd-nav-label, .yd-tool-category-title, .yd-visibility-bulk-label) {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: .06em !important;
+    color: var(--yd-o-muted) !important;
+}
+html body #yd-dashboard-root .yd-sidebar-bottom {
+    font-size: 12px !important;
+    color: var(--yd-o-muted) !important;
+}
+
+/* ---- Window: Odoo canvas, white surfaces, 16px dialog radius ------------- */
+html body #yd-dashboard-root #yd-modal {
+    border-radius: 16px !important;
+    box-shadow: var(--yd-o-elev-3) !important;
+    background: var(--yd-o-surface) !important;
+}
+html body #yd-dashboard-root #yd-main {
+    background: var(--yd-o-canvas) !important;
+    padding: 24px !important;
+}
+/* header strip: Odoo navbar purple, white content (5.56:1) */
+html body #yd-dashboard-root #yd-modal > #yd-header {
+    background: var(--yd-o-brand) !important;
+    border-bottom: 0 !important;
+    color: #ffffff !important;
+}
+html body #yd-dashboard-root #yd-header .yd-brand-logo {
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+    color: var(--yd-o-brand) !important;
+    border-radius: 8px !important;
+}
+html body #yd-dashboard-root #yd-header .yd-brand-title {
+    color: #ffffff !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    letter-spacing: .04em !important;
+}
+html body #yd-dashboard-root .yd-title-icon {
+    background: var(--yd-o-brand-container) !important;
+    border-color: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-brand) !important;
+    border-radius: 8px !important;
+}
+
+/* ---- Navigation: purple = where you are ---------------------------------- */
+html body #yd-dashboard-root aside {
+    background: var(--yd-o-surface) !important;
+    border-inline-end: 1px solid var(--yd-o-line) !important;
+}
+html body #yd-dashboard-root .yd-nav {
+    position: relative !important;
+    min-height: 40px !important;
+    padding: 0 12px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--yd-o-text-2) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+html body #yd-dashboard-root .yd-nav .yd-nav-icon {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 8px !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--yd-o-muted) !important;
+}
+html body #yd-dashboard-root .yd-nav:not(.active):hover {
+    background: var(--yd-o-hover) !important;
+    color: var(--yd-o-text) !important;
+}
+html body #yd-dashboard-root .yd-nav.active {
+    background: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-on-brand-container) !important;
+    font-weight: 700 !important;
+}
+html body #yd-dashboard-root .yd-nav.active::before {
+    content: "" !important;
+    position: absolute !important;
+    inset-inline-start: 0 !important;
+    top: 8px !important;
+    bottom: 8px !important;
+    width: 3px !important;
+    border-radius: 0 4px 4px 0 !important;
+    background: var(--yd-o-brand) !important;
+}
+html body #yd-dashboard-root .yd-nav.active .yd-nav-icon {
+    background: transparent !important;
+    color: var(--yd-o-brand) !important;
+}
+
+/* ---- Focus: always visible, teal ring (keyboard only) -------------------- */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop, html body > .ui-select-menu.yd-select-portal-menu) :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
+html body #yd-dashboard-root .yd-nav:focus-visible {
+    outline: 2px solid var(--yd-o-action) !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
+}
+
+/* ---- Buttons: 36px, 8px radius, one filled (teal) action per view -------- */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-primary, .yd-secondary, .yd-danger, .yd-portal-refresh, .yd-portal-delete-all) {
+    min-height: 36px !important;
+    padding: 0 16px !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    letter-spacing: .01em !important;
+    gap: 8px !important;
+    cursor: pointer !important;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-primary, .yd-secondary, .yd-danger) span {
+    font-size: 13px !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-primary {
+    border: 1px solid var(--yd-o-action) !important;
+    background: var(--yd-o-action) !important;
+    color: var(--yd-o-on-action) !important;
+    box-shadow: none !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-primary:hover:not(:disabled) {
+    border-color: var(--yd-o-action-hover) !important;
+    background: var(--yd-o-action-hover) !important;
+    box-shadow: var(--yd-o-elev-1) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-primary:active:not(:disabled) {
+    background: var(--yd-o-action-press) !important;
+    box-shadow: none !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-secondary, .yd-portal-refresh) {
+    border: 1px solid var(--yd-o-outline) !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-action) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-secondary, .yd-portal-refresh):hover:not(:disabled) {
+    border-color: var(--yd-o-action) !important;
+    background: var(--yd-o-action-container) !important;
+    color: var(--yd-o-on-action-container) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-danger, .yd-portal-delete-all) {
+    border: 1px solid #e3a49d !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-error) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-danger, .yd-portal-delete-all):hover:not(:disabled) {
+    border-color: var(--yd-o-error) !important;
+    background: var(--yd-o-error-container) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-primary, .yd-secondary, .yd-danger, .yd-icon-btn):disabled {
+    opacity: .5 !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+}
+/* one filled action per group: a second primary next to the first reads as outlined */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-primary ~ .yd-primary {
+    border: 1px solid var(--yd-o-outline) !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-action) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-primary ~ .yd-primary:hover:not(:disabled) {
+    border-color: var(--yd-o-action) !important;
+    background: var(--yd-o-action-container) !important;
+    color: var(--yd-o-on-action-container) !important;
+    box-shadow: none !important;
+}
+/* icon buttons: 32px target, neutral until hovered */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-icon-btn {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    border-radius: 8px !important;
+    border: 1px solid var(--yd-o-line) !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-text-2) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-icon-btn:hover:not(:disabled) {
+    border-color: var(--yd-o-action) !important;
+    background: var(--yd-o-action-container) !important;
+    color: var(--yd-o-on-action-container) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-icon-btn.danger {
+    color: var(--yd-o-error) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-icon-btn.danger:hover:not(:disabled) {
+    border-color: var(--yd-o-error) !important;
+    background: var(--yd-o-error-container) !important;
+    color: var(--yd-o-error) !important;
+}
+html body #yd-dashboard-root #yd-header .yd-close-btn {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 8px !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #ffffff !important;
+}
+html body #yd-dashboard-root #yd-header .yd-close-btn :is(i, .yd-inline-icon) {
+    color: #ffffff !important;
+}
+html body #yd-dashboard-root #yd-header .yd-close-btn:hover {
+    background: rgba(255, 255, 255, .16) !important;
+}
+html body #yd-dashboard-root #yd-header .yd-close-btn:focus-visible,
+html body #yd-dashboard-root #yd-header .yd-gb-btn:focus-visible {
+    outline-color: #ffffff !important;
+}
+html body #yd-dashboard-root #yd-header .yd-gb-btn {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .64) !important;
+}
+html body #yd-dashboard-root #yd-header .yd-gb-btn {
+    display: grid !important;
+    place-items: center !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+}
+html body #yd-dashboard-root #yd-header .yd-gb-avatar {
+    display: grid !important;
+    place-items: center !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    border-radius: 50% !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    background: #ffffff !important;
+    color: var(--yd-o-brand) !important;
+    border-color: #ffffff !important;
+}
+
+/* ---- Fields: outlined, 40px, neutral border (3:1), teal focus ------------ */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-input, .yd-search, .yd-permission-search, input[type="text"], input[type="password"], input[type="search"], input[type="url"], input:not([type]), select, textarea):not(.yd-switch) {
+    min-height: 40px !important;
+    padding: 0 12px !important;
+    border: 1px solid var(--yd-o-outline) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-text) !important;
+    font-size: 13px !important;
+    box-shadow: none !important;
+    transition: border-color .15s ease, box-shadow .15s ease !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) textarea {
+    padding: 8px 12px !important;
+    line-height: 1.5 !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-input, .yd-search, .yd-permission-search, input, select, textarea):hover:not(:focus):not(:disabled) {
+    border-color: var(--yd-o-text-2) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-input, .yd-search, .yd-permission-search, input, select, textarea):focus {
+    border-color: var(--yd-o-action) !important;
+    box-shadow: var(--yd-o-focus) !important;
+    outline: none !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) ::placeholder {
+    color: var(--yd-o-muted) !important;
+    opacity: 1 !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-field > label, label.yd-field, .yd-field label) {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: var(--yd-o-text-2) !important;
+}
+/* custom select: the wrapper is the outlined field, the trigger is transparent inside it */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown {
+    min-height: 40px !important;
+    height: auto !important;
+    padding: 0 !important;
+    border: 1px solid var(--yd-o-outline) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: none !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown:hover {
+    border-color: var(--yd-o-text-2) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown:is([data-open="true"], .open, :focus-within) {
+    border-color: var(--yd-o-action) !important;
+    box-shadow: var(--yd-o-focus) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown > button.ui-select-trigger.yd-dropdown-trigger[data-action] {
+    width: 100% !important;
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 12px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: var(--yd-o-text) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown > button.ui-select-trigger.yd-dropdown-trigger[data-action] .ui-select-value {
+    color: var(--yd-o-text) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown > button.ui-select-trigger.yd-dropdown-trigger[data-action] .ui-select-value[data-placeholder="true"] {
+    color: var(--yd-o-muted) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .ui-select.yd-dropdown > button.ui-select-trigger.yd-dropdown-trigger[data-action] .ui-select-chevron {
+    color: var(--yd-o-text-2) !important;
+    font-size: 12px !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop, html body > .ui-select-menu.yd-select-portal-menu) .ui-select-menu,
+html body > .ui-select-menu.yd-select-portal-menu {
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: var(--yd-o-elev-2) !important;
+    padding: 4px !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop, html body > .ui-select-menu.yd-select-portal-menu) .ui-select-option {
+    min-height: 36px !important;
+    border-radius: 4px !important;
+    background: transparent !important;
+    color: var(--yd-o-text) !important;
+    font-size: 13px !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop, html body > .ui-select-menu.yd-select-portal-menu) .ui-select-option:is(:hover, :focus-visible) {
+    background: var(--yd-o-hover) !important;
+    color: var(--yd-o-text) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop, html body > .ui-select-menu.yd-select-portal-menu) .ui-select-option:is(.selected, [aria-selected="true"]) {
+    background: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-on-brand-container) !important;
+    font-weight: 700 !important;
+}
+
+/* ---- Checkboxes and radios: 18px, teal when checked -------------------- */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(input[type="checkbox"], input[type="radio"]) {
+    width: 18px !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    accent-color: var(--yd-o-action) !important;
+    cursor: pointer !important;
+}
+
+/* ---- Switch: 40x24 track, teal when on, labelled by the ON/OFF chip ------ */
+html body #yd-dashboard-root .yd-switch {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 24px !important;
+    padding: 3px !important;
+    border-radius: 999px !important;
+    background: var(--yd-o-outline) !important;
+}
+html body #yd-dashboard-root .yd-switch .yd-switch-knob {
+    width: 18px !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    background: #ffffff !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .24) !important;
+}
+html body #yd-dashboard-root .yd-switch.on {
+    background: var(--yd-o-action) !important;
+}
+html body #yd-dashboard-root .yd-switch.yd-switch-forced.on {
+    background: var(--yd-o-error) !important;
+}
+html body #yd-dashboard-root .yd-switch:hover:not(:disabled) {
+    box-shadow: 0 0 0 4px rgba(1, 126, 132, .12) !important;
+}
+
+/* ---- Chips: full radius, 12px; status colours only for status ----------- */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) :is(.yd-pill, .yd-id-badge) {
+    min-height: 24px !important;
+    padding: 0 8px !important;
+    border-radius: 999px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 22px !important;
+    border: 1px solid var(--yd-o-line) !important;
+    background: var(--yd-o-surface-2) !important;
+    color: var(--yd-o-text-2) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.green {
+    border-color: #b7dcc0 !important;
+    background: var(--yd-o-success-container) !important;
+    color: var(--yd-o-success) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.red {
+    border-color: #f1c0ba !important;
+    background: var(--yd-o-error-container) !important;
+    color: var(--yd-o-error) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.yellow {
+    border-color: #f0d49a !important;
+    background: var(--yd-o-warning-container) !important;
+    color: var(--yd-o-warning) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.blue {
+    border-color: #b9d3ee !important;
+    background: var(--yd-o-info-container) !important;
+    color: var(--yd-o-info) !important;
+}
+/* a tool that is OFF is not an error: neutral chip */
+html body #yd-dashboard-root .yd-tool-accordion-actions .yd-pill.red {
+    border-color: var(--yd-o-line) !important;
+    background: var(--yd-o-surface-2) !important;
+    color: var(--yd-o-text-2) !important;
+}
+/* roles are identity, not status: purple family, never green/red/blue */
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.yd-role-pill {
+    border-color: var(--yd-o-line) !important;
+    background: var(--yd-o-surface-2) !important;
+    color: var(--yd-o-text-2) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.yd-role-pill.yd-role-admin {
+    border-color: #d9c8d5 !important;
+    background: var(--yd-o-brand-light) !important;
+    color: var(--yd-o-on-brand-container) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-pill.yd-role-pill.yd-role-super-admin {
+    border-color: var(--yd-o-brand) !important;
+    background: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-on-brand-container) !important;
+}
+:is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) .yd-id-badge {
+    font-variant-numeric: tabular-nums !important;
+    color: var(--yd-o-text-2) !important;
+}
+
+/* ---- Cards, accordions, rows: one surface system ------------------------ */
+html body #yd-dashboard-root :is(.yd-card, .yd-kpi-card, .yd-announcement-card, .yd-portal-admin-tools, .yd-tool-accordion-item, .yd-accordion-item, .yd-visibility-accordion-item, .yd-password-accordion, .yd-visibility-rows) {
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 12px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: var(--yd-o-elev-1) !important;
+}
+html body #yd-dashboard-root :is(.yd-tool-accordion-item, .yd-accordion-item, .yd-visibility-accordion-item, .yd-password-accordion) > summary:hover {
+    background: var(--yd-o-surface-2) !important;
+}
+html body #yd-dashboard-root :is(.yd-tool-accordion-item, .yd-accordion-item, .yd-visibility-accordion-item, .yd-password-accordion)[open] {
+    border-color: #c7ccd1 !important;
+}
+html body #yd-dashboard-root :is(.yd-accordion-body, .yd-tool-accordion-body, .yd-tool-settings-placeholder) {
+    border-radius: 8px !important;
+}
+html body #yd-dashboard-root :is(.yd-permission-row, .yd-visibility-row) {
+    border: 1px solid var(--yd-o-line-soft) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface-2) !important;
+}
+html body #yd-dashboard-root :is(.yd-permission-row, .yd-visibility-row):hover {
+    background: var(--yd-o-hover) !important;
+}
+html body #yd-dashboard-root .yd-permission-columns {
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface-2) !important;
+    color: var(--yd-o-text-2) !important;
+}
+html body #yd-dashboard-root .yd-permission-columns * {
+    color: var(--yd-o-text-2) !important;
+}
+html body #yd-dashboard-root :is(.yd-tool-inline-icon, .yd-settings-placeholder-icon) {
+    border-radius: 8px !important;
+    border-color: var(--yd-o-line) !important;
+    background: var(--yd-o-brand-light) !important;
+    color: var(--yd-o-brand) !important;
+}
+/* KPI icons: tonal containers, the label carries the meaning */
+html body #yd-dashboard-root .yd-kpi-icon {
+    border-radius: 8px !important;
+    border: 0 !important;
+}
+html body #yd-dashboard-root .yd-kpi-icon.blue { background: var(--yd-o-info-container) !important; color: var(--yd-o-info) !important; }
+html body #yd-dashboard-root .yd-kpi-icon.green { background: var(--yd-o-success-container) !important; color: var(--yd-o-success) !important; }
+html body #yd-dashboard-root .yd-kpi-icon.purple { background: var(--yd-o-brand-container) !important; color: var(--yd-o-brand) !important; }
+html body #yd-dashboard-root .yd-kpi-icon :is(i, svg) { color: inherit !important; }
+html body #yd-dashboard-root .yd-kpi-value {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    color: var(--yd-o-text) !important;
+    font-variant-numeric: tabular-nums !important;
+}
+/* empty states: a card with a sentence, never bare grey text on the canvas */
+html body #yd-dashboard-root .yd-empty {
+    border: 1px dashed #c7ccd1 !important;
+    border-radius: 12px !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-muted) !important;
+    padding: 32px 24px !important;
+    text-align: center !important;
+    font-size: 13px !important;
+}
+html body #yd-dashboard-root .yd-alert-error {
+    border: 1px solid #f1c0ba !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-error-container) !important;
+    color: var(--yd-o-error) !important;
+}
+
+/* ---- Tables: Odoo list look (plain header, dividers, hover) -------------- */
+html body #yd-dashboard-root .yd-table-wrap {
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 12px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: var(--yd-o-elev-1) !important;
+    overflow: auto !important;
+}
+html body #yd-dashboard-root .yd-table-wrap table {
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    width: 100% !important;
+}
+html body #yd-dashboard-root .yd-table-wrap :is(th, td) {
+    border-radius: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--yd-o-line-soft) !important;
+    box-shadow: none !important;
+    padding: 8px 16px !important;
+    height: 48px !important;
+    font-size: 13px !important;
+    vertical-align: middle !important;
+}
+html body #yd-dashboard-root .yd-table-wrap th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1 !important;
+    height: 40px !important;
+    background: var(--yd-o-surface-2) !important;
+    border-bottom: 1px solid var(--yd-o-line) !important;
+    color: var(--yd-o-text-2) !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: .02em !important;
+    text-align: start !important;
+}
+html body #yd-dashboard-root .yd-table-wrap td {
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-text) !important;
+}
+html body #yd-dashboard-root .yd-table-wrap tbody tr:last-child td {
+    border-bottom: 0 !important;
+}
+html body #yd-dashboard-root .yd-table-wrap tbody tr:hover td {
+    background: var(--yd-o-brand-light) !important;
+}
+html body #yd-dashboard-root .yd-table-wrap td strong {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+/* ---- Segmented control (Visibility: Users / Tools) ---------------------- */
+html body #yd-dashboard-root .yd-visibility-modes {
+    padding: 4px !important;
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 12px !important;
+    background: var(--yd-o-surface-2) !important;
+}
+html body #yd-dashboard-root .yd-visibility-mode-card {
+    min-height: 40px !important;
+    border-radius: 8px !important;
+    color: var(--yd-o-text-2) !important;
+}
+html body #yd-dashboard-root .yd-visibility-mode-card :is(.yd-visibility-mode-copy, .yd-visibility-mode-copy *, .yd-visibility-mode-icon, i) {
+    color: inherit !important;
+    font-size: 13px !important;
+}
+html body #yd-dashboard-root .yd-visibility-mode-card:not(.active):hover {
+    background: var(--yd-o-hover) !important;
+    color: var(--yd-o-text) !important;
+}
+html body #yd-dashboard-root .yd-visibility-mode-card.active {
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-on-brand-container) !important;
+    box-shadow: inset 0 0 0 1px var(--yd-o-brand), var(--yd-o-elev-1) !important;
+    font-weight: 700 !important;
+}
+html body #yd-dashboard-root .yd-visibility-mode-card.active::before,
+html body #yd-dashboard-root .yd-visibility-mode-card.active::after {
+    background: transparent !important;
+}
+
+/* ---- Announcements -------------------------------------------------------- */
+html body #yd-dashboard-root .yd-announcement-cycle-box {
+    border-radius: 999px !important;
+    border-color: var(--yd-o-brand-container) !important;
+    background: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-on-brand-container) !important;
+    font-size: 12px !important;
+}
+html body #yd-dashboard-root .yd-announcement-by { color: var(--yd-o-brand) !important; }
+html body #yd-dashboard-root .yd-announcement-body {
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.6 !important;
+}
+html body #yd-dashboard-root .yd-announcement-avatar {
+    font-size: 12px !important;
+    background: var(--yd-o-brand) !important;
+}
+
+/* ---- Dialogs opened from the dashboard ----------------------------------- */
+html body > .yd-modal-backdrop {
+    background: rgba(33, 37, 41, .48) !important;
+}
+html body > .yd-modal-backdrop :is(.yd-modal, .yd-confirm-modal, .yd-message-modal) {
+    border: 0 !important;
+    border-radius: 16px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: var(--yd-o-elev-3) !important;
+    padding: 24px !important;
+}
+html body > .yd-modal-backdrop :is(.yd-modal, .yd-confirm-modal, .yd-message-modal) h3 {
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    color: var(--yd-o-text) !important;
+}
+html body > .yd-modal-backdrop :is(.yd-modal, .yd-confirm-modal, .yd-message-modal) p {
+    font-size: 13px !important;
+    color: var(--yd-o-text-2) !important;
+}
+
+/* ---- Profile / Tools systray menu in the Odoo navbar --------------------- */
+html body #yd-tools-systray-dropdown,
+html body #yd-dashboard-root .yd-profile-menu {
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: var(--yd-o-elev-2) !important;
+}
+html body #yd-tools-systray-dropdown .yd-tools-dropdown-item {
+    min-height: 36px !important;
+    border-radius: 4px !important;
+    color: var(--yd-o-text) !important;
+    font-size: 13px !important;
+}
+html body #yd-tools-systray-dropdown .yd-tools-dropdown-item:is(:hover, :focus-visible) {
+    background: var(--yd-o-hover) !important;
+    color: var(--yd-o-text) !important;
+}
+
+html body #yd-dashboard-root .yd-profile-menu {
+    padding: 8px !important;
+}
+html body #yd-dashboard-root .yd-profile-menu .yd-gb-card {
+    border: 1px solid var(--yd-o-line-soft) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-brand-light) !important;
+}
+html body #yd-dashboard-root .yd-profile-menu .yd-dropdown-action {
+    min-height: 40px !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--yd-o-text) !important;
+}
+html body #yd-dashboard-root .yd-profile-menu .yd-dropdown-action:is(:hover, :focus-visible) {
+    background: var(--yd-o-hover) !important;
+}
+html body #yd-dashboard-root .yd-profile-menu .yd-logout-action,
+html body #yd-dashboard-root .yd-profile-menu .yd-logout-action * {
+    color: var(--yd-o-error) !important;
+}
+html body #yd-dashboard-root .yd-profile-menu .yd-logout-action:is(:hover, :focus-visible) {
+    background: var(--yd-o-error-container) !important;
+}
+html body #yd-dashboard-root .yd-profile-menu .yd-action-icon {
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: inherit !important;
+}
+
+/* ---- Injected tool panels inside Odoo pages ------------------------------ */
+/* primary actions in tool panels follow Odoo's teal primary button */
+html body :is(#ydDirectSplitButton, .yds-panel .yds-button-primary, #noitems-panel #noitems-start, #noitems-panel #noitems-resume, #ordered-panel #ordered-start, #ms-stock-panel .ms-stock-primary, #ms-stock-panel #ms-stock-search, .yd-open-erx-modal .yd-open-erx-primary) {
+    border-color: var(--yd-o-action) !important;
+    background: var(--yd-o-action) !important;
+    color: #ffffff !important;
+}
+html body :is(#ydDirectSplitButton, .yds-panel .yds-button-primary, #noitems-panel #noitems-start, #noitems-panel #noitems-resume, #ordered-panel #ordered-start, #ms-stock-panel .ms-stock-primary, #ms-stock-panel #ms-stock-search, .yd-open-erx-modal .yd-open-erx-primary):hover:not(:disabled) {
+    border-color: var(--yd-o-action-hover) !important;
+    background: var(--yd-o-action-hover) !important;
+    color: #ffffff !important;
+}
+/* secondary tool buttons: outlined, teal text, 8px radius like the dashboard */
+html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button, #tm-alt-call-popup button, .tm-alt-call-box button, #yd-cloud-error button) {
+    border-radius: 8px !important;
+    min-height: 36px !important;
+    font-size: 13px !important;
+}
+html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button, #tm-alt-call-popup button, .tm-alt-call-box button):not(.yds-button-primary):not(#noitems-start):not(#noitems-resume):not(#ordered-start):not(.ms-stock-primary):not(#ms-stock-search):not(.yd-open-erx-primary) {
+    border: 1px solid var(--yd-o-outline) !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-action) !important;
+}
+html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button, #tm-alt-call-popup button, .tm-alt-call-box button):not(.yds-button-primary):not(#noitems-start):not(#noitems-resume):not(#ordered-start):not(.ms-stock-primary):not(#ms-stock-search):not(.yd-open-erx-primary):hover:not(:disabled) {
+    border-color: var(--yd-o-action) !important;
+    background: var(--yd-o-action-container) !important;
+    color: var(--yd-o-on-action-container) !important;
+}
+html body :is(#noitems-panel, #ordered-panel, #ms-stock-panel, .yds-panel, .yd-open-erx-modal, #tm-alt-call-popup, .tm-alt-call-box) {
+    border-radius: 12px !important;
+    color: var(--yd-o-text) !important;
+}
+
+@media (max-width: 760px) {
+    html body #yd-dashboard-root #yd-main { padding: 16px !important; }
+    html body #yd-dashboard-root #yd-modal { border-radius: 12px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(html body #yd-dashboard-root, html body > .yd-modal-backdrop) * {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
+    }
+}
+
+/* Standalone admin page (index.html): same Odoo roles as the dashboard.
+   Teal = actions, purple = where you are, red only for the destructive outline. */
+html body #login,
+html body #app.app {
+    font-family: "Nunito Sans", Roboto, "Segoe UI", Arial, sans-serif !important;
+    color: var(--yd-o-text) !important;
+}
+html body #app.app,
+html body #login { background: var(--yd-o-canvas) !important; }
+html body #login .login-card {
+    border: 1px solid var(--yd-o-line) !important;
+    border-top: 4px solid var(--yd-o-brand) !important;
+    border-radius: 16px !important;
+    box-shadow: var(--yd-o-elev-2) !important;
+}
+html body #login .brand,
+html body #app .sidebar .brand { color: var(--yd-o-brand-dark) !important; }
+html body :is(#login, #app) .muted { color: var(--yd-o-muted) !important; }
+html body :is(#login, #app) .field { color: var(--yd-o-text-2) !important; font-size: 13px !important; }
+html body :is(#login, #app) .field :is(input, select, textarea) {
+    min-height: 40px !important;
+    padding: 8px 12px !important;
+    border: 1px solid var(--yd-o-outline) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-text) !important;
+    box-shadow: none !important;
+}
+html body :is(#login, #app) .field :is(input, select, textarea):focus {
+    border: 1px solid var(--yd-o-action) !important;
+    padding: 8px 12px !important;
+    box-shadow: 0 0 0 3px rgba(1, 126, 132, .32) !important;
+    outline: none !important;
+}
+html body :is(#login, #app) button:not(.nav) {
+    min-height: 36px !important;
+    padding: 8px 16px !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+html body :is(#login, #app) button:not(.nav):not(.secondary):not(.danger) {
+    min-height: 36px !important;
+    padding: 8px 16px !important;
+    border: 1px solid var(--yd-o-action) !important;
+    border-radius: 8px !important;
+    background: var(--yd-o-action) !important;
+    color: #fff !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+html body :is(#login, #app) button:not(.nav):not(.secondary):not(.danger):hover:not(:disabled) {
+    border-color: var(--yd-o-action-hover) !important;
+    background: var(--yd-o-action-hover) !important;
+    box-shadow: var(--yd-o-elev-1) !important;
+}
+html body :is(#login, #app) button:not(.nav):not(.secondary):not(.danger):active:not(:disabled) { background: var(--yd-o-action-press) !important; }
+html body #app button.secondary,
+html body #app #logout {
+    border: 1px solid var(--yd-o-outline) !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-action) !important;
+}
+html body #app button.secondary:hover:not(:disabled),
+html body #app #logout:hover:not(:disabled) {
+    border-color: var(--yd-o-action) !important;
+    background: var(--yd-o-action-container) !important;
+    color: var(--yd-o-on-action-container) !important;
+    box-shadow: none !important;
+}
+html body #app button.danger {
+    border: 1px solid var(--yd-o-error) !important;
+    background: var(--yd-o-surface) !important;
+    color: var(--yd-o-error) !important;
+}
+html body #app button.danger:hover:not(:disabled) {
+    border-color: var(--yd-o-error) !important;
+    background: var(--yd-o-error-container) !important;
+    color: var(--yd-o-error) !important;
+    box-shadow: none !important;
+}
+html body :is(#login, #app) button:focus-visible {
+    outline: 2px solid var(--yd-o-action) !important;
+    outline-offset: 2px !important;
+}
+html body #app .sidebar {
+    background: var(--yd-o-surface) !important;
+    border-right: 1px solid var(--yd-o-line) !important;
+}
+html body #app .nav {
+    position: relative !important;
+    min-height: 40px !important;
+    padding: 8px 16px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--yd-o-text-2) !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+html body #app .nav:hover { background: var(--yd-o-hover) !important; color: var(--yd-o-text) !important; }
+html body #app .nav.active {
+    background: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-on-brand-container) !important;
+    font-weight: 700 !important;
+}
+html body #app .nav.active::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: 8px auto 8px 0 !important;
+    width: 3px !important;
+    border-radius: 0 4px 4px 0 !important;
+    background: var(--yd-o-brand) !important;
+}
+html body #app .nav:focus-visible { outline: 2px solid var(--yd-o-action) !important; outline-offset: 2px !important; }
+html body #app .side-user { border-top: 1px solid var(--yd-o-line) !important; color: var(--yd-o-muted) !important; font-size: 12px !important; }
+html body #app .topbar { background: var(--yd-o-brand) !important; color: #fff !important; border-bottom: 0 !important; }
+html body #app .topbar #logout { border-color: #fff !important; }
+html body #app :is(.card, .table-wrap) {
+    border: 1px solid var(--yd-o-line) !important;
+    border-radius: 12px !important;
+    background: var(--yd-o-surface) !important;
+    box-shadow: var(--yd-o-elev-1) !important;
+}
+html body #app .metric { color: var(--yd-o-brand-dark) !important; }
+html body #app th {
+    background: var(--yd-o-surface-2) !important;
+    color: var(--yd-o-text-2) !important;
+    font-size: 12px !important;
+    border-bottom: 1px solid var(--yd-o-line) !important;
+}
+html body #app td { border-bottom: 1px solid var(--yd-o-line-soft) !important; color: var(--yd-o-text) !important; font-size: 13px !important; }
+html body #app tbody tr:hover td { background: var(--yd-o-brand-light) !important; }
+html body #app .badge {
+    border-radius: 999px !important;
+    background: var(--yd-o-brand-container) !important;
+    color: var(--yd-o-on-brand-container) !important;
+    font-size: 12px !important;
+}
+html body #app .tool-icon { border-radius: 8px !important; background: var(--yd-o-brand-container) !important; color: var(--yd-o-brand-dark) !important; }
+html body :is(#login, #app) .notice { border-radius: 8px !important; background: var(--yd-o-info-container) !important; color: var(--yd-o-info) !important; }
+html body :is(#login, #app) .notice.error { background: var(--yd-o-error-container) !important; color: var(--yd-o-error) !important; }
+html body #app .modal-card { border-radius: 16px !important; box-shadow: var(--yd-o-elev-3) !important; }

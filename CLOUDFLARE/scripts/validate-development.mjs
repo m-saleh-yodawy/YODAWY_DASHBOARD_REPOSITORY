@@ -262,7 +262,7 @@ if (!cloudBootstrapSource.includes("PAGE.__YD_CLOUD_ENVIRONMENT__")) failures.pu
 if (cloudBootstrapSource.includes("ctopia-call-bridge.js") || cloudBootstrapSource.includes("STORE.shared !== true") || cloudBootstrapSource.includes("DEV_BRIDGE_SHARED_STORAGE_REQUIRED")) failures.push("CTOPIA QCC activation must not be embedded in the Dashboard bootstrap.");
 const launcherSource = await fs.readFile(path.join(cloudflareRoot, "public", "launcher.js"), "utf8");
 const bookmarkBootstrapSource = await fs.readFile(path.join(cloudflareRoot, "public", "bookmark-bootstrap.js"), "utf8");
-if (!bookmarkBootstrapSource.includes("20261211-page-context-fetch-v35") || !bookmarkBootstrapSource.includes("__YD_BOOKMARK_BOOTSTRAP__")) failures.push("Bookmarklet bootstrap guard or fixed asset version is outdated.");
+if (!bookmarkBootstrapSource.includes("20261211-odoo-material-v36") || !bookmarkBootstrapSource.includes("__YD_BOOKMARK_BOOTSTRAP__")) failures.push("Bookmarklet bootstrap guard or fixed asset version is outdated.");
 if (!launcherSource.includes("document.currentScript?.src") || !launcherSource.includes("workerOrigin + '/bookmark-bootstrap.js?v=")) failures.push("The bookmarklet launcher must load the bootstrap from its own Worker origin.");
 if (!developmentPreparation.includes("productionUrl") || !developmentPreparation.includes("patchAssets")) failures.push("DEV bookmarklet preparation must rewrite all Worker assets into the isolated DEV origin.");
 
@@ -284,7 +284,7 @@ if (cloudBootstrapSource.includes("installDevelopmentMutationGuard") || cloudBoo
 if (cloudBootstrapSource.includes("PAGE.fetch = async") || cloudBootstrapSource.includes("xhr.open = function (method, url)")) failures.push("DEV must not wrap Odoo fetch or XMLHttpRequest requests with a mutation filter.");
 if (!cloudBootstrapSource.includes("const installDevelopmentStorageIsolation =") || !cloudBootstrapSource.includes("isolateStorage('localStorage'") || !cloudBootstrapSource.includes("isolateStorage('sessionStorage'")) failures.push("DEV browser storage must remain namespaced independently of Odoo request permissions.");
 if (developmentPreparationSource.includes("LIVE WRITES BLOCKED") || developmentPreparationSource.includes("LIVE ODOO WRITES BLOCKED")) failures.push("DEV environment indicator must not claim that Odoo live writes are blocked.");
-if (!cloudBootstrapSource.includes("const ASSET_VERSION = '20261211-ctopia-call-dashboard-v4';")) failures.push("DEV runtime asset version must advance for the bookmarklet-only CTOPIA Worker bridge.");
+if (!cloudBootstrapSource.includes("const ASSET_VERSION = '20261211-odoo-material-v5';")) failures.push("DEV runtime asset version must advance for the bookmarklet-only CTOPIA Worker bridge.");
 
 if (!cloudBootstrapSource.includes("fetch: workerFetch")) failures.push("Cloud bootstrap must expose its CSP-safe Worker transport to runtime engines.");
 if (!cloudBootstrapSource.includes("const installProviderSessionPropagation =") || !cloudBootstrapSource.includes("target.searchParams.set('yd_session', sessionId)") || !cloudBootstrapSource.includes("PAGE.document.addEventListener('auxclick', decorateEvent, true)") || !cloudBootstrapSource.includes("PAGE.document.addEventListener('click', decorateEvent, true)") || !cloudBootstrapSource.includes("installProviderSessionPropagation();")) failures.push("NiceDeer same-origin links and new tabs must preserve the approval task identity independently of the Worker connection.");
@@ -343,6 +343,13 @@ for (const selector of requiredMaterialSelectors) {
   if (!materialThemeSource.includes(selector)) failures.push("Material Design 3 theme is missing " + selector + ".");
 }
 if (!cloudBootstrapSource.includes("material-theme.css?v=") || !cloudBootstrapSource.includes("yd-material-theme-style") || !cloudBootstrapSource.includes("MATERIAL_THEME_STYLESHEET_NOT_APPLIED")) failures.push("Cloud bootstrap does not load and apply the shared Material Design 3 theme.");
+if (!bookmarkBootstrapSource.includes("material-theme.css?v=") || !bookmarkBootstrapSource.includes("yd-material-theme-style") || !bookmarkBootstrapSource.includes("MATERIAL_THEME_STYLESHEET_NOT_APPLIED")) failures.push("Bookmarklet bootstrap does not load the shared Material theme, so the two launchers would look different.");
+{
+  const themeSource = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "material-theme.css"), "utf8");
+  if (!themeSource.includes("--yd-ui-surface-contract: 3;") || !themeSource.includes("--yd-o-action: #017e84;") || !themeSource.includes("--yd-o-brand: #875a7b;")) failures.push("material-theme.css must end with the Odoo harmony layer (surface contract 3).");
+  const tiny = [...themeSource.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/g)].filter(match => Number(match[1]) < 12);
+  if (tiny.length) failures.push("material-theme.css sets text below the 12px floor: " + tiny.slice(0, 5).map(match => match[0]).join(", "));
+}
 if (!cloudBootstrapSource.includes("await YODAWY.tools.sync();\n        (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);")) failures.push("Material theme must be the final stylesheet after Dashboard and tool initialization.");
 if (!standaloneDashboardSource.includes("/runtime/material-theme.css")) failures.push("Standalone Dashboard does not load the shared Material Design 3 theme.");
 if (!standaloneDashboardSource.includes('<meta name="theme-color" content="#875A7B">')) failures.push("Standalone browser theme color must match the Odoo brand purple.");

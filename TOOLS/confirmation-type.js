@@ -322,7 +322,7 @@
                 .o_form_view .oe_button_box.${C.NO_WRAP_CLASS}>#${C.I} .tm-confirm-btn:hover{cursor:pointer}
                 .tm-confirm-btn:hover,.tm-confirm-btn:focus,.tm-confirm-btn:focus-visible,.tm-confirm-btn:active,.tm-confirm-btn.tm-active,.tm-confirm-btn.tm-active:hover{background:${C.COLOR};color:#fff;border:0;outline:0;box-shadow:none;transform:none;opacity:1}
                 .tm-confirm-btn.tm-loading{opacity:.5;pointer-events:none}
-                .tm-confirm-toast{position:fixed;right:20px;bottom:20px;z-index:999999999;background:${C.COLOR};color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;font-weight:600;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+                .tm-confirm-toast{position:fixed;right:20px;bottom:20px;z-index:999999999;background:${C.COLOR};color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:600;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
                 .tm-confirm-toast.show{opacity:1;transform:translateY(0)}
             `;
 

@@ -114,7 +114,7 @@ const addStyle=()=>{
         '#yd-screenshot-overlay-content{display:flex!important;flex-direction:column!important;align-items:center!important;gap:14px!important;color:#fff!important;text-align:center!important}\n'+
         '#yd-screenshot-spinner{font-size:42px!important;color:#fff!important;line-height:1!important}\n'+
         '#yd-screenshot-overlay-text{font:600 15px/1.4 Arial,sans-serif!important;letter-spacing:.3px!important;color:#f0eaf0!important}\n'+
-        '#yd-screenshot-toast{position:fixed!important;right:22px!important;bottom:22px!important;z-index:2147483647!important;max-width:min(420px,calc(100vw - 44px))!important;padding:11px 15px!important;border:1px solid #ddd2dc!important;border-radius:9px!important;background:#fff!important;color:#302631!important;box-shadow:0 8px 28px #24162726!important;font:600 13px/1.5 Arial,sans-serif!important;pointer-events:none!important}\n'+
+        '#yd-screenshot-toast{position:fixed!important;right:22px!important;bottom:22px!important;z-index:2147483647!important;max-width:min(420px,calc(100vw - 44px))!important;padding:11px 15px!important;border:1px solid #ddd2dc!important;border-radius:8px!important;background:#fff!important;color:#302631!important;box-shadow:0 8px 28px #24162726!important;font:600 13px/1.5 Arial,sans-serif!important;pointer-events:none!important}\n'+
         '#yd-screenshot-toast[data-type="error"]{border-color:#e8b6bd!important;color:#a21d2d!important}\n'+
         '#yd-screenshot-toast[data-type="warning"]{border-color:#ead7a8!important;color:#7a5814!important}';
     document.head.appendChild(style);

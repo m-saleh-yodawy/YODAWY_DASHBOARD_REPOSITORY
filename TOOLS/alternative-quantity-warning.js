@@ -130,11 +130,11 @@ const injectStyles=()=>{
             gap:4px;
             margin-left:0;
             padding:3px 7px;
-            border-radius:5px;
+            border-radius:4px;
             background:#fff1f2;
             border:1px solid #fecdd3;
             color:#be123c;
-            font-size:10px;
+            font-size:12px;
             font-weight:700;
             line-height:1;
             vertical-align:middle;

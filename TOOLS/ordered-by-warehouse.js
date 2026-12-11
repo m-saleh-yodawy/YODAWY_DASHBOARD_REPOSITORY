@@ -1001,7 +1001,7 @@
                 border-radius:50%;
                 background:#875A7B;
                 color:#fff;
-                font:700 8px/14px Arial,sans-serif;
+                font:700 12px/14px Arial,sans-serif;
                 pointer-events:none
             }
 
@@ -1015,7 +1015,7 @@
                 background:#fff;
                 color:#666;
                 border:1px solid #68465f;
-                border-radius:6px;
+                border-radius:8px;
                 box-shadow:0 4px 12px rgba(0,0,0,.15);
                 font-family:-apple-system,BlinkMacSystemFont,
                     "Segoe UI",Roboto,Arial,sans-serif;
@@ -1066,7 +1066,7 @@
 
             #ordered-name span{
                 margin-top:2px;
-                font-size:10px;
+                font-size:12px;
                 color:rgba(255,255,255,.75)
             }
 
@@ -1097,13 +1097,13 @@
             }
 
             #ordered-code-label{
-                font-size:11px;
+                font-size:12px;
                 font-weight:600
             }
 
             #ordered-code-count{
                 color:#875A7B;
-                font-size:11px;
+                font-size:12px;
                 font-weight:700
             }
 
@@ -1127,7 +1127,7 @@
                 border-radius:4px;
                 background:#875A7B;
                 color:#fff;
-                font-size:10px;
+                font-size:12px;
                 font-weight:600;
                 cursor:pointer
             }
@@ -1142,7 +1142,7 @@
                 overflow:hidden;
                 white-space:nowrap;
                 text-overflow:ellipsis;
-                font-size:10px;
+                font-size:12px;
                 color:#888
             }
 
@@ -1167,7 +1167,7 @@
             }
 
             .ordered-stat-label{
-                font-size:9px;
+                font-size:12px;
                 font-weight:600;
                 color:#777;
                 line-height:1.2
@@ -1201,7 +1201,7 @@
             }
 
             #ordered-status-text{
-                font-size:11px;
+                font-size:12px;
                 font-weight:600
             }
 
@@ -1213,13 +1213,13 @@
             }
 
             .ordered-progress-label{
-                font-size:9px;
+                font-size:12px;
                 font-weight:600;
                 color:#777
             }
 
             .ordered-progress-value{
-                font-size:9px;
+                font-size:12px;
                 font-weight:700;
                 color:#875A7B
             }
@@ -1228,7 +1228,7 @@
                 height:4px;
                 margin-bottom:9px;
                 background:#eee;
-                border-radius:3px;
+                border-radius:4px;
                 overflow:hidden
             }
 
@@ -1250,7 +1250,7 @@
                 flex:1;
                 border:1px solid #68465f;
                 border-radius:4px;
-                font-size:11px;
+                font-size:12px;
                 font-weight:600;
                 cursor:pointer
             }
@@ -1296,8 +1296,8 @@
                 justify-content:center;
                 border-top:1px solid #e6e6e6;
                 background:#fafafa;
-                color:#999;
-                font-size:9px
+                color:#5c636a;
+                font-size:12px
             }
 
             @media(max-width:600px){

@@ -1301,7 +1301,7 @@
                     width: 20px !important;
                     min-width: 20px !important;
                     height: 20px !important;
-                    border-radius: 6px !important;
+                    border-radius: 8px !important;
                     background: var(--yd-dropdown-icon-bg) !important;
                     color: var(--yd-dropdown-icon) !important;
                     flex: 0 0 20px !important;
@@ -1343,10 +1343,10 @@
                     min-width: 18px !important;
                     height: 18px !important;
                     padding: 0 6px !important;
-                    border-radius: 9px !important;
+                    border-radius: 8px !important;
                     background: #875a7b !important;
                     color: #fff !important;
-                    font-size: 10px !important;
+                    font-size: 12px !important;
                     font-weight: 700 !important;
                 }
 

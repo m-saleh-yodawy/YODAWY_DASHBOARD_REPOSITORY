@@ -15,7 +15,7 @@
     }
     window.__YD_CLOUD_LAUNCHER__ = true;
     const script = document.createElement('script');
-    script.src = workerOrigin + '/bookmark-bootstrap.js?v=20261211-page-context-fetch-v35';
+    script.src = workerOrigin + '/bookmark-bootstrap.js?v=20261211-odoo-material-v36';
     script.async = true;
     script.onload = () => {
         window.__YD_CLOUD_LAUNCHER__ = false;

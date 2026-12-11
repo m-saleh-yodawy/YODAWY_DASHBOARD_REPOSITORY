@@ -6,7 +6,7 @@
       "name": "Confirmation Type",
       "description": "Add confirmation type controls to tickets.",
       "enabled": true,
-      "sha256": "20aa4ab4bd4682378f85496afb1cd43ab00415d31dd7dfa6cfe8ecac476489aa",
+      "sha256": "4151426961d92bc8f9da46061b5c8eed0b3d3f0fb927a68b9cee4e12bf7e33e6",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -18,7 +18,7 @@
       "name": "Limited Drug Table",
       "description": "Limited Drug Accordion with alternative pricing and Log Note actions",
       "enabled": true,
-      "sha256": "b86200fce78ff14f47515eceecd0813994bcfec3be4662d011d04190031daa5f",
+      "sha256": "73d1fddbf45c9f4d8c634c4ab9da8f30e8752884fc9f96de9d8beb329d3e77a2",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -30,7 +30,7 @@
       "name": "Alternative Quantity Warning",
       "description": "Warn when alternative quantities exceed the allowed pack-size difference.",
       "enabled": true,
-      "sha256": "70d5cd76d56ef51213d6f31f377711a5a8a4308bf6d79799db1dc46b165f0900",
+      "sha256": "07895a411ca1bf4f82937dfdbed3f80fd23d8f94929a5e136b2ce8f1e6779871",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -55,7 +55,7 @@
       "icon": "fa-solid fa-list-check",
       "description": "Find tickets with no items to check, capture evidence, and add log notes.",
       "enabled": true,
-      "sha256": "c0bccdd5ed564c555f4168269f03c51e108b6b3574fc1b3b6e52396ff5ccb5bc",
+      "sha256": "e9b0d95ef4b024eb42114a7cf08ee2468ba087952f10c1247be0c2364b03811e",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -66,7 +66,7 @@
       "name": "Log Note Tools",
       "description": "Add Edit & Delete buttons to Odoo Log Notes",
       "enabled": true,
-      "sha256": "f72b89f4903f63fa0796b7e326c5b5daf31e694bc5612559b72c26f824aa0eae",
+      "sha256": "2b9c2dc1f10a4d23556aec9f5041977cc544e5ca3d617044a6855e2b792efcee",
       "matches": [
         "https://odoo.yodawy.com/*"
       ],
@@ -78,7 +78,7 @@
       "name": "Move Communication",
       "description": "Move the Communication section above Reference with aligned fields and phone copy.",
       "enabled": true,
-      "sha256": "1575ef0ba66f6ffb27bb2f0f6ca8b2fa047a106dd943efa7e1c060fe96fd5def",
+      "sha256": "e34c3551be76bf7ce18700253b42577eb49fc729051887e2d392e8b7dd46a7dd",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -91,7 +91,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "3ed4460d29d2c1be2530fff40b5c6998dc933078d54e735dcb54c4b5dc8f37ad",
+      "sha256": "ae45a6c709a9e970a10c8a178603c3c608e129f882740de8fc869ac190076019",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -103,7 +103,7 @@
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "b7d5094b7548703e51e6e72aa3ee0aaa545aaa136ac555f2992d5517259dadaf",
+      "sha256": "cdaf9812c2c235359cfae733b8d550f781b1a90a933bb56136d5afcbb4a0bdd6",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -114,7 +114,7 @@
       "name": "Open ERX",
       "description": "Open matching Portal prescriptions inside Odoo.",
       "enabled": true,
-      "sha256": "5324722dcf2735a8bf8c6458c37fed4646089f4d8bc06ae5415ecdf128cfb980",
+      "sha256": "9acf4dcf701179adeb765d178e421e9b7e63d21bf07cf39ba7ad938c041bcf88",
       "matches": [
         "https://odoo.yodawy.com/*"
       ],
@@ -135,7 +135,7 @@
       "name": "Split Prescription",
       "description": "Create split prescriptions with exact Portal matching and live Odoo ticket fields.",
       "enabled": true,
-      "sha256": "cb786a4b567c5f6f2dea41f169a77b34613e40d14d7d840a2a5473d027dcd48f",
+      "sha256": "b0ae0df681254846f93991aa0d274356ce868200c83b0af978865cf4d646cf49",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -151,7 +151,7 @@
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
-      "sha256": "7c83f5ae2d1377b06eef2fe22327c984dceaff59f1491b6482bfb7a7a4c91eab"
+      "sha256": "629201be2cce2357a75ecca96711abafb0f9000b92b0c12a51a733f42f4b2fca"
     },
     {
       "id": "TOOL-020",
@@ -160,7 +160,7 @@
       "icon": "fa-solid fa-file-circle-plus",
       "description": "Create an OM ticket in the native Odoo dialog from Quotation Station.",
       "enabled": true,
-      "sha256": "18efe6e3ca7b1ad1f1154b8b1689ea2d7fb3819ed98d324deb254362734292a8",
+      "sha256": "d87bd3be7f3a4a0860ab4b0b5bfed5dd0e8565d4fdbe4d4397bae0562dc0be43",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -201,7 +201,7 @@
       "name": "CTOPIA Call",
       "description": "Call Odoo customer phone numbers through the active CTOPIA QCC session.",
       "enabled": true,
-      "sha256": "680ff345cf660ab66a9fe703f90a2bd08eaa9fda",
+      "sha256": "18957462e4c499973e53b4dfbd6a3b9eb89f3ba438dc7146db22bfb1fd096038",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
