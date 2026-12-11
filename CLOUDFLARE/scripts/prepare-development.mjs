@@ -192,7 +192,7 @@ devPermissions = devPermissions.replaceAll(permissionMarker, "(toolId === 'TOOL-
 await fs.writeFile(devPermissionsPath, devPermissions);
 const devSettingsPath = path.join(publicRoot, "runtime", "core-settings-engine.js");
 let devSettings = await fs.readFile(devSettingsPath, "utf8");
-devSettings = devSettings.replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
+devSettings = devSettings.replace("return ['TOOL-019', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';").replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
 if (!devSettings.includes("['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId)")) throw new Error("DEV Approval default-enabled state was not configured.");
 await fs.writeFile(devSettingsPath, devSettings);
 const devDashboardPath = path.join(publicRoot, "runtime", "dashboard-ui.js");
