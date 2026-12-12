@@ -883,6 +883,18 @@ const ctopiaRoutes = async (request, env, path) => {
       eventCount: Math.max(0, Math.min(100000, Number(sourceDiagnostics.eventCount) || 0)),
       eventTypes: Array.isArray(sourceDiagnostics.eventTypes) ? sourceDiagnostics.eventTypes.slice(0, 12).map(item => ({ name: String(item?.name || "").slice(0, 40), count: Math.max(0, Math.min(100000, Number(item?.count) || 0)) })) : [],
       lastDialStatus: String(sourceDiagnostics.lastDialStatus || "").slice(0, 24),
+      answerEvent: String(sourceDiagnostics.answerEvent || "").slice(0, 24),
+      newstateUpCount: Math.max(0, Math.min(100000, Number(sourceDiagnostics.newstateUpCount) || 0)),
+      lastNewstateUp: sourceDiagnostics.lastNewstateUp && typeof sourceDiagnostics.lastNewstateUp === "object" ? {
+        phoneMatched: sourceDiagnostics.lastNewstateUp.phoneMatched === true,
+        agentMatch: sourceDiagnostics.lastNewstateUp.agentMatch === true,
+        outboundContext: sourceDiagnostics.lastNewstateUp.outboundContext === true,
+        linkedMatch: sourceDiagnostics.lastNewstateUp.linkedMatch === true,
+        uniqueMatch: sourceDiagnostics.lastNewstateUp.uniqueMatch === true,
+        customerUniqueMatch: sourceDiagnostics.lastNewstateUp.customerUniqueMatch === true,
+        context: String(sourceDiagnostics.lastNewstateUp.context || "").slice(0, 80),
+        destContext: String(sourceDiagnostics.lastNewstateUp.destContext || "").slice(0, 80)
+      } : null,
       lastEvent: sourceDiagnostics.lastEvent && typeof sourceDiagnostics.lastEvent === "object" ? {
         type: String(sourceDiagnostics.lastEvent.type || "").slice(0, 24),
         subEvent: String(sourceDiagnostics.lastEvent.subEvent || "").slice(0, 24),
