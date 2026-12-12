@@ -66,17 +66,14 @@
         const context = [event.Context, event.DestContext].join(' ');
         if (!/macro-dialout-trunk/i.test(context)) return;
         const dialStatus = String(event.DialStatus || '').toUpperCase();
-        const isDialEnd = type === 'dialend';
-        const dialAnswered = isDialEnd && dialStatus === 'ANSWER';
-        const channelAnswered = type === 'newstate' && String(event.ChannelStateDesc || '').toLowerCase() === 'up';
         const extensions = [channelExtension(event.Channel), channelExtension(event.DestChannel)].filter(Boolean);
         if (expected.agentExtension && extensions.length && !extensions.includes(expected.agentExtension)) return;
-        if (isDialEnd && dialStatus && dialStatus !== 'ANSWER') {
+        if (type === 'dialend' && dialStatus && dialStatus !== 'ANSWER') {
             expected.ended = true;
             expected.dialStatus = dialStatus;
             return;
         }
-        if (!dialAnswered && !channelAnswered) return;
+        if (type !== 'newstate' || String(event.ChannelStateDesc || '').toLowerCase() !== 'up') return;
         const rawNumbers = [event.DestExten, event.ConnectedLineNum, event.DestConnectedLineNum, event.CallerIDNum, event.DestCallerIDNum, event.Exten, event.DialString].filter(Boolean);
         const candidates = rawNumbers.flatMap(value => {
             const matches = String(value).match(/\+?\d[\d\s()./-]*\d/g);
