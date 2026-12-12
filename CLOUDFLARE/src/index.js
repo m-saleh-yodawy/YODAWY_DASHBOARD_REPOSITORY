@@ -878,20 +878,40 @@ const ctopiaRoutes = async (request, env, path) => {
     if (!row) return respond(request, env, { success: false, error: "CTOPIA_REQUEST_NOT_FOUND" }, 404);
     const result = JSON.parse(row.result_json || "{}");
     const message = String(body.message || "").slice(0, 300);
+    const sourceDiagnostics = body.diagnostics && typeof body.diagnostics === "object" ? body.diagnostics : null;
+    const diagnostics = sourceDiagnostics ? {
+      eventCount: Math.max(0, Math.min(100000, Number(sourceDiagnostics.eventCount) || 0)),
+      eventTypes: Array.isArray(sourceDiagnostics.eventTypes) ? sourceDiagnostics.eventTypes.slice(0, 12).map(item => ({ name: String(item?.name || "").slice(0, 40), count: Math.max(0, Math.min(100000, Number(item?.count) || 0)) })) : [],
+      lastDialStatus: String(sourceDiagnostics.lastDialStatus || "").slice(0, 24),
+      lastEvent: sourceDiagnostics.lastEvent && typeof sourceDiagnostics.lastEvent === "object" ? {
+        type: String(sourceDiagnostics.lastEvent.type || "").slice(0, 24),
+        subEvent: String(sourceDiagnostics.lastEvent.subEvent || "").slice(0, 24),
+        dialStatus: String(sourceDiagnostics.lastEvent.dialStatus || "").slice(0, 24),
+        channelStateDesc: String(sourceDiagnostics.lastEvent.channelStateDesc || "").slice(0, 24),
+        context: String(sourceDiagnostics.lastEvent.context || "").slice(0, 80),
+        destContext: String(sourceDiagnostics.lastEvent.destContext || "").slice(0, 80),
+        phoneMatched: sourceDiagnostics.lastEvent.phoneMatched === true,
+        agentMatch: sourceDiagnostics.lastEvent.agentMatch === true,
+        outboundContext: sourceDiagnostics.lastEvent.outboundContext === true,
+        linkedMatch: sourceDiagnostics.lastEvent.linkedMatch === true,
+        uniqueMatch: sourceDiagnostics.lastEvent.uniqueMatch === true
+      } : null
+    } : null;
+    const diagnosticFields = diagnostics ? { diagnostics } : {};
     let status = row.status;
     if (body.status === "CONNECTED") {
       if (row.status !== "PROCESSING" || body.autoAnswered !== true || body.customerAnswered !== true) return respond(request, env, { success: false, error: "CTOPIA_CUSTOMER_ANSWER_NOT_CONFIRMED" }, 409);
       status = "SENT";
-      Object.assign(result, { callState: "CONNECTED", message: message || "Customer answered.", phone: String(body.phone || "").replace(/\D/g, "").slice(0, 15), httpStatus: Number(body.httpStatus || 0) || 0, autoAnswered: true, customerAnswered: true, connectedAt: Number(body.connectedAt || now * 1000) });
+      Object.assign(result, { callState: "CONNECTED", message: message || "Customer answered.", phone: String(body.phone || "").replace(/\D/g, "").slice(0, 15), httpStatus: Number(body.httpStatus || 0) || 0, autoAnswered: true, customerAnswered: true, connectedAt: Number(body.connectedAt || now * 1000), ...diagnosticFields });
     } else if (body.status === "ENDED") {
       if (row.status !== "SENT" || !["CONNECTED", "ENDING"].includes(result.callState)) return respond(request, env, { success: false, error: "CTOPIA_CALL_NOT_CONNECTED" }, 409);
       status = "SENT";
-      Object.assign(result, { callState: "ENDED", message: message || "Call ended.", endedAt: Number(body.endedAt || now * 1000) });
+      Object.assign(result, { callState: "ENDED", message: message || "Call ended.", endedAt: Number(body.endedAt || now * 1000), ...diagnosticFields });
     } else if (body.status === "ERROR") {
       if (row.status === "ERROR" && result.callState === "CANCELLED") return respond(request, env, { success: true, requestId, status: row.status, result });
       if (row.status !== "PROCESSING") return respond(request, env, { success: false, error: "CTOPIA_REQUEST_NOT_ACTIVE" }, 409);
       status = "ERROR";
-      Object.assign(result, { callState: "FAILED", message: message || "CTOPIA call failed.", phone: String(body.phone || "").replace(/\D/g, "").slice(0, 15), httpStatus: Number(body.httpStatus || 0) || 0, autoAnswered: body.autoAnswered === true });
+      Object.assign(result, { callState: "FAILED", message: message || "CTOPIA call failed.", phone: String(body.phone || "").replace(/\D/g, "").slice(0, 15), httpStatus: Number(body.httpStatus || 0) || 0, autoAnswered: body.autoAnswered === true, ...diagnosticFields });
     } else {
       return respond(request, env, { success: false, error: "INVALID_CTOPIA_ACK_STATUS" }, 400);
     }
