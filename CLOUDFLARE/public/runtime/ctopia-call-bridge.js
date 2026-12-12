@@ -52,7 +52,7 @@
         }
         const originalReceiveCall = phonePage.ReceiveCall;
         const originalAnswerAudioCall = phonePage.AnswerAudioCall;
-        if (typeof originalReceiveCall !== 'function' || typeof originalAnswerAudioCall !== 'function' || typeof phonePage.Answer_Type_JS !== 'string' || typeof phonePage.countSessions !== 'function' || typeof phonePage.eval !== 'function') return false;
+        if (typeof originalReceiveCall !== 'function' || typeof originalAnswerAudioCall !== 'function' || typeof phonePage.Answer_Type_JS !== 'string' || typeof phonePage.countSessions !== 'function') return false;
         if (originalReceiveCall.__YD_CTOPIA_AUTOANSWER_HOOK__ && originalAnswerAudioCall.__YD_CTOPIA_AUTOANSWER_HOOK__) {
             state.phonePage = phonePage;
             return true;
@@ -123,15 +123,9 @@
     };
     const armAutoAnswer = phone => {
         if (!installAutoAnswerHook()) throw new Error('CTOPIA phone is not initialized. Complete the initial QCC username/password login and wait for SIP registration.');
-        let sipState;
-        try {
-            sipState = state.phonePage.eval('({ connected: !!userAgent && !!userAgent.transport && userAgent.transport.isConnected(), registered: !!userAgent && userAgent.isRegistered(), sessions: countSessions() })');
-        } catch {
-            throw new Error('CTOPIA SIP status cannot be read from the phone frame. Refresh QCC and wait for SIP registration.');
-        }
-        if (!sipState?.connected) throw new Error('CTOPIA WebSocket is not connected. Complete the initial QCC username/password login and wait for Connected to Web Socket.');
-        if (!sipState?.registered) throw new Error('CTOPIA SIP account is not registered. Complete the initial QCC username/password login and wait for Registered.');
-        if (Number(sipState.sessions) > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
+        const sipStatus = state.phonePage.document.getElementById('regStatus')?.textContent.trim() || '';
+        if (!/registered/i.test(sipStatus)) throw new Error('CTOPIA SIP account is not registered. Complete the initial QCC username/password login and wait until the phone status shows Registered.');
+        if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
         const expected = { phone, expiresAt: Date.now() + 12000, matched: false, session: null, answerTriggered: false, established: false };
         state.expectedAgentCall = expected;
         PAGE.clearTimeout(state.expectedCallTimer);
