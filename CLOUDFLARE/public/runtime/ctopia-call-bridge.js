@@ -59,7 +59,12 @@
         }
         const receiveCall = function (session) {
             const expected = state.expectedAgentCall;
-            const caller = normalizePhone(session?.remoteIdentity?.uri?.user || '');
+            let callerId = String(session?.remoteIdentity?.uri?.user || '');
+            const assertedIdentity = session?.incomingInviteRequest?.message?.headers?.["P-Asserted-Identity"]?.[0]?.raw || '';
+            const assertedMatch = String(assertedIdentity).match(/<sip:([^@>]+)@([^;>]+)>/i);
+            const sipDomain = String(session?.remoteIdentity?.uri?.host || '').toLowerCase();
+            if (assertedMatch && assertedMatch[2].toLowerCase() === sipDomain) callerId = assertedMatch[1];
+            const caller = normalizePhone(callerId);
             if (!expected || expected.matched || Date.now() > expected.expiresAt || caller !== expected.phone) return originalReceiveCall.apply(this, arguments);
             expected.matched = true;
             expected.session = session;
@@ -75,7 +80,15 @@
                     return audio;
                 };
                 phonePage.Notification = { permission: 'denied' };
-                return originalReceiveCall.apply(this, arguments);
+                const result = originalReceiveCall.apply(this, arguments);
+                const stateChange = session?.stateChange;
+                if (typeof stateChange?.addListener === 'function') {
+                    stateChange.addListener(nextState => {
+                        if (expected.session === session && String(nextState).toLowerCase() === 'established') expected.established = true;
+                    });
+                }
+                if (String(session?.state || '').toLowerCase() === 'established') expected.established = true;
+                return result;
             } finally {
                 phonePage.Answer_Type_JS = previousAnswerType;
                 phonePage.Audio = NativeAudio;
@@ -100,7 +113,7 @@
         if (!loginDuration || !pauseDuration || loginDuration.innerHTML === '' || pauseDuration.innerHTML !== '') throw new Error('CTOPIA agent must be logged in and not paused before placing a call.');
         if (!installAutoAnswerHook()) throw new Error('CTOPIA SIP phone is not ready. The call was not started.');
         if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
-        const expected = { phone, expiresAt: Date.now() + 12000, matched: false, session: null, answerTriggered: false };
+        const expected = { phone, expiresAt: Date.now() + 12000, matched: false, session: null, answerTriggered: false, established: false };
         state.expectedAgentCall = expected;
         PAGE.clearTimeout(state.expectedCallTimer);
         state.expectedCallTimer = PAGE.setTimeout(() => {
@@ -109,9 +122,9 @@
         return expected;
     };
     const waitForAutoAnswer = async expected => {
-        const deadline = Date.now() + 7000;
+        const deadline = Date.now() + 10000;
         while (Date.now() < deadline) {
-            const established = expected.session?.state === state.phonePage?.SIP?.SessionState?.Established || String(expected.session?.state || '').toLowerCase() === 'established';
+            const established = expected.established || expected.session?.state === state.phonePage?.SIP?.SessionState?.Established || String(expected.session?.state || '').toLowerCase() === 'established';
             if (expected.matched && expected.answerTriggered && established) return true;
             await new Promise(resolve => PAGE.setTimeout(resolve, 100));
         }
@@ -150,7 +163,7 @@
         if (!xhr || typeof xhr.done !== 'function' || typeof xhr.fail !== 'function') throw new Error('Could not capture CTOPIA CTD.php response.');
         try {
             const result = await new Promise((resolve, reject) => {
-                const timer = PAGE.setTimeout(() => reject(new Error('CTOPIA dial request timed out.')), 15000);
+                const timer = PAGE.setTimeout(() => reject(new Error('CTOPIA dial request timed out after 60 seconds.')), 60000);
                 xhr.done((data, textStatus, response) => {
                     PAGE.clearTimeout(timer);
                     const status = Number(response?.status || xhr.status || 0);
@@ -170,7 +183,7 @@
         }
     };
     const acknowledge = async (item, status, message, details = {}) => {
-        await request('/api/ctopia/bridge/ack', { method: 'POST', body: { requestId: item.requestId, status, message, phone: item.phone, httpStatus: details.httpStatus || 0 } });
+        await request('/api/ctopia/bridge/ack', { method: 'POST', body: { requestId: item.requestId, status, message, phone: item.phone, httpStatus: details.httpStatus || 0, autoAnswered: details.autoAnswered === true } });
     };
     const process = async item => {
         if (state.busy) return;
