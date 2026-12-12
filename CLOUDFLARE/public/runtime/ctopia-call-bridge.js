@@ -44,10 +44,51 @@
     const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
     const parseAMIEvent = raw => {
         const event = Object.create(null);
-        for (const line of String(raw || '').split(/\r\n|\n|\r|\\r\\n|\\n/)) {
-            const index = line.indexOf(': ');
-            if (index > 0) event[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 2).trim();
-        }
+        const parseText = value => {
+            for (const line of String(value || '').split(/\r\n|\n|\r|\\r\\n|\\n/)) {
+                const index = line.indexOf(':');
+                if (index > 0) event[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim();
+            }
+        };
+        const visit = value => {
+            if (value === null || value === undefined) return;
+            if (Array.isArray(value)) {
+                value.forEach(visit);
+                return;
+            }
+            if (value instanceof Map) {
+                for (const [key, item] of value.entries()) {
+                    if (item !== null && item !== undefined && typeof item !== 'object') event[String(key).trim().toLowerCase()] = String(item).trim();
+                    else visit(item);
+                }
+                return;
+            }
+            if (typeof value === 'object') {
+                for (const key of Object.getOwnPropertyNames(value)) {
+                    let item;
+                    try { item = value[key]; } catch { continue; }
+                    if (item === null || item === undefined) continue;
+                    const name = String(key).trim().toLowerCase();
+                    if (typeof item === 'object') visit(item);
+                    else event[name] = String(item).trim();
+                }
+                return;
+            }
+            const text = String(value || '').trim();
+            if (!text) return;
+            if (text[0] === '{' || text[0] === '[') {
+                try {
+                    const parsed = JSON.parse(text);
+                    if (parsed && typeof parsed === 'object') {
+                        visit(parsed);
+                        return;
+                    }
+                } catch {}
+            }
+            parseText(text);
+        };
+        visit(raw);
+        if (!event.event) event.event = String(event.eventname || event.name || event.type || '').trim();
         return event;
     };
     const channelExtension = value => {
@@ -77,12 +118,21 @@
             .includes(expected.phone);
         const linkedMatch = [event.linkedid, event.destlinkedid].filter(Boolean).some(id => expected.callLinkedIds.has(String(id)));
         const uniqueMatch = [event.uniqueid, event.destuniqueid].filter(Boolean).some(id => expected.callUniqueIds.has(String(id)));
+        const payloadType = raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw;
+        let payloadKeys = [];
+        try {
+            payloadKeys = raw && typeof raw === 'object' ? (raw instanceof Map ? [...raw.keys()] : Object.getOwnPropertyNames(raw)).slice(0, 16).map(key => String(key).slice(0, 40)) : [];
+        } catch {}
+        const eventFields = Object.keys(event).slice(0, 24);
         const eventKey = type + (subEvent ? ':' + subEvent : '');
         expected.amiEventCount++;
         expected.amiEventTypes[eventKey] = (expected.amiEventTypes[eventKey] || 0) + 1;
         expected.lastAMIEvent = {
             type,
             subEvent,
+            payloadType,
+            payloadKeys,
+            eventFields,
             dialStatus: String(event.dialstatus || '').toUpperCase(),
             channelStateDesc: String(event.channelstatedesc || ''),
             context: String(event.context || '').slice(0, 80),
@@ -134,14 +184,14 @@
     const installAMIEventHook = () => {
         const descriptor = Object.getOwnPropertyDescriptor(PAGE, 'Full_Event');
         if (descriptor?.configurable === false) return false;
-        let lastEvent = String(PAGE.Full_Event || '');
+        let lastEvent = PAGE.Full_Event ?? '';
         Object.defineProperty(PAGE, 'Full_Event', {
             configurable: true,
             enumerable: descriptor?.enumerable ?? true,
             get: () => lastEvent,
             set: value => {
-                lastEvent = String(value || '');
-                handleAMIEvent(lastEvent);
+                lastEvent = value;
+                handleAMIEvent(value);
             }
         });
         state.amiRestore = () => {
