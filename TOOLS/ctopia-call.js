@@ -59,13 +59,16 @@
     };
     const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
     const waitForResult = async requestId => {
-        const deadline = Date.now() + 32000;
+        const deadline = Date.now() + 95000;
         while (Date.now() < deadline && !state.destroyed) {
             const result = await API('/api/ctopia/requests/' + encodeURIComponent(requestId));
-            if (result.status === 'SENT') return result;
+            if (result.status === 'SENT') {
+                if (result.result?.autoAnswered !== true) throw new Error('CTOPIA sent the request without confirming automatic SIP answer.');
+                return result;
+            }
             if (result.status === 'ERROR') throw new Error(result.result?.message || 'CTOPIA rejected the call request.');
             if (result.status === 'EXPIRED') throw new Error('CTOPIA call request expired. Try again.');
-            await wait(500);
+            await wait(1000);
         }
         throw new Error('CTOPIA did not confirm the call request. Check the QCC tab and try again.');
     };
@@ -92,7 +95,7 @@
                 throw error;
             }
             const result = await waitForResult(created.requestId);
-            showToast('CTOPIA accepted the call request: ' + phone, 'success');
+            showToast('CTOPIA automatically answered the agent call: ' + phone, 'success');
         } catch (error) {
             showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
         } finally {
