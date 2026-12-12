@@ -74,6 +74,10 @@
             await API('/api/ctopia/requests/' + encodeURIComponent(active.requestId) + '/cancel', { method: 'POST', body: {} });
         } catch (error) {
             active.cancelSent = false;
+            if (active.connectedAt && active.cancelButton?.isConnected) {
+                active.cancelButton.disabled = false;
+                active.cancelButton.textContent = 'END CALL';
+            }
             if (!state.destroyed) showToast(error?.message || 'Could not cancel the CTOPIA call.', 'error');
         }
     };
@@ -98,6 +102,7 @@
                     active.cancelButton.textContent = 'END CALL';
                     active.cancelButton.title = 'End the active call';
                 } else if (result.status === 'SENT' && phase === 'ENDING') {
+                    active.button.textContent = 'ENDING...';
                     active.cancelButton.textContent = 'ENDING...';
                     active.cancelButton.disabled = true;
                 } else if (result.status === 'SENT' && phase === 'ENDED') {
@@ -141,7 +146,10 @@
         });
         try {
             const deviceId = await getDeviceId();
-            if (active.cancelled) return;
+            if (active.cancelled) {
+                showToast('Call cancelled: ' + phone, 'info');
+                return;
+            }
             let created;
             try {
                 created = await sendRequest(deviceId, phone);
@@ -158,7 +166,7 @@
             if (result === 'ENDED') showToast('Call ended: ' + phone, 'success');
             else if (result === 'CANCELLED') showToast(active.connectedAt ? 'Call ended: ' + phone : 'Call cancelled: ' + phone, 'info');
         } catch (error) {
-            if (!active.cancelled && !state.destroyed) showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
+            if (!state.destroyed) showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
         } finally {
             active.ended = true;
             if (state.activeCall === active) state.activeCall = null;
