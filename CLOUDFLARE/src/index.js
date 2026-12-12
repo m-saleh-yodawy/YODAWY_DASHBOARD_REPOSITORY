@@ -838,6 +838,7 @@ const ctopiaRoutes = async (request, env, path) => {
     const result = { message, phone: String(body.phone || "").replace(/\D/g, "").slice(0, 15), httpStatus: Number(body.httpStatus || 0) || 0, autoAnswered: body.autoAnswered === true };
     const updated = await env.DB.prepare("UPDATE ctopia_call_requests SET status = ?, result_json = ?, updated_at = ? WHERE request_id = ? AND device_id = ? AND status = 'PROCESSING' AND expires_at > ?").bind(status, JSON.stringify(result), now, requestId, device.device_id, now).run();
     if (!updated.meta?.changes) return respond(request, env, { success: false, error: "CTOPIA_REQUEST_NOT_ACTIVE" }, 404);
+    await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ? AND status = 'PAIRED'").bind(now, device.device_id).run();
     return respond(request, env, { success: true, requestId, status });
   }
   return respond(request, env, { success: false, error: "NOT_FOUND" }, 404);
