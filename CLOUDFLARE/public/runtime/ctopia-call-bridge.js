@@ -127,7 +127,7 @@
         const context = [event.context, event.destcontext].join(' ');
         const extensions = [channelExtension(event.channel), channelExtension(event.destchannel), channelExtension(event.destination)].filter(Boolean);
         const agentMatch = Boolean(expected.agentExtension && extensions.includes(expected.agentExtension));
-        const outboundContext = /macro-dialout-trunk|macro-dial-one/i.test(context);
+        const outboundContext = /macro-dialout-trunk|macro-dial-one|from-trunk/i.test(context);
         const rememberIds = () => {
             for (const id of [event.linkedid, event.destlinkedid].filter(Boolean)) expected.callLinkedIds.add(String(id));
             for (const id of [event.uniqueid, event.destuniqueid].filter(Boolean)) expected.callUniqueIds.add(String(id));
@@ -194,7 +194,7 @@
         }
         if (expected.ended || expected.customerAnswered) return;
         if (isDialBegin) {
-            if (phoneMatched) {
+            if (outboundContext && phoneMatched) {
                 rememberIds();
                 if (event.destuniqueid) expected.customerUniqueIds.add(String(event.destuniqueid));
             }
@@ -203,7 +203,7 @@
         if (!isDialEnd) return;
         const status = String(event.dialstatus || '').toUpperCase();
         if (status) expected.lastDialStatus = status;
-        const customerLegMatch = !agentMatch && (phoneMatched || customerUniqueMatch);
+        const customerLegMatch = outboundContext && !agentMatch && customerUniqueMatch;
         expected.lastAMIEvent.customerLegMatch = customerLegMatch;
         if (status !== 'ANSWER' || !customerLegMatch) return;
         rememberIds();
@@ -212,6 +212,15 @@
         expected.linkedId = String(event.linkedid || event.destlinkedid || '');
         expected.uniqueId = String(event.uniqueid || event.destuniqueid || '');
         expected.answerEvent = type === 'dial' ? 'dial:end' : 'dialend';
+        expected.answerEventDetails = {
+            context: String(event.context || '').slice(0, 80),
+            destContext: String(event.destcontext || '').slice(0, 80),
+            phoneMatched,
+            outboundContext,
+            agentMatch,
+            customerUniqueMatch,
+            dialStatus: status
+        };
     };
     const installAMIEventHook = () => {
         const descriptor = Object.getOwnPropertyDescriptor(PAGE, 'Full_Event');
@@ -470,7 +479,7 @@
         await waitForAutoAnswer(item, expected);
         return { ...result, autoAnswered: true, expected };
     };
-    const getAMIDiagnostics = expected => expected ? { eventCount: expected.amiEventCount || 0, eventTypes: Object.entries(expected.amiEventTypes || {}).slice(0, 12).map(([name, count]) => ({ name, count })), lastDialStatus: expected.lastDialStatus || '', answerEvent: expected.answerEvent || '', newstateUpCount: expected.newstateUpCount || 0, lastNewstateUp: expected.lastNewstateUp || null, lastEvent: expected.lastAMIEvent || null } : null;
+    const getAMIDiagnostics = expected => expected ? { eventCount: expected.amiEventCount || 0, eventTypes: Object.entries(expected.amiEventTypes || {}).slice(0, 16).map(([name, count]) => ({ name, count })), lastDialStatus: expected.lastDialStatus || '', answerEvent: expected.answerEvent || '', answerEventDetails: expected.answerEventDetails || null, newstateUpCount: expected.newstateUpCount || 0, lastNewstateUp: expected.lastNewstateUp || null, lastEvent: expected.lastAMIEvent || null } : null;
     const acknowledge = async (item, status, message, details = {}) => {
         const diagnostics = details.diagnostics || getAMIDiagnostics(details.expected);
         await request('/api/ctopia/bridge/ack', { method: 'POST', body: { requestId: item.requestId, status, message, phone: item.phone, httpStatus: details.httpStatus || 0, autoAnswered: details.autoAnswered === true, customerAnswered: details.customerAnswered === true, connectedAt: details.connectedAt || 0, endedAt: details.endedAt || 0, ...(diagnostics ? { diagnostics } : {}) } });
