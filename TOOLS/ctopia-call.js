@@ -16,7 +16,7 @@
     const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), toast: null, toastTimer: 0 };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
-    style.textContent = '[data-yd-ctopia-call]{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;margin-inline-start:7px!important;padding:2px 9px!important;border:0!important;border-radius:4px!important;background:#875A7B!important;color:#fff!important;font:600 12px/1.3 Arial,sans-serif!important;cursor:pointer!important;vertical-align:middle!important;white-space:nowrap!important}[data-yd-ctopia-call]:hover{background:#68465f!important}[data-yd-ctopia-call]:disabled{opacity:.55!important;cursor:wait!important}#yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:8px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}#yd-ctopia-call-toast[data-type=error]{background:#842029}#yd-ctopia-call-toast[data-type=success]{background:#276749}';
+    style.textContent = '[data-yd-ctopia-call]{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;margin-inline-start:7px!important;padding:2px 9px!important;border:0!important;border-radius:4px!important;background:#875A7B!important;color:#fff!important;font:600 12px/1.3 Arial,sans-serif!important;cursor:pointer!important;vertical-align:middle!important;white-space:nowrap!important}[data-yd-ctopia-call]:hover{background:#68465f!important}[data-yd-ctopia-call]:disabled{opacity:.75!important;cursor:default!important}[data-yd-ctopia-cancel]{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;margin-inline-start:5px!important;padding:2px 9px!important;border:0!important;border-radius:4px!important;background:#dc3545!important;color:#fff!important;font:600 12px/1.3 Arial,sans-serif!important;cursor:pointer!important;vertical-align:middle!important;white-space:nowrap!important}[data-yd-ctopia-cancel]:hover{background:#b02a37!important}[data-yd-ctopia-cancel]:disabled{opacity:.55!important;cursor:wait!important}#yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:8px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}#yd-ctopia-call-toast[data-type=error]{background:#842029}#yd-ctopia-call-toast[data-type=success]{background:#276749}';
     (PAGE.document.head || PAGE.document.documentElement).append(style);
     const normalizePhone = value => {
         let number = String(value || '').trim().replace(/[^\d+]/g, '');
@@ -58,19 +58,58 @@
         }
     };
     const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
-    const waitForResult = async requestId => {
-        const deadline = Date.now() + 95000;
-        while (Date.now() < deadline && !state.destroyed) {
-            const result = await API('/api/ctopia/requests/' + encodeURIComponent(requestId));
-            if (result.status === 'SENT') {
-                if (result.result?.autoAnswered !== true) throw new Error('CTOPIA sent the request without confirming automatic SIP answer.');
-                return result;
-            }
-            if (result.status === 'ERROR') throw new Error(result.result?.message || 'CTOPIA rejected the call request.');
-            if (result.status === 'EXPIRED') throw new Error('CTOPIA call request expired. Try again.');
-            await wait(1000);
+    const formatDuration = start => {
+        const total = Math.max(0, Math.floor((Date.now() - start) / 1000));
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const seconds = total % 60;
+        return hours ? [hours, minutes, seconds].map((value, index) => index ? String(value).padStart(2, '0') : String(value)).join(':') : String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    };
+    const cancelRequest = async active => {
+        if (!active || active.cancelSent || active.ended) return;
+        active.cancelled = true;
+        if (!active.requestId) return;
+        active.cancelSent = true;
+        try {
+            await API('/api/ctopia/requests/' + encodeURIComponent(active.requestId) + '/cancel', { method: 'POST', body: {} });
+        } catch (error) {
+            active.cancelSent = false;
+            if (!state.destroyed) showToast(error?.message || 'Could not cancel the CTOPIA call.', 'error');
         }
-        throw new Error('CTOPIA did not confirm the call request. Check the QCC tab and try again.');
+    };
+    const waitForCallState = async active => {
+        const deadline = Date.now() + 190000;
+        while (!state.destroyed && state.activeCall === active && Date.now() < deadline) {
+            if (active.cancelled && !active.cancelSent && active.requestId) await cancelRequest(active);
+            if (active.requestId) {
+                const result = await API('/api/ctopia/requests/' + encodeURIComponent(active.requestId));
+                const phase = String(result.result?.callState || '');
+                if (result.status === 'ERROR' && phase === 'CANCELLED') {
+                    active.cancelled = true;
+                    return 'CANCELLED';
+                }
+                if (result.status === 'ERROR') throw new Error(result.result?.message || 'CTOPIA call failed.');
+                if (result.status === 'EXPIRED') throw new Error(result.result?.message || 'CTOPIA call request expired.');
+                if (result.status === 'SENT' && phase === 'CONNECTED') {
+                    if (!active.connectedAt) active.connectedAt = Number(result.result?.connectedAt || Date.now());
+                    active.button.textContent = formatDuration(active.connectedAt);
+                    active.button.title = 'Connected call duration';
+                    active.button.disabled = true;
+                    active.cancelButton.textContent = 'END CALL';
+                    active.cancelButton.title = 'End the active call';
+                } else if (result.status === 'SENT' && phase === 'ENDING') {
+                    active.cancelButton.textContent = 'ENDING...';
+                    active.cancelButton.disabled = true;
+                } else if (result.status === 'SENT' && phase === 'ENDED') {
+                    return 'ENDED';
+                }
+            }
+            if (active.cancelled && !active.requestId) return 'CANCELLED';
+            await wait(active.connectedAt ? 500 : 650);
+        }
+        if (state.destroyed) return 'STOPPED';
+        if (active.cancelled) return 'CANCELLED';
+        throw new Error('CTOPIA did not complete the call within the allowed time.');
     };
     const call = async (node, button) => {
         if (state.busy || state.destroyed) return;
@@ -79,11 +118,30 @@
             showToast('Invalid phone number.', 'error');
             return;
         }
+        const cancelButton = PAGE.document.createElement('button');
+        cancelButton.type = 'button';
+        cancelButton.textContent = 'CANCEL';
+        cancelButton.title = 'Cancel outgoing call';
+        cancelButton.setAttribute('data-yd-ctopia-cancel', '');
+        const active = { phone, requestId: '', button, cancelButton, connectedAt: 0, cancelled: false, cancelSent: false, ended: false };
+        state.activeCall = active;
         state.busy = true;
         button.disabled = true;
-        button.textContent = '...';
+        button.textContent = 'CALLING...';
+        button.title = 'Waiting for the customer to answer';
+        button.insertAdjacentElement('afterend', cancelButton);
+        cancelButton.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (active.connectedAt) {
+                cancelButton.disabled = true;
+                cancelButton.textContent = 'ENDING...';
+            }
+            void cancelRequest(active);
+        });
         try {
             const deviceId = await getDeviceId();
+            if (active.cancelled) return;
             let created;
             try {
                 created = await sendRequest(deviceId, phone);
@@ -94,15 +152,22 @@
                 }
                 throw error;
             }
-            const result = await waitForResult(created.requestId);
-            showToast('CTOPIA automatically answered the agent call: ' + phone, 'success');
+            active.requestId = created.requestId;
+            if (active.cancelled) await cancelRequest(active);
+            const result = await waitForCallState(active);
+            if (result === 'ENDED') showToast('Call ended: ' + phone, 'success');
+            else if (result === 'CANCELLED') showToast(active.connectedAt ? 'Call ended: ' + phone : 'Call cancelled: ' + phone, 'info');
         } catch (error) {
-            showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
+            if (!active.cancelled && !state.destroyed) showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
         } finally {
+            active.ended = true;
+            if (state.activeCall === active) state.activeCall = null;
             state.busy = false;
+            cancelButton.remove();
             if (!state.destroyed && button.isConnected) {
                 button.disabled = false;
                 button.textContent = 'CALL';
+                button.title = 'Call via CTOPIA QCC';
             }
         }
     };
@@ -149,6 +214,7 @@
             state.observer?.disconnect();
             PAGE.clearTimeout(state.toastTimer);
             PAGE.clearTimeout(state.connectTimer);
+            if (state.activeCall && !state.activeCall.ended) void cancelRequest(state.activeCall);
             for (const button of state.buttons.values()) button.remove();
             state.buttons.clear();
             state.toast?.remove();
