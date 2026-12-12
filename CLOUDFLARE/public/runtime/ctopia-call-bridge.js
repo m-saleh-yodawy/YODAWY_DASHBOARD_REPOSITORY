@@ -346,6 +346,8 @@
         let connectedAt = 0;
         try {
             if (!phone) throw new Error('Invalid phone number.');
+            const initialControl = await readCallControl(item);
+            if (cancellationState(initialControl) || initialControl.status === 'EXPIRED' || initialControl.status === 'ERROR') throw new Error('CTOPIA_CALL_CANCELLED');
             show('CTOPIA is calling ' + phone + ' · Waiting for customer answer...', 'info');
             dialResult = await dial(phone, item);
             expected = dialResult.expected;
@@ -368,30 +370,11 @@
                 show('CTOPIA CALL FAILED · ' + message, 'error');
             }
         } finally {
-            if (state.expectedAgentCall === expected) state.expectedAgentCall = null;
+            const activeExpected = expected || state.expectedAgentCall;
+            if (activeExpected?.cancelled && activeExpected.session) await terminateSession(activeExpected.session).catch(() => {});
+            if (state.expectedAgentCall === activeExpected) state.expectedAgentCall = null;
             PAGE.clearTimeout(state.expectedCallTimer);
             state.activeItem = null;
-            state.busy = false;
-        }
-    };
-    const acknowledge = async (item, status, message, details = {}) => {
-        await request('/api/ctopia/bridge/ack', { method: 'POST', body: { requestId: item.requestId, status, message, phone: item.phone, httpStatus: details.httpStatus || 0, autoAnswered: details.autoAnswered === true } });
-    };
-    const process = async item => {
-        if (state.busy) return;
-        state.busy = true;
-        const phone = normalizePhone(item.phone);
-        try {
-            if (!phone) throw new Error('Invalid phone number.');
-            show('CTOPIA is sending ' + phone + '...', 'info');
-            const result = await dial(phone);
-            await acknowledge(item, 'SENT', 'CTOPIA accepted the dial request.', result);
-            show('YODAWY DEVELOPMENT · CTOPIA connected · ' + phone, 'success');
-        } catch (error) {
-            const message = String(error?.message || error || 'CTOPIA call failed.');
-            try { await acknowledge(item, 'ERROR', message); } catch {}
-            show('CTOPIA CALL FAILED · ' + message, 'error');
-        } finally {
             state.busy = false;
         }
     };
