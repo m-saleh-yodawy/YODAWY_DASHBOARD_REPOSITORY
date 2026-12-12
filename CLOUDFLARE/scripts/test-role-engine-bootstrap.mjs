@@ -21,8 +21,8 @@ for (const [name, source] of [["cloud", cloud], ["bookmark", bookmark]]) {
   assert.match(source, /ROLE_ENGINE_NOT_REGISTERED/);
   assert.match(source, /ROLE_ENGINE_INIT_MISSING/);
   assert.match(source, /ROLE_ENGINE_INIT_FAILED/);
-  assert.match(source, /typeof engine\\.initialize === 'function'/);
-  assert.match(source, /typeof YODAWY\\.init !== 'function'/);
+  assert.match(source, /typeof engine\.initialize === 'function'/);
+  assert.match(source, /typeof YODAWY\.init !== 'function'/);
 }
 
 assert.match(cloud, /__YD_CLOUD_BOOTSTRAP_PROMISE__/);
@@ -33,10 +33,10 @@ for (const [name, source, globalName, contextName] of [
   ["ADMIN", admin, "YODAWY_ADMIN_ENGINE", "adminEngine"],
   ["SUPER_ADMIN", superAdmin, "YODAWY_SUPER_ADMIN_ENGINE", "superAdminEngine"]
 ]) {
-  assert.doesNotMatch(source, new RegExp("if\\\\s*\\\\(global\\\\." + globalName + "\\\\)\\\\s*return"));
-  assert.match(source, new RegExp("global\\\\." + globalName + "\\\\s*=\\\\s*API"));
-  assert.match(source, new RegExp("YODAWY\\\\." + contextName + "\\\\s*=\\\\s*API"));
-  assert.match(source, /YODAWY\\.init = async \\(\\)/);
+  assert.doesNotMatch(source, new RegExp("if\\s*\\(global\\." + globalName + "\\)\\s*return"));
+  assert.match(source, new RegExp("global\\." + globalName + "\\s*=\\s*API"));
+  assert.match(source, new RegExp("YODAWY\\." + contextName + "\\s*=\\s*API"));
+  assert.match(source, /YODAWY\.init = async \(\)/);
   assert.match(source, /return true;/);
 }
 
@@ -52,4 +52,4 @@ for (const code of [
   assert.ok(messages[code]?.message, "Missing error message: " + code);
 }
 
-process.stdout.write("Role engine bootstrap checks passed.\\n");
+process.stdout.write("Role engine bootstrap checks passed.\n");
