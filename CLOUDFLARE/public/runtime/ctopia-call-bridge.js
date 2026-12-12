@@ -65,11 +65,18 @@
         if (expected.ended || expected.customerAnswered) return;
         const context = [event.Context, event.DestContext].join(' ');
         if (!/macro-dialout-trunk/i.test(context)) return;
-        const dialAnswered = type === 'dialend' && String(event.DialStatus || '').toUpperCase() === 'ANSWER';
+        const dialStatus = String(event.DialStatus || '').toUpperCase();
+        const isDialEnd = type === 'dialend';
+        const dialAnswered = isDialEnd && dialStatus === 'ANSWER';
         const channelAnswered = type === 'newstate' && String(event.ChannelStateDesc || '').toLowerCase() === 'up';
-        if (!dialAnswered && !channelAnswered) return;
         const extensions = [channelExtension(event.Channel), channelExtension(event.DestChannel)].filter(Boolean);
         if (expected.agentExtension && extensions.length && !extensions.includes(expected.agentExtension)) return;
+        if (isDialEnd && dialStatus && dialStatus !== 'ANSWER') {
+            expected.ended = true;
+            expected.dialStatus = dialStatus;
+            return;
+        }
+        if (!dialAnswered && !channelAnswered) return;
         const rawNumbers = [event.DestExten, event.ConnectedLineNum, event.DestConnectedLineNum, event.CallerIDNum, event.DestCallerIDNum, event.Exten, event.DialString].filter(Boolean);
         const candidates = rawNumbers.flatMap(value => {
             const matches = String(value).match(/\+?\d[\d\s()./-]*\d/g);
@@ -205,6 +212,7 @@
         return true;
     };
     const armAutoAnswer = phone => {
+        if (typeof state.amiRestore !== 'function') throw new Error('CTOPIA customer-answer event stream is unavailable. Refresh the QCC tab before placing an outbound call.');
         if (!installAutoAnswerHook()) throw new Error('CTOPIA phone is not initialized. Complete the initial QCC username/password login and wait for SIP registration.');
         const sipStatus = state.phonePage.document.getElementById('regStatus')?.textContent.trim() || '';
         if (!/registered/i.test(sipStatus)) throw new Error('CTOPIA SIP account is not registered. Complete the initial QCC username/password login and wait until the phone status shows Registered.');
