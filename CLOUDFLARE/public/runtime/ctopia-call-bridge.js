@@ -58,6 +58,10 @@
         if (!expected || expected.cancelled || expected.ended || expected.customerAnswered) return;
         const event = parseAMIEvent(raw);
         const type = String(event.Event || '').toLowerCase();
+        if (type === 'hangup' && expected.linkedId && String(event.Linkedid || '') === expected.linkedId) {
+            expected.ended = true;
+            return;
+        }
         const context = [event.Context, event.DestContext].join(' ');
         if (!/macro-dialout-trunk/i.test(context)) return;
         const dialAnswered = type === 'dialend' && String(event.DialStatus || '').toUpperCase() === 'ANSWER';
@@ -408,11 +412,14 @@
             if (!state.stopped) state.timer = PAGE.setTimeout(poll, state.busy ? 350 : 900);
         }
     };
+    installAMIEventHook();
     PAGE.addEventListener('pagehide', () => {
         state.stopped = true;
         PAGE.clearTimeout(state.timer);
         PAGE.clearTimeout(state.expectedCallTimer);
+        if (state.expectedAgentCall?.session) void terminateSession(state.expectedAgentCall.session).catch(() => {});
         state.expectedAgentCall = null;
+        state.amiRestore?.();
         banner.remove();
     }, { once: true });
     show('YODAWY DEVELOPMENT · Connecting CTOPIA QCC · Automatic pairing enabled...', 'info');
