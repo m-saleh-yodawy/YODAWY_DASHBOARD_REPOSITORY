@@ -70,7 +70,7 @@
         const phoneMatched = [event.DestExten, event.ConnectedLineNum, event.DestConnectedLineNum, event.CallerIDNum, event.DestCallerIDNum, event.Exten, event.DialString]
             .filter(Boolean)
             .flatMap(value => {
-                const matches = String(value).match(/\\+?\\d[\\d\\s()./-]*\\d/g);
+                const matches = String(value).match(/\+?\d[\d\s()./-]*\d/g);
                 return (matches?.length ? matches : [value]).map(normalizePhone);
             })
             .includes(expected.phone);
@@ -90,11 +90,7 @@
             if (!outboundContext && !agentMatch) return;
             const status = String(event.DialStatus || '').toUpperCase();
             if (status !== 'ANSWER') {
-                if (status) {
-                    rememberIds();
-                    expected.ended = true;
-                    expected.dialStatus = status;
-                }
+                if (status) expected.lastDialStatus = status;
                 return;
             }
             rememberIds();
