@@ -247,6 +247,10 @@
             await session.bye();
             return;
         }
+        if (typeof session.cancel === 'function') {
+            await session.cancel();
+            return;
+        }
         if (typeof session.reject === 'function') {
             await session.reject();
             return;
@@ -347,13 +351,26 @@
         state.phonePage = phonePage;
         return true;
     };
-    const armAutoAnswer = phone => {
-        if (typeof state.amiRestore !== 'function') throw new Error('CTOPIA customer-answer event stream is unavailable. Refresh the QCC tab before placing an outbound call.');
-        if (!installAutoAnswerHook()) throw new Error('CTOPIA phone is not initialized. Complete the initial QCC username/password login and wait for SIP registration.');
-        const sipStatus = state.phonePage.document.getElementById('regStatus')?.textContent.trim() || '';
-        if (!/registered/i.test(sipStatus)) throw new Error('CTOPIA SIP account is not registered. Complete the initial QCC username/password login and wait until the phone status shows Registered.');
-        if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
-        const expected = { phone, expiresAt: Date.now() + 180000, matched: false, session: null, answerTriggered: false, established: false, customerAnswered: false, connectedAt: 0, ended: false, cancelled: false, callLinkedIds: new Set(), callUniqueIds: new Set(), customerUniqueIds: new Set(), newstateUpCount: 0, lastNewstateUp: null, amiEventCount: 0, amiEventTypes: Object.create(null), lastAMIEvent: null };
+    const getNativePhonePage = () => {
+        const frame = PAGE.document.getElementById('Phone_Frame');
+        let phonePage;
+        try {
+            phonePage = frame?.contentWindow;
+            if (!phonePage || phonePage.location.origin !== PAGE.location.origin) return null;
+        } catch {
+            return null;
+        }
+        if (typeof phonePage.DialByLine !== 'function' || typeof phonePage.countSessions !== 'function' || !Array.isArray(phonePage.Lines)) return null;
+        return phonePage;
+    };
+    const armNativeCall = phone => {
+        const phonePage = getNativePhonePage();
+        if (!phonePage) throw new Error('The native QCC WebRTC phone is unavailable. Keep the QCC phone iframe open and signed in.');
+        const sipStatus = phonePage.document.getElementById('regStatus')?.textContent.trim() || '';
+        if (!/registered/i.test(sipStatus)) throw new Error('CTOPIA SIP account is not registered. Wait until the native QCC phone shows Registered.');
+        if (phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
+        const expected = { phone, expiresAt: Date.now() + 180000, phonePage, line: null, session: null, startedAt: Date.now(), customerAnswered: false, connectedAt: 0, ended: false, endedAt: 0, cancelled: false, answerEvent: '', sipCallId: '' };
+        state.phonePage = phonePage;
         state.expectedAgentCall = expected;
         PAGE.clearTimeout(state.expectedCallTimer);
         state.expectedCallTimer = PAGE.setTimeout(() => {
@@ -402,21 +419,6 @@
         if (outcome?.error) throw outcome.error;
         return outcome;
     };
-    const waitForAutoAnswer = async (item, expected) => {
-        const deadline = Date.now() + 10000;
-        let lastCheck = 0;
-        while (Date.now() < deadline) {
-            if (expected.matched && expected.answerTriggered && expected.established) return true;
-            if (Date.now() - lastCheck >= 350) {
-                await waitForControlState(item, expected);
-                lastCheck = Date.now();
-            }
-            await wait(100);
-        }
-        if (!expected.matched) throw new Error('CTOPIA accepted the request, but the matching SIP call did not reach the QCC phone.');
-        if (!expected.answerTriggered) throw new Error('QCC received the matching SIP call, but its automatic answer conditions were not met.');
-        throw new Error('QCC automatic answer did not establish the SIP session. Check the microphone and phone state.');
-    };
     const waitForCustomerAnswer = async (item, expected) => {
         const deadline = Date.now() + 180000;
         let lastCheck = 0;
@@ -447,37 +449,52 @@
         }
     };
     const dial = async (phone, item) => {
-        const input = PAGE.document.getElementById('Dial_Number');
-        const dialFunction = PAGE.Dial_Number_From_QCC;
-        const jquery = PAGE.jQuery || PAGE.$;
-        if (!input || typeof dialFunction !== 'function' || !jquery || typeof jquery.get !== 'function') throw new Error('The native CTOPIA dial control is unavailable. Keep the QCC page open and signed in.');
-        const expected = armAutoAnswer(phone);
-        let xhr = null;
-        const originalGet = jquery.get;
-        jquery.get = function (url) {
-            const result = originalGet.apply(this, arguments);
-            try {
-                const target = new PAGE.URL(String(url), PAGE.location.href);
-                if (target.origin === PAGE.location.origin && target.pathname.toLowerCase().endsWith('/ctd.php')) xhr = result;
-            } catch {}
-            return result;
-        };
+        const expected = armNativeCall(phone);
         try {
-            input.value = phone;
-            input.dispatchEvent(new PAGE.Event('input', { bubbles: true }));
-            input.dispatchEvent(new PAGE.Event('change', { bubbles: true }));
-            dialFunction.call(PAGE);
+            const phonePage = expected.phonePage;
+            const existingLines = new Set(phonePage.Lines.map(line => String(line.LineNumber)));
+            phonePage.DialByLine('audio', undefined, phone);
+            const line = [...phonePage.Lines].reverse().find(candidate =>
+                !existingLines.has(String(candidate.LineNumber)) &&
+                candidate.SipSession &&
+                normalizePhone(candidate.SipSession.data?.dst || candidate.DisplayNumber) === phone
+            );
+            if (!line?.SipSession) throw new Error('The native QCC dialer did not create an outbound SIP session.');
+            expected.line = line;
+            expected.session = line.SipSession;
+            expected.sipCallId = String(line.SipSession.request?.callId || line.SipSession.request?.message?.callId || '');
+            const stateChange = line.SipSession.stateChange;
+            if (typeof stateChange?.addListener !== 'function') throw new Error('The native QCC SIP session does not expose call-state events.');
+            stateChange.addListener(nextState => {
+                if (expected.session !== line.SipSession) return;
+                const currentState = String(nextState).toLowerCase();
+                if (currentState === 'established') {
+                    if (!expected.customerAnswered) {
+                        expected.customerAnswered = true;
+                        expected.connectedAt = Date.now();
+                        expected.answerEvent = 'sip-established';
+                    }
+                }
+                if (currentState === 'terminated') {
+                    expected.ended = true;
+                    expected.endedAt = Date.now();
+                }
+            });
+            const currentState = String(line.SipSession.state || '').toLowerCase();
+            if (currentState === 'established') {
+                expected.customerAnswered = true;
+                expected.connectedAt = Date.now();
+                expected.answerEvent = 'sip-established';
+            } else if (currentState === 'terminated') {
+                expected.ended = true;
+                expected.endedAt = Date.now();
+            }
+            return { httpStatus: 0, response: 'Native QCC SIP.js INVITE started.', autoAnswered: false, expected };
         } catch (error) {
             if (state.expectedAgentCall === expected) state.expectedAgentCall = null;
             PAGE.clearTimeout(state.expectedCallTimer);
             throw error;
-        } finally {
-            jquery.get = originalGet;
         }
-        if (!xhr || typeof xhr.done !== 'function' || typeof xhr.fail !== 'function') throw new Error('Could not capture CTOPIA CTD.php response.');
-        const result = await waitForDialResponse(xhr, item, expected);
-        await waitForAutoAnswer(item, expected);
-        return { ...result, autoAnswered: true, expected };
     };
     const getAMIDiagnostics = expected => expected ? { eventCount: expected.amiEventCount || 0, eventTypes: Object.entries(expected.amiEventTypes || {}).slice(0, 16).map(([name, count]) => ({ name, count })), lastDialStatus: expected.lastDialStatus || '', answerEvent: expected.answerEvent || '', answerEventDetails: expected.answerEventDetails || null, newstateUpCount: expected.newstateUpCount || 0, lastNewstateUp: expected.lastNewstateUp || null, lastEvent: expected.lastAMIEvent || null } : null;
     const acknowledge = async (item, status, message, details = {}) => {
@@ -500,14 +517,14 @@
             dialResult = await dial(phone, item);
             expected = dialResult.expected;
             connectedAt = await waitForCustomerAnswer(item, expected);
-            await acknowledge(item, 'CONNECTED', 'Customer answered.', { ...dialResult, customerAnswered: true, connectedAt });
+            await acknowledge(item, 'CONNECTED', 'Customer answered.', { ...dialResult, autoAnswered: false, customerAnswered: true, connectedAt, diagnostics: { answerEvent: expected.answerEvent, sipCallId: expected.sipCallId, callStartedAt: expected.startedAt } });
             show('CTOPIA · Customer connected · ' + phone, 'success');
             const endState = await waitForCallEnd(item, expected);
             if (endState === 'CANCELLED') {
                 show('CTOPIA · Call ended by user · ' + phone, 'info');
                 return;
             }
-            await acknowledge(item, 'ENDED', 'Call ended.', { autoAnswered: true, customerAnswered: true, connectedAt, endedAt: Date.now() });
+            await acknowledge(item, 'ENDED', 'Call ended.', { autoAnswered: false, customerAnswered: true, connectedAt, endedAt: expected.endedAt || Date.now(), diagnostics: { answerEvent: expected.answerEvent, sipCallId: expected.sipCallId, callStartedAt: expected.startedAt } });
             show('CTOPIA · Call ended · ' + phone, 'success');
         } catch (error) {
             const message = String(error?.message || error || 'CTOPIA call failed.');
@@ -515,9 +532,9 @@
             else {
                 if (expected?.customerAnswered) {
                     await terminateSession(expected.session).catch(() => {});
-                    try { await acknowledge(item, 'ENDED', 'Call ended after a call-control error.', { autoAnswered: true, customerAnswered: true, connectedAt, endedAt: Date.now() }); } catch {}
+                    try { await acknowledge(item, 'ENDED', 'Call ended after a call-control error.', { autoAnswered: false, customerAnswered: true, connectedAt, endedAt: expected.endedAt || Date.now(), diagnostics: { answerEvent: expected.answerEvent, sipCallId: expected.sipCallId, callStartedAt: expected.startedAt } }); } catch {}
                 } else {
-                    try { await acknowledge(item, 'ERROR', message, { phone: item.phone, httpStatus: dialResult?.httpStatus || 0, autoAnswered: Boolean(expected?.established), diagnostics: getAMIDiagnostics(expected || state.expectedAgentCall) }); } catch {}
+                    try { await acknowledge(item, 'ERROR', message, { phone: item.phone, httpStatus: dialResult?.httpStatus || 0, autoAnswered: false, diagnostics: expected ? { answerEvent: expected.answerEvent, sipCallId: expected.sipCallId, callStartedAt: expected.startedAt, callEndedAt: expected.endedAt } : null }); } catch {}
                 }
                 show('CTOPIA CALL FAILED · ' + message, 'error');
             }
@@ -547,7 +564,7 @@
             if (!state.stopped) state.timer = PAGE.setTimeout(poll, state.busy ? 350 : 900);
         }
     };
-    installAMIEventHook();
+
     PAGE.addEventListener('pagehide', () => {
         state.stopped = true;
         PAGE.clearTimeout(state.timer);
