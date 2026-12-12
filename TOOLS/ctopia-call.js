@@ -40,9 +40,7 @@
     };
     const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
     const pairDevice = async () => {
-        const code = PAGE.prompt('Enter the 10-digit pairing code displayed in the CTOPIA QCC tab.');
-        if (!code) throw new Error('CTOPIA pairing was cancelled.');
-        const result = await API('/api/ctopia/device/pair', { method: 'POST', body: { pairingCode: code.trim() } });
+        const result = await API('/api/ctopia/device/auto-pair', { method: 'POST', body: {} });
         PAGE.localStorage.setItem(DEVICE_KEY, result.deviceId);
         return result.deviceId;
     };
