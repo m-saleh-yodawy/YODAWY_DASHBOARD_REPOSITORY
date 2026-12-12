@@ -758,17 +758,35 @@ const ctopiaRoutes = async (request, env, path) => {
     const active = await env.DB.prepare("SELECT COUNT(*) AS total FROM ctopia_devices WHERE status = 'PAIRING' AND expires_at > ?").bind(now).first();
     if (Number(active?.total || 0) >= 100) return respond(request, env, { success: false, error: "PAIRING_CAPACITY_REACHED" }, 429);
     const deviceId = "CT-" + randomToken().slice(0, 24).toUpperCase();
-    const pairingCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000000000).padStart(10, "0");
     const deviceToken = randomToken();
-    await env.DB.prepare("INSERT INTO ctopia_devices (device_id, pairing_code_hash, device_token_hash, status, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, 'PAIRING', ?, ?, ?)").bind(deviceId, await digest(pairingCode), await digest(deviceToken), now, now + 600, now).run();
+    await env.DB.prepare("INSERT INTO ctopia_devices (device_id, pairing_code_hash, device_token_hash, status, created_at, expires_at, last_seen_at) VALUES (?, NULL, ?, 'PAIRING', ?, ?, ?)").bind(deviceId, await digest(deviceToken), now, now + 600, now).run();
     await env.DB.prepare("DELETE FROM ctopia_devices WHERE status = 'PAIRING' AND expires_at <= ?").bind(now).run();
-    return respond(request, env, { success: true, deviceId, pairingCode, deviceToken, expiresAt: (now + 600) * 1000 });
+    return respond(request, env, { success: true, deviceId, deviceToken, expiresAt: (now + 600) * 1000 });
   }
   if (path === "/api/ctopia/device/status" && request.method === "GET") {
     const device = await deviceFromRequest();
     if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_INVALID_OR_EXPIRED" }, 401);
     await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
     return respond(request, env, { success: true, deviceId: device.device_id, paired: device.status === "PAIRED", online: true });
+  }
+  if (path === "/api/ctopia/device/auto-pair" && request.method === "POST") {
+    if (!odooOrigin) return forbidden();
+    const actor = await authenticate(request, env);
+    if (!actor) return respond(request, env, { success: false, error: "UNAUTHORIZED" }, 401);
+    const activeOwned = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE owner_user_id = ? AND status = 'PAIRED' AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 2").bind(actor.user_id, now - 15).all();
+    const ownedDevices = activeOwned.results || [];
+    if (ownedDevices.length > 1) return respond(request, env, { success: false, error: "CTOPIA_MULTIPLE_ACTIVE_DEVICES", message: "More than one active CTOPIA device is already connected to this account." }, 409);
+    if (ownedDevices.length === 1) return respond(request, env, { success: true, deviceId: ownedDevices[0].device_id, paired: true, automatic: true });
+    const candidates = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE owner_user_id IS NULL AND status = 'PAIRING' AND expires_at > ? AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 2").bind(now, now - 15).all();
+    const devices = candidates.results || [];
+    if (!devices.length) return respond(request, env, { success: false, error: "CTOPIA_NO_ACTIVE_DEVICE", message: "No active unpaired CTOPIA QCC tab was found. Open QCC and activate its bookmarklet." }, 404);
+    if (devices.length > 1) return respond(request, env, { success: false, error: "CTOPIA_MULTIPLE_ACTIVE_DEVICES", message: "More than one unpaired CTOPIA QCC device is active. Automatic pairing was stopped to prevent connecting the wrong agent." }, 409);
+    const deviceId = devices[0].device_id;
+    const claimed = await env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = ?, pairing_code_hash = NULL, status = 'PAIRED', expires_at = 0 WHERE device_id = ? AND owner_user_id IS NULL AND status = 'PAIRING' AND expires_at > ? AND last_seen_at >= ?").bind(actor.user_id, deviceId, now, now - 15).run();
+    if (!claimed.meta?.changes) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_ALREADY_CLAIMED", message: "The active CTOPIA device was claimed by another session. Retry the connection." }, 409);
+    await env.DB.prepare("UPDATE ctopia_devices SET status = 'REVOKED' WHERE owner_user_id = ? AND status = 'PAIRED' AND device_id <> ? AND last_seen_at < ?").bind(actor.user_id, deviceId, now - 15).run();
+    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'AUTO_PAIR_CTOPIA_DEVICE', 'CTOPIA_DEVICE', ?, ?, ?)").bind(actor.user_id, deviceId, JSON.stringify({ deviceId, automatic: true }), new Date(now * 1000).toISOString()).run();
+    return respond(request, env, { success: true, deviceId, paired: true, automatic: true });
   }
   if (path === "/api/ctopia/device/pair" && request.method === "POST") {
     if (!odooOrigin) return forbidden();
