@@ -55,13 +55,14 @@
     };
     const handleAMIEvent = raw => {
         const expected = state.expectedAgentCall;
-        if (!expected || expected.cancelled || expected.ended || expected.customerAnswered) return;
+        if (!expected || expected.cancelled) return;
         const event = parseAMIEvent(raw);
         const type = String(event.Event || '').toLowerCase();
         if (type === 'hangup' && expected.linkedId && String(event.Linkedid || '') === expected.linkedId) {
             expected.ended = true;
             return;
         }
+        if (expected.ended || expected.customerAnswered) return;
         const context = [event.Context, event.DestContext].join(' ');
         if (!/macro-dialout-trunk/i.test(context)) return;
         const dialAnswered = type === 'dialend' && String(event.DialStatus || '').toUpperCase() === 'ANSWER';
@@ -296,7 +297,8 @@
             } else if (control.status === 'SENT' && control.result?.callState === 'ENDING') {
                 await terminateSession(expected.session).catch(() => {});
             }
-            if (expected.ended || String(expected.session?.state || '').toLowerCase() === 'terminated' || expected.cancelled) return;
+            if (expected.cancelled) return 'CANCELLED';
+            if (expected.ended || String(expected.session?.state || '').toLowerCase() === 'terminated') return 'ENDED';
             await wait(350);
         }
     };
@@ -354,7 +356,11 @@
             connectedAt = await waitForCustomerAnswer(item, expected);
             await acknowledge(item, 'CONNECTED', 'Customer answered.', { ...dialResult, customerAnswered: true, connectedAt });
             show('CTOPIA · Customer connected · ' + phone, 'success');
-            await waitForCallEnd(item, expected);
+            const endState = await waitForCallEnd(item, expected);
+            if (endState === 'CANCELLED') {
+                show('CTOPIA · Call ended by user · ' + phone, 'info');
+                return;
+            }
             await acknowledge(item, 'ENDED', 'Call ended.', { autoAnswered: true, customerAnswered: true, connectedAt, endedAt: Date.now() });
             show('CTOPIA · Call ended · ' + phone, 'success');
         } catch (error) {
