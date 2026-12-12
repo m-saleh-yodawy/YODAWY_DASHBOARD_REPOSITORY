@@ -65,6 +65,7 @@
             expected.session = session;
             const previousAnswerType = phonePage.Answer_Type_JS;
             const NativeAudio = phonePage.Audio;
+            const NativeNotification = phonePage.Notification;
             phonePage.Answer_Type_JS = 'Auto_Answer';
             try {
                 phonePage.Audio = function () {
@@ -73,10 +74,12 @@
                     audio.volume = 0;
                     return audio;
                 };
+                phonePage.Notification = { permission: 'denied' };
                 return originalReceiveCall.apply(this, arguments);
             } finally {
                 phonePage.Answer_Type_JS = previousAnswerType;
                 phonePage.Audio = NativeAudio;
+                phonePage.Notification = NativeNotification;
             }
         };
         Object.defineProperty(receiveCall, '__YD_CTOPIA_AUTOANSWER_HOOK__', { value: true });
