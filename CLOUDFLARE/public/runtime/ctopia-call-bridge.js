@@ -41,6 +41,7 @@
         const digits = number.replace(/\D/g, '');
         return digits.length >= 7 && digits.length <= 15 ? digits : '';
     };
+    const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
     const parseAMIEvent = raw => {
         const event = Object.create(null);
         for (const line of String(raw || '').split(/\r\n|\n|\r|\\r\\n|\\n/)) {
