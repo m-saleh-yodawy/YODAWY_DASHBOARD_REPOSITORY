@@ -854,7 +854,7 @@ const ctopiaRoutes = async (request, env, path) => {
       row.status = "EXPIRED";
       row.result_json = JSON.stringify({ callState: "EXPIRED", message: "The call request expired before the customer answered." });
     }
-    await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ? AND status = 'PAIRED'").bind(now, device.device_id).run();
+    if (now - Number(device.last_seen_at || 0) >= 5) await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ? AND status = 'PAIRED'").bind(now, device.device_id).run();
     return respond(request, env, { success: true, requestId, phone: row.phone, status: row.status, result: JSON.parse(row.result_json || "{}") });
   }
   if (path === "/api/ctopia/bridge/next" && request.method === "GET") {
