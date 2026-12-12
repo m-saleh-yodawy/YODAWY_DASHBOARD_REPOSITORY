@@ -100,12 +100,8 @@
         if (state.stopped) return;
         try {
             const result = await request('/api/ctopia/bridge/next');
-            if (!result.paired) show('YODAWY DEVELOPMENT · Pair this QCC session from Odoo using code ' + String(DEVICE.pairingCode || 'shown when activated'), 'info');
+            if (!result.paired) show('YODAWY DEVELOPMENT · CTOPIA ready · Waiting for automatic Odoo connection', 'info');
             else {
-                if (DEVICE.pairingCode) {
-                    DEVICE.pairingCode = '';
-                    try { PAGE.localStorage.setItem('__YD_DEV_CTOPIA_DEVICE_V1__', JSON.stringify(DEVICE)); } catch {}
-                }
                 if (result.request) await process(result.request);
                 else show('YODAWY DEVELOPMENT · CTOPIA connected · Waiting for calls', 'success');
             }
@@ -122,6 +118,6 @@
         PAGE.clearTimeout(state.timer);
         banner.remove();
     }, { once: true });
-    show(DEVICE.pairingCode ? 'YODAWY DEVELOPMENT · Pairing code: ' + DEVICE.pairingCode + ' · Enter this code in the Odoo CALL button.' : 'YODAWY DEVELOPMENT · Connecting CTOPIA QCC...', 'info');
+    show('YODAWY DEVELOPMENT · Connecting CTOPIA QCC · Automatic pairing enabled...', 'info');
     void poll();
 })(window, window.__YD_CTOPIA_DEVICE__);
