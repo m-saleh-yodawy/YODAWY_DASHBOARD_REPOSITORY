@@ -160,19 +160,20 @@ jobs:
           done
           echo "Fresh Multi-Payer Receipt Bridge DEV asset verified; Development uploads are blocked."
           ctopia_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/ctopia-call.js?verify=$GITHUB_SHA")"
-          for expected in "const TOOL_ID = 'TOOL-025'" '/api/ctopia/requests' 'pairDevice' 'Call via CTOPIA QCC'; do
+          for expected in "const TOOL_ID = 'TOOL-025'" '/api/ctopia/device/auto-pair' '/api/ctopia/requests' 'pairDevice' 'Call via CTOPIA QCC'; do
             [[ "$ctopia_tool" == *"$expected"* ]] || { echo "Missing fresh CTOPIA Call DEV asset content: $expected"; exit 1; }
           done
+          [[ "$ctopia_tool" != *"PAGE.prompt"* && "$ctopia_tool" != *"pairingCode"* ]] || { echo "::error::Manual CTOPIA pairing code flow is still present."; exit 1; }
           bridge="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/runtime/ctopia-call-bridge.js?verify=$GITHUB_SHA")"
           for expected in "/api/ctopia/bridge/next" "/api/ctopia/bridge/ack" "Dial_Number_From_QCC" "CTD.php" "192.168.192.232"; do
             [[ "$bridge" == *"$expected"* ]] || { echo "Missing fresh CTOPIA bridge asset content: $expected"; exit 1; }
           done
           echo "Fresh CTOPIA Call tool and QCC bridge verified."
-          qcc_pair_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device" --header "Origin: https://192.168.192.232" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
-          if ! printf '%s\\n' "$qcc_pair_preflight" | grep -Fqi "access-control-allow-origin: https://192.168.192.232"; then printf 'CTOPIA device pairing CORS failed:\\n%s\\n' "$qcc_pair_preflight"; exit 1; fi
-          odoo_pair_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device/pair" --header "Origin: https://odoo.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
-          if ! printf '%s\\n' "$odoo_pair_preflight" | grep -Fqi "access-control-allow-origin: https://odoo.yodawy.com"; then printf 'Odoo CTOPIA pairing CORS failed:\\n%s\\n' "$odoo_pair_preflight"; exit 1; fi
-          echo "CTOPIA Odoo/QCC pairing CORS verified."
+          qcc_device_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device" --header "Origin: https://192.168.192.232" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          if ! printf '%s\\n' "$qcc_device_preflight" | grep -Fqi "access-control-allow-origin: https://192.168.192.232"; then printf 'CTOPIA device creation CORS failed:\\n%s\\n' "$qcc_device_preflight"; exit 1; fi
+          odoo_auto_pair_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device/auto-pair" --header "Origin: https://odoo.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          if ! printf '%s\\n' "$odoo_auto_pair_preflight" | grep -Fqi "access-control-allow-origin: https://odoo.yodawy.com"; then printf 'Odoo CTOPIA automatic pairing CORS failed:\\n%s\\n' "$odoo_auto_pair_preflight"; exit 1; fi
+          echo "CTOPIA Odoo/QCC automatic pairing CORS verified."
           for origin in https://odoo.yodawy.com https://portal.yodawy.com https://mini-screens.yodawy.com https://nicedeer.net https://pulse-egp.nextcarehealth.com https://192.168.192.232; do
             preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
             if ! printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'Preflight CORS failed for %s:\n%s\n' "$origin" "$preflight_headers"; exit 1; fi
