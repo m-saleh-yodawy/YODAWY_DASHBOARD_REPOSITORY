@@ -165,7 +165,7 @@ jobs:
           done
           [[ "$ctopia_tool" != *"PAGE.prompt"* && "$ctopia_tool" != *"pairingCode"* ]] || { echo "::error::Manual CTOPIA pairing code flow is still present."; exit 1; }
           bridge="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/runtime/ctopia-call-bridge.js?verify=$GITHUB_SHA")"
-          for expected in "/api/ctopia/bridge/next" "/api/ctopia/bridge/ack" "Dial_Number_From_QCC" "CTD.php" "192.168.192.232" "Phone_Frame" "ReceiveCall" "Answer_Type_JS = 'Auto_Answer'" "audio.muted = true" "phonePage.Notification = { permission: 'denied' }" "stateChange.addListener" "expected.established" "60000" "autoAnswered: details.autoAnswered === true" "not logged in to any queue" "red Log In control" "Back From Break" "await waitForAutoAnswer(expected)"; do
+          for expected in "/api/ctopia/bridge/next" "/api/ctopia/bridge/ack" "Dial_Number_From_QCC" "CTD.php" "192.168.192.232" "Phone_Frame" "ReceiveCall" "Answer_Type_JS = 'Auto_Answer'" "audio.muted = true" "phonePage.Notification = { permission: 'denied' }" "stateChange.addListener" "expected.established" "60000" "autoAnswered: details.autoAnswered === true" "userAgent.transport.isConnected()" "userAgent.isRegistered()" "id === 'Personal_Login_Duration'" "id === 'Personal_Pause_Duration'" "await waitForAutoAnswer(expected)"; do
             [[ "$bridge" == *"$expected"* ]] || { echo "Missing fresh CTOPIA bridge asset content: $expected"; exit 1; }
           done
           echo "Fresh CTOPIA Call tool and QCC bridge verified."
