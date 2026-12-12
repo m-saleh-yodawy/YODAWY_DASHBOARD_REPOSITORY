@@ -52,7 +52,7 @@
         }
         const originalReceiveCall = phonePage.ReceiveCall;
         const originalAnswerAudioCall = phonePage.AnswerAudioCall;
-        if (typeof originalReceiveCall !== 'function' || typeof originalAnswerAudioCall !== 'function' || typeof phonePage.Answer_Type_JS !== 'string') return false;
+        if (typeof originalReceiveCall !== 'function' || typeof originalAnswerAudioCall !== 'function' || typeof phonePage.Answer_Type_JS !== 'string' || typeof phonePage.countSessions !== 'function') return false;
         if (originalReceiveCall.__YD_CTOPIA_AUTOANSWER_HOOK__ && originalAnswerAudioCall.__YD_CTOPIA_AUTOANSWER_HOOK__) {
             state.phonePage = phonePage;
             return true;
@@ -88,6 +88,7 @@
         const pauseDuration = PAGE.document.getElementById('Personal_Pause_Duration');
         if (!loginDuration || !pauseDuration || loginDuration.innerHTML === '' || pauseDuration.innerHTML !== '') throw new Error('CTOPIA agent must be logged in and not paused before placing a call.');
         if (!installAutoAnswerHook()) throw new Error('CTOPIA SIP phone is not ready. The call was not started.');
+        if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
         const expected = { phone, expiresAt: Date.now() + 12000, matched: false, session: null, answerTriggered: false };
         state.expectedAgentCall = expected;
         PAGE.clearTimeout(state.expectedCallTimer);
