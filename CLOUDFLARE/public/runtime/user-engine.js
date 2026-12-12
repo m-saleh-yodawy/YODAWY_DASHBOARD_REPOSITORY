@@ -1,7 +1,6 @@
 (function (YODAWY, global) {
     'use strict';
 
-    if (global.YODAWY_USER_ENGINE) return;
 
     const CONFIG = Object.freeze({
         LOGS_PATH: 'NETWORK/network-logs.json',

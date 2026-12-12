@@ -88,6 +88,26 @@
     "FONT_ASSET_LOAD_FAILED": {
       "title": "ICON FONT FILES UNAVAILABLE",
       "message": "THE FONT AWESOME WEBFONT FILES COULD NOT BE LOADED FROM THE DASHBOARD SERVER."
+    },
+    "RUNTIME_ASSET_UNAVAILABLE": {
+      "title": "DASHBOARD RUNTIME FILE UNAVAILABLE",
+      "message": "A required dashboard engine file could not be loaded from the Worker. Verify that the current runtime assets were deployed."
+    },
+    "RUNTIME_ASSET_INVALID": {
+      "title": "INVALID DASHBOARD RUNTIME FILE",
+      "message": "The Worker returned a response that is not a valid JavaScript runtime file. This may indicate a missing asset or an incorrect deployment."
+    },
+    "ROLE_ENGINE_NOT_REGISTERED": {
+      "title": "ROLE ENGINE NOT REGISTERED",
+      "message": "The role-specific runtime file loaded, but it did not register the expected user, admin, or super admin engine."
+    },
+    "ROLE_ENGINE_INIT_MISSING": {
+      "title": "ROLE ENGINE INITIALIZATION MISSING",
+      "message": "The role-specific engine was registered, but it did not expose its initialization function."
+    },
+    "ROLE_ENGINE_INIT_FAILED": {
+      "title": "ROLE ENGINE INITIALIZATION FAILED",
+      "message": "The role-specific engine did not complete initialization successfully."
     }
   }
 }

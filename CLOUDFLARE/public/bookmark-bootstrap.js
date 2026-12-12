@@ -5,7 +5,7 @@
 try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-odoo-material-v36';
+    const ASSET_VERSION = '20261212-role-engine-fix-v1';
     const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
     const showError = failure => {
         if (PAGE.document.getElementById('yd-cloud-error')) return;
@@ -71,14 +71,29 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         link.onerror = () => resolve(false);
         if (!existing) (PAGE.document.head || PAGE.document.documentElement).append(link);
     });
-    const loadScript = path => new Promise((resolve, reject) => {
+    const loadScript = async path => {
+        const response = await PAGE.fetch(runtime + path + '?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
+        if (!response.ok) {
+            const error = new Error('RUNTIME_ASSET_UNAVAILABLE: ' + path + ' (HTTP ' + response.status + ')');
+            error.code = 'RUNTIME_ASSET_UNAVAILABLE';
+            throw error;
+        }
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        const source = await response.text();
+        if (!/(?:java|ecma)script/i.test(contentType) || !source.trim() || /^\\s*(?:<!doctype\\s+html|<html\\b)/i.test(source)) {
+            const error = new Error('RUNTIME_ASSET_INVALID: ' + path + ' (Content-Type: ' + (contentType || 'missing') + ')');
+            error.code = 'RUNTIME_ASSET_INVALID';
+            throw error;
+        }
         const script = PAGE.document.createElement('script');
-        script.src = runtime + path + '?v=' + ASSET_VERSION;
-        script.async = false;
-        script.onload = () => { script.remove(); resolve(true); };
-        script.onerror = () => { script.remove(); reject(new Error('RUNTIME_ASSET_FAILED: ' + path)); };
-        (PAGE.document.head || PAGE.document.documentElement).append(script);
-    });
+        script.textContent = source;
+        try {
+            (PAGE.document.head || PAGE.document.documentElement).append(script);
+        } finally {
+            script.remove();
+        }
+        return true;
+    };
     let accessToken = '';
     let user = null;
     let context = null;
@@ -294,10 +309,25 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             YODAWY.announcements.load()
         ]);
         const roleAsset = user.role === 'SUPER_ADMIN' ? 'super-admin-engine.js' : user.role === 'ADMIN' ? 'admin-engine.js' : 'user-engine.js';
+        const roleEngineKey = user.role === 'SUPER_ADMIN' ? 'YODAWY_SUPER_ADMIN_ENGINE' : user.role === 'ADMIN' ? 'YODAWY_ADMIN_ENGINE' : 'YODAWY_USER_ENGINE';
         await loadScript(roleAsset);
-        const engine = user.role === 'SUPER_ADMIN' ? PAGE.YODAWY_SUPER_ADMIN_ENGINE : user.role === 'ADMIN' ? PAGE.YODAWY_ADMIN_ENGINE : PAGE.YODAWY_USER_ENGINE;
-        if (!engine || typeof YODAWY.init !== 'function') throw new Error('ROLE_ENGINE_UNAVAILABLE');
-        await YODAWY.init();
+        const engine = PAGE[roleEngineKey];
+        if (!engine || typeof engine.initialize !== 'function') {
+            const failure = new Error('The role engine asset did not register: ' + roleAsset + ' (' + user.role + ')');
+            failure.code = 'ROLE_ENGINE_NOT_REGISTERED';
+            throw failure;
+        }
+        if (typeof YODAWY.init !== 'function') {
+            const failure = new Error('The role engine did not expose YODAWY.init(): ' + roleAsset);
+            failure.code = 'ROLE_ENGINE_INIT_MISSING';
+            throw failure;
+        }
+        const roleInitialized = await YODAWY.init();
+        if (roleInitialized !== true) {
+            const failure = new Error('The role engine returned an invalid initialization result: ' + roleAsset);
+            failure.code = 'ROLE_ENGINE_INIT_FAILED';
+            throw failure;
+        }
         await YODAWY.tools.sync();
         await loadScript('live-update-engine.js');
         await PAGE.YODAWY_LIVE_UPDATE_ENGINE?.start?.();

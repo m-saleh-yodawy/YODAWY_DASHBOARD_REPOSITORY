@@ -1,4 +1,5 @@
-return (async function (PAGE, STORE) {
+if (PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__) return PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__;
+const bootstrapPromise = (async function (PAGE, STORE) {
     'use strict';
     PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'STARTING', timestamp: Date.now() };
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
@@ -135,7 +136,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentStorageIsolation();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261211-odoo-material-v5';
+    const ASSET_VERSION = '20261212-role-engine-fix-v1';
 
     const DEV_WORKER_ORIGIN = new URL(API).origin;
     const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
@@ -346,9 +347,20 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     const loadScript = async path => {
         const response = await workerFetch(runtime + path + '?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
-        if (!response.ok) throw new Error('RUNTIME_ASSET_FAILED: ' + path + ' (HTTP ' + response.status + ')');
+        if (!response.ok) {
+            const error = new Error('RUNTIME_ASSET_UNAVAILABLE: ' + path + ' (HTTP ' + response.status + ')');
+            error.code = 'RUNTIME_ASSET_UNAVAILABLE';
+            throw error;
+        }
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        const source = await response.text();
+        if (!/(?:java|ecma)script/i.test(contentType) || !source.trim() || /^\\s*(?:<!doctype\\s+html|<html\\b)/i.test(source)) {
+            const error = new Error('RUNTIME_ASSET_INVALID: ' + path + ' (Content-Type: ' + (contentType || 'missing') + ')');
+            error.code = 'RUNTIME_ASSET_INVALID';
+            throw error;
+        }
         const script = PAGE.document.createElement('script');
-        script.textContent = await response.text();
+        script.textContent = source;
         try {
             (PAGE.document.head || PAGE.document.documentElement).append(script);
         } finally {
@@ -635,10 +647,25 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             YODAWY.announcements.load()
         ]);
         const roleAsset = user.role === 'SUPER_ADMIN' ? 'super-admin-engine.js' : user.role === 'ADMIN' ? 'admin-engine.js' : 'user-engine.js';
+        const roleEngineKey = user.role === 'SUPER_ADMIN' ? 'YODAWY_SUPER_ADMIN_ENGINE' : user.role === 'ADMIN' ? 'YODAWY_ADMIN_ENGINE' : 'YODAWY_USER_ENGINE';
         await loadScript(roleAsset);
-        const engine = user.role === 'SUPER_ADMIN' ? PAGE.YODAWY_SUPER_ADMIN_ENGINE : user.role === 'ADMIN' ? PAGE.YODAWY_ADMIN_ENGINE : PAGE.YODAWY_USER_ENGINE;
-        if (!engine || typeof YODAWY.init !== 'function') throw new Error('ROLE_ENGINE_UNAVAILABLE');
-        await YODAWY.init();
+        const engine = PAGE[roleEngineKey];
+        if (!engine || typeof engine.initialize !== 'function') {
+            const error = new Error('The role engine asset did not register: ' + roleAsset + ' (' + user.role + ')');
+            error.code = 'ROLE_ENGINE_NOT_REGISTERED';
+            throw error;
+        }
+        if (typeof YODAWY.init !== 'function') {
+            const error = new Error('The role engine did not expose YODAWY.init(): ' + roleAsset);
+            error.code = 'ROLE_ENGINE_INIT_MISSING';
+            throw error;
+        }
+        const roleInitialized = await YODAWY.init();
+        if (roleInitialized !== true) {
+            const error = new Error('The role engine returned an invalid initialization result: ' + roleAsset);
+            error.code = 'ROLE_ENGINE_INIT_FAILED';
+            throw error;
+        }
         await YODAWY.tools.sync();
         (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
         await loadScript('live-update-engine.js');
@@ -652,7 +679,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         showError(error);
         throw error;
     }
-})(PAGE, STORE).catch(error => {
+})(PAGE, STORE);
+Object.defineProperty(PAGE, '__YD_CLOUD_BOOTSTRAP_PROMISE__', { value: bootstrapPromise, configurable: true });
+return bootstrapPromise.catch(error => {
+    if (PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__ === bootstrapPromise) delete PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__;
     const message = String(error?.message || error || 'Unknown bootstrap error');
     try {
         PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'FAILED', timestamp: Date.now(), message };

@@ -25,6 +25,8 @@ if (parsedWorkerUrl.protocol !== "https:" || !parsedWorkerUrl.hostname.startsWit
 
 const validation = spawnSync(process.execPath, [path.join(cloudflareRoot, "scripts", "validate-development.mjs")], { encoding: "utf8" });
 if (validation.status !== 0) throw new Error((validation.stderr || validation.stdout || "Development validation failed").trim());
+const bootstrapTests = spawnSync(process.execPath, [path.join(cloudflareRoot, "scripts", "test-role-engine-bootstrap.mjs")], { encoding: "utf8" });
+if (bootstrapTests.status !== 0) throw new Error((bootstrapTests.stderr || bootstrapTests.stdout || "Role engine bootstrap tests failed").trim());
 
 await fs.rm(buildRoot, { recursive: true, force: true });
 await fs.mkdir(publicRoot, { recursive: true });
