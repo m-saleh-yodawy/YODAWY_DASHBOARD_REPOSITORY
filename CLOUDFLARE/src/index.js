@@ -884,6 +884,15 @@ const ctopiaRoutes = async (request, env, path) => {
       eventTypes: Array.isArray(sourceDiagnostics.eventTypes) ? sourceDiagnostics.eventTypes.slice(0, 12).map(item => ({ name: String(item?.name || "").slice(0, 40), count: Math.max(0, Math.min(100000, Number(item?.count) || 0)) })) : [],
       lastDialStatus: String(sourceDiagnostics.lastDialStatus || "").slice(0, 24),
       answerEvent: String(sourceDiagnostics.answerEvent || "").slice(0, 24),
+      answerEventDetails: sourceDiagnostics.answerEventDetails && typeof sourceDiagnostics.answerEventDetails === "object" ? {
+        context: String(sourceDiagnostics.answerEventDetails.context || "").slice(0, 80),
+        destContext: String(sourceDiagnostics.answerEventDetails.destContext || "").slice(0, 80),
+        phoneMatched: sourceDiagnostics.answerEventDetails.phoneMatched === true,
+        outboundContext: sourceDiagnostics.answerEventDetails.outboundContext === true,
+        agentMatch: sourceDiagnostics.answerEventDetails.agentMatch === true,
+        customerUniqueMatch: sourceDiagnostics.answerEventDetails.customerUniqueMatch === true,
+        dialStatus: String(sourceDiagnostics.answerEventDetails.dialStatus || "").slice(0, 24)
+      } : null,
       newstateUpCount: Math.max(0, Math.min(100000, Number(sourceDiagnostics.newstateUpCount) || 0)),
       lastNewstateUp: sourceDiagnostics.lastNewstateUp && typeof sourceDiagnostics.lastNewstateUp === "object" ? {
         phoneMatched: sourceDiagnostics.lastNewstateUp.phoneMatched === true,
