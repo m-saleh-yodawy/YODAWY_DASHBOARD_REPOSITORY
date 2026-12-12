@@ -5,6 +5,10 @@
     const PATH = '/QCC/QCC.php';
     if (PAGE.location.hostname !== HOST || PAGE.location.pathname.toLowerCase() !== PATH.toLowerCase() || PAGE.__YD_CTOPIA_CALL_BRIDGE__) return;
     if (!DEVICE || typeof DEVICE.deviceId !== 'string' || !/^[A-F0-9]{24}$/i.test(DEVICE.deviceId.replace(/^CT-/, '')) || !/^[a-f0-9]{64}$/i.test(String(DEVICE.deviceToken || ''))) throw new Error('Invalid CTOPIA development device credentials.');
+    if (Object.prototype.hasOwnProperty.call(DEVICE, 'pairingCode')) {
+        delete DEVICE.pairingCode;
+        try { PAGE.localStorage.setItem('__YD_DEV_CTOPIA_DEVICE_V1__', JSON.stringify(DEVICE)); } catch {}
+    }
     const state = { stopped: false, busy: false, timer: 0, lastMessage: '' };
     PAGE.__YD_CTOPIA_CALL_BRIDGE__ = state;
     const request = async (path, options = {}) => {
