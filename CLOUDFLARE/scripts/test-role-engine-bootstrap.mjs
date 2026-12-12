@@ -21,7 +21,7 @@ for (const [name, source] of [["cloud", cloud], ["bookmark", bookmark]]) {
   assert.match(source, /ROLE_ENGINE_NOT_REGISTERED/);
   assert.match(source, /ROLE_ENGINE_INIT_MISSING/);
   assert.match(source, /ROLE_ENGINE_INIT_FAILED/);
-  assert.match(source, /typeof engine\.initialize === 'function'/);
+  assert.match(source, /typeof engine\.initialize !== 'function'/);
   assert.match(source, /typeof YODAWY\.init !== 'function'/);
 }
 
