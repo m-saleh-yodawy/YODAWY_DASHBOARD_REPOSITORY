@@ -102,6 +102,7 @@ CREATE INDEX idx_network_transactions_created_at ON network_transactions(created
 
 CREATE TABLE ctopia_devices (
   device_id TEXT PRIMARY KEY,
+  pairing_code_hash TEXT UNIQUE,
   device_token_hash TEXT NOT NULL UNIQUE,
   owner_user_id TEXT REFERENCES users(user_id) ON DELETE CASCADE,
   status TEXT NOT NULL DEFAULT 'PAIRING' CHECK (status IN ('PAIRING', 'PAIRED', 'REVOKED')),
