@@ -45,11 +45,11 @@
     const parseAMIEvent = raw => {
         const event = Object.create(null);
         const assign = (key, value) => {
-            const name = String(key || '').replace(/^[\\s{["']+|[\\s}"',]+$/g, '').trim().toLowerCase();
+            const name = String(key || '').trim().replace(/^[{"]+|[}",]+$/g, '').replace(/^'+|'+$/g, '').toLowerCase();
             if (!name) return;
             let normalized = value;
             if (typeof normalized === 'string') {
-                normalized = normalized.trim().replace(/,\\s*$/, '');
+                normalized = normalized.trim().replace(/,\s*$/, '');
                 if (normalized.startsWith('"') && normalized.endsWith('"')) {
                     try { normalized = JSON.parse(normalized); } catch { normalized = normalized.slice(1, -1); }
                 }
@@ -74,7 +74,7 @@
                     let item;
                     try { item = value[key]; } catch { continue; }
                     if (item && typeof item === 'object') visit(item);
-                    else if (typeof item === 'string' && /[\\r\\n]/.test(item) && /:\\s*/.test(item)) visit(item);
+                    else if (typeof item === 'string' && /[\r\n]/.test(item) && /:\s*/.test(item)) visit(item);
                     else assign(key, item);
                 }
                 return;
@@ -92,7 +92,7 @@
                     return;
                 }
             } catch {}
-            const pairPattern = /(?:^|[,{;\\r\\n])\\s*["']?([A-Za-z][A-Za-z0-9_-]*)["']?\\s*:\\s*(?:"((?:\\\\.|[^"\\\\])*)"|([^,\\r\\n}\\]]*))/g;
+            const pairPattern = /(?:^|[,{;\r\n])\s*["']?([A-Za-z][A-Za-z0-9_-]*)["']?\s*:\s*(?:"((?:\\.|[^"\\])*)"|([^,\r\n}\]]*))/g;
             let matched = false;
             for (const match of text.matchAll(pairPattern)) {
                 matched = true;
@@ -103,7 +103,7 @@
                 assign(match[1], item);
             }
             if (!matched) {
-                for (const line of text.split(/\\r\\n|\\n|\\r|\\\\r\\\\n|\\\\n/)) {
+                for (const line of text.split(/\r\n|\n|\r|\\r\\n|\\n/)) {
                     const index = line.indexOf(':');
                     if (index > 0) assign(line.slice(0, index), line.slice(index + 1));
                 }
