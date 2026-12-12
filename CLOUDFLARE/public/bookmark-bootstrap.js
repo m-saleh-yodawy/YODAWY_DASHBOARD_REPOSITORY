@@ -80,7 +80,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         }
         const contentType = String(response.headers.get('content-type') || '').toLowerCase();
         const source = await response.text();
-        if (!/(?:java|ecma)script/i.test(contentType) || !source.trim() || /^\s*(?:<!doctype\\s+html|<html\b)/i.test(source)) {
+        if (!/(?:java|ecma)script/i.test(contentType) || !source.trim() || /^\s*(?:<!doctype\s+html|<html\b)/i.test(source)) {
             const error = new Error('RUNTIME_ASSET_INVALID: ' + path + ' (Content-Type: ' + (contentType || 'missing') + ')');
             error.code = 'RUNTIME_ASSET_INVALID';
             throw error;
