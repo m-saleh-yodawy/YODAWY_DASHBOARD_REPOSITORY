@@ -64,11 +64,19 @@
             expected.matched = true;
             expected.session = session;
             const previousAnswerType = phonePage.Answer_Type_JS;
+            const NativeAudio = phonePage.Audio;
             phonePage.Answer_Type_JS = 'Auto_Answer';
             try {
+                phonePage.Audio = function () {
+                    const audio = new NativeAudio(...arguments);
+                    audio.muted = true;
+                    audio.volume = 0;
+                    return audio;
+                };
                 return originalReceiveCall.apply(this, arguments);
             } finally {
                 phonePage.Answer_Type_JS = previousAnswerType;
+                phonePage.Audio = NativeAudio;
             }
         };
         Object.defineProperty(receiveCall, '__YD_CTOPIA_AUTOANSWER_HOOK__', { value: true });
