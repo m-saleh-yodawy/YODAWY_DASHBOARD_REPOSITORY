@@ -59,16 +59,25 @@
         if (!expected || expected.cancelled) return;
         const event = parseAMIEvent(raw);
         const type = String(event.Event || '').toLowerCase();
-        if (type === 'hangup' && expected.linkedId && String(event.Linkedid || '') === expected.linkedId) {
-            expected.ended = true;
+        const extensions = [channelExtension(event.Channel), channelExtension(event.DestChannel)].filter(Boolean);
+        if (type === 'hangup') {
+            const linkedIds = [event.Linkedid, event.DestLinkedid].filter(Boolean).map(String);
+            const uniqueIds = [event.Uniqueid, event.DestUniqueid].filter(Boolean).map(String);
+            const linkedMatch = linkedIds.some(id => expected.callLinkedIds?.has(id));
+            const uniqueMatch = uniqueIds.some(id => expected.callUniqueIds?.has(id));
+            const agentMatch = Boolean(expected.customerAnswered && expected.agentExtension && extensions.includes(expected.agentExtension));
+            if (linkedMatch || uniqueMatch || agentMatch) {
+                expected.ended = true;
+                expected.hangupAt = Date.now();
+                expected.hangupCause = String(event.Cause || '');
+                void terminateSession(expected.session).catch(() => {});
+            }
             return;
         }
         if (expected.ended || expected.customerAnswered) return;
         const context = [event.Context, event.DestContext].join(' ');
         if (!/macro-dialout-trunk/i.test(context)) return;
         const dialStatus = String(event.DialStatus || '').toUpperCase();
-        const extensions = [channelExtension(event.Channel), channelExtension(event.DestChannel)].filter(Boolean);
-        if (expected.agentExtension && extensions.length && !extensions.includes(expected.agentExtension)) return;
         if (type === 'dialend' && dialStatus && dialStatus !== 'ANSWER') {
             expected.ended = true;
             expected.dialStatus = dialStatus;
@@ -85,6 +94,10 @@
         expected.customerAnswered = true;
         expected.connectedAt = Date.now();
         expected.linkedId = String(event.Linkedid || event.DestLinkedid || '');
+        expected.uniqueId = String(event.Uniqueid || event.DestUniqueid || '');
+        expected.callLinkedIds = new Set([event.Linkedid, event.DestLinkedid].filter(Boolean).map(String));
+        expected.callUniqueIds = new Set([event.Uniqueid, event.DestUniqueid].filter(Boolean).map(String));
+        if (extensions.length) expected.agentExtension = extensions.find(value => value === expected.agentExtension) || expected.agentExtension || extensions[0];
         expected.answerEvent = type;
     };
     const installAMIEventHook = () => {
@@ -184,7 +197,10 @@
                         if (expected.session !== session) return;
                         const currentState = String(nextState).toLowerCase();
                         if (currentState === 'established') expected.established = true;
-                        if (currentState === 'terminated') expected.ended = true;
+                        if (currentState === 'terminated') {
+                            expected.ended = true;
+                            expected.endedAt = Date.now();
+                        }
                     });
                 }
                 if (String(session?.state || '').toLowerCase() === 'established') expected.established = true;
@@ -215,7 +231,7 @@
         const sipStatus = state.phonePage.document.getElementById('regStatus')?.textContent.trim() || '';
         if (!/registered/i.test(sipStatus)) throw new Error('CTOPIA SIP account is not registered. Complete the initial QCC username/password login and wait until the phone status shows Registered.');
         if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
-        const expected = { phone, expiresAt: Date.now() + 180000, matched: false, session: null, answerTriggered: false, established: false, customerAnswered: false, connectedAt: 0, ended: false, cancelled: false };
+        const expected = { phone, expiresAt: Date.now() + 180000, matched: false, session: null, answerTriggered: false, established: false, customerAnswered: false, connectedAt: 0, ended: false, cancelled: false, callLinkedIds: new Set(), callUniqueIds: new Set() };
         state.expectedAgentCall = expected;
         PAGE.clearTimeout(state.expectedCallTimer);
         state.expectedCallTimer = PAGE.setTimeout(() => {
@@ -296,6 +312,8 @@
     };
     const waitForCallEnd = async (item, expected) => {
         while (!state.stopped) {
+            if (expected.cancelled) return 'CANCELLED';
+            if (expected.ended || String(expected.session?.state || '').toLowerCase() === 'terminated') return 'ENDED';
             const control = await readCallControl(item);
             if (cancellationState(control)) {
                 expected.cancelled = true;
@@ -303,9 +321,7 @@
             } else if (control.status === 'SENT' && control.result?.callState === 'ENDING') {
                 await terminateSession(expected.session).catch(() => {});
             }
-            if (expected.cancelled) return 'CANCELLED';
-            if (expected.ended || String(expected.session?.state || '').toLowerCase() === 'terminated') return 'ENDED';
-            await wait(350);
+            await wait(150);
         }
     };
     const dial = async (phone, item) => {
