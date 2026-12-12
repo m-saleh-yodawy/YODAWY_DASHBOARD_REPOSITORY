@@ -146,6 +146,7 @@
     };
     registry[TOOL_ID] = instance;
     scan();
+    void getDeviceId().catch(() => {});
     state.observer = new PAGE.MutationObserver(schedule);
     state.observer.observe(PAGE.document.documentElement, { childList: true, subtree: true, characterData: true });
 })(window);
