@@ -110,7 +110,9 @@
     const armAutoAnswer = phone => {
         const loginDuration = PAGE.document.getElementById('Personal_Login_Duration');
         const pauseDuration = PAGE.document.getElementById('Personal_Pause_Duration');
-        if (!loginDuration || !pauseDuration || loginDuration.innerHTML === '' || pauseDuration.innerHTML !== '') throw new Error('CTOPIA agent must be logged in and not paused before placing a call.');
+        if (!loginDuration || !pauseDuration) throw new Error('CTOPIA agent status is unavailable. Refresh the QCC tab and verify the agent connection.');
+        if (!loginDuration.textContent.trim()) throw new Error('CTOPIA agent is not logged in to any queue. Open QCC User Options, click the red Log In control, confirm, and wait until Login Duration appears.');
+        if (pauseDuration.textContent.trim()) throw new Error('CTOPIA agent is paused. Use Back From Break in QCC before placing a call.');
         if (!installAutoAnswerHook()) throw new Error('CTOPIA SIP phone is not ready. The call was not started.');
         if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
         const expected = { phone, expiresAt: Date.now() + 12000, matched: false, session: null, answerTriggered: false, established: false };
