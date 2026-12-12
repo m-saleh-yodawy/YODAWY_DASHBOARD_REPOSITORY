@@ -814,16 +814,21 @@ const ctopiaRoutes = async (request, env, path) => {
     if (["PENDING", "PROCESSING"].includes(row.status)) {
       result.callState = "CANCELLED";
       result.message = "Call cancelled by the Odoo user.";
-      await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'ERROR', result_json = ?, updated_at = ? WHERE request_id = ? AND owner_user_id = ? AND status IN ('PENDING', 'PROCESSING')").bind(JSON.stringify(result), now, requestId, actor.user_id).run();
-      return respond(request, env, { success: true, requestId, status: "ERROR", result });
+      const cancelled = await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'ERROR', result_json = ?, updated_at = ? WHERE request_id = ? AND owner_user_id = ? AND status IN ('PENDING', 'PROCESSING')").bind(JSON.stringify(result), now, requestId, actor.user_id).run();
+      if (cancelled.meta?.changes) return respond(request, env, { success: true, requestId, status: "ERROR", result });
     }
-    if (row.status === "SENT" && result.callState === "CONNECTED") {
-      result.callState = "ENDING";
-      result.message = "Call termination requested by the Odoo user.";
-      await env.DB.prepare("UPDATE ctopia_call_requests SET result_json = ?, updated_at = ? WHERE request_id = ? AND owner_user_id = ? AND status = 'SENT'").bind(JSON.stringify(result), now, requestId, actor.user_id).run();
-      return respond(request, env, { success: true, requestId, status: "SENT", result });
+    const latest = await env.DB.prepare("SELECT status, result_json FROM ctopia_call_requests WHERE request_id = ? AND owner_user_id = ?").bind(requestId, actor.user_id).first();
+    if (!latest) return respond(request, env, { success: false, error: "CTOPIA_REQUEST_NOT_FOUND" }, 404);
+    const latestResult = JSON.parse(latest.result_json || "{}");
+    if (latest.status === "SENT" && latestResult.callState === "CONNECTED") {
+      latestResult.callState = "ENDING";
+      latestResult.message = "Call termination requested by the Odoo user.";
+      const ending = await env.DB.prepare("UPDATE ctopia_call_requests SET result_json = ?, updated_at = ? WHERE request_id = ? AND owner_user_id = ? AND status = 'SENT' AND result_json = ?").bind(JSON.stringify(latestResult), now, requestId, actor.user_id, latest.result_json).run();
+      if (ending.meta?.changes) return respond(request, env, { success: true, requestId, status: "SENT", result: latestResult });
+      const refreshed = await env.DB.prepare("SELECT status, result_json FROM ctopia_call_requests WHERE request_id = ? AND owner_user_id = ?").bind(requestId, actor.user_id).first();
+      return respond(request, env, { success: true, requestId, status: refreshed.status, result: JSON.parse(refreshed.result_json || "{}") });
     }
-    return respond(request, env, { success: true, requestId, status: row.status, result });
+    return respond(request, env, { success: true, requestId, status: latest.status, result: latestResult });
   }
   if (path.startsWith("/api/ctopia/requests/") && request.method === "GET") {
     if (!odooOrigin) return forbidden();
