@@ -132,7 +132,7 @@
             for (const id of [event.linkedid, event.destlinkedid].filter(Boolean)) expected.callLinkedIds.add(String(id));
             for (const id of [event.uniqueid, event.destuniqueid].filter(Boolean)) expected.callUniqueIds.add(String(id));
         };
-        const phoneMatched = [event.destexten, event.connectedlinenum, event.destconnectedlinenum, event.calleridnum, event.destcalleridnum, event.exten, event.dialstring, event.destination, event.channel, event.destchannel, event.dialednumber]
+        const phoneMatched = [event.destexten, event.connectedlinenum, event.destconnectedlinenum, event.exten, event.dialstring, event.destination, event.destchannel, event.dialednumber]
             .filter(Boolean)
             .flatMap(value => {
                 const matches = String(value).match(/\+?\d[\d\s()./-]*\d/g);
@@ -141,6 +141,7 @@
             .includes(expected.phone);
         const linkedMatch = [event.linkedid, event.destlinkedid].filter(Boolean).some(id => expected.callLinkedIds.has(String(id)));
         const uniqueMatch = [event.uniqueid, event.destuniqueid].filter(Boolean).some(id => expected.callUniqueIds.has(String(id)));
+        const customerUniqueMatch = [event.uniqueid, event.destuniqueid].filter(Boolean).some(id => expected.customerUniqueIds.has(String(id)));
         const payloadType = raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw;
         let payloadKeys = [];
         try {
@@ -164,8 +165,22 @@
             agentMatch,
             outboundContext,
             linkedMatch,
-            uniqueMatch
+            uniqueMatch,
+            customerUniqueMatch
         };
+        if (type === 'newstate' && String(event.channelstatedesc || '').toLowerCase() === 'up') {
+            expected.newstateUpCount++;
+            expected.lastNewstateUp = {
+                phoneMatched,
+                agentMatch,
+                outboundContext,
+                linkedMatch,
+                uniqueMatch,
+                customerUniqueMatch,
+                context: String(event.context || '').slice(0, 80),
+                destContext: String(event.destcontext || '').slice(0, 80)
+            };
+        }
         const isDialBegin = type === 'dialbegin' || type === 'dial' && subEvent === 'begin';
         const isDialEnd = type === 'dialend' || type === 'dial' && subEvent === 'end';
         if (type === 'hangup') {
@@ -179,30 +194,24 @@
         }
         if (expected.ended || expected.customerAnswered) return;
         if (isDialBegin) {
-            if (phoneMatched || outboundContext && !agentMatch) rememberIds();
+            if (phoneMatched) {
+                rememberIds();
+                if (event.destuniqueid) expected.customerUniqueIds.add(String(event.destuniqueid));
+            }
             return;
         }
-        const outboundLegMatch = phoneMatched || uniqueMatch || outboundContext && !agentMatch;
-        if (isDialEnd) {
-            const status = String(event.dialstatus || '').toUpperCase();
-            if (status) expected.lastDialStatus = status;
-            if (!outboundLegMatch && !linkedMatch) return;
-            if (status !== 'ANSWER') return;
-            rememberIds();
-            expected.customerAnswered = true;
-            expected.connectedAt = Date.now();
-            expected.linkedId = String(event.linkedid || event.destlinkedid || '');
-            expected.uniqueId = String(event.uniqueid || event.destuniqueid || '');
-            expected.answerEvent = type === 'dial' ? 'dial:end' : 'dialend';
-            return;
-        }
-        if (type !== 'newstate' || String(event.channelstatedesc || '').toLowerCase() !== 'up' || !outboundLegMatch) return;
+        if (!isDialEnd) return;
+        const status = String(event.dialstatus || '').toUpperCase();
+        if (status) expected.lastDialStatus = status;
+        const customerLegMatch = !agentMatch && (phoneMatched || customerUniqueMatch);
+        expected.lastAMIEvent.customerLegMatch = customerLegMatch;
+        if (status !== 'ANSWER' || !customerLegMatch) return;
         rememberIds();
         expected.customerAnswered = true;
         expected.connectedAt = Date.now();
         expected.linkedId = String(event.linkedid || event.destlinkedid || '');
         expected.uniqueId = String(event.uniqueid || event.destuniqueid || '');
-        expected.answerEvent = 'newstate';
+        expected.answerEvent = type === 'dial' ? 'dial:end' : 'dialend';
     };
     const installAMIEventHook = () => {
         const descriptor = Object.getOwnPropertyDescriptor(PAGE, 'Full_Event');
@@ -335,7 +344,7 @@
         const sipStatus = state.phonePage.document.getElementById('regStatus')?.textContent.trim() || '';
         if (!/registered/i.test(sipStatus)) throw new Error('CTOPIA SIP account is not registered. Complete the initial QCC username/password login and wait until the phone status shows Registered.');
         if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
-        const expected = { phone, expiresAt: Date.now() + 180000, matched: false, session: null, answerTriggered: false, established: false, customerAnswered: false, connectedAt: 0, ended: false, cancelled: false, callLinkedIds: new Set(), callUniqueIds: new Set(), amiEventCount: 0, amiEventTypes: Object.create(null), lastAMIEvent: null };
+        const expected = { phone, expiresAt: Date.now() + 180000, matched: false, session: null, answerTriggered: false, established: false, customerAnswered: false, connectedAt: 0, ended: false, cancelled: false, callLinkedIds: new Set(), callUniqueIds: new Set(), customerUniqueIds: new Set(), newstateUpCount: 0, lastNewstateUp: null, amiEventCount: 0, amiEventTypes: Object.create(null), lastAMIEvent: null };
         state.expectedAgentCall = expected;
         PAGE.clearTimeout(state.expectedCallTimer);
         state.expectedCallTimer = PAGE.setTimeout(() => {
@@ -461,7 +470,7 @@
         await waitForAutoAnswer(item, expected);
         return { ...result, autoAnswered: true, expected };
     };
-    const getAMIDiagnostics = expected => expected ? { eventCount: expected.amiEventCount || 0, eventTypes: Object.entries(expected.amiEventTypes || {}).slice(0, 12).map(([name, count]) => ({ name, count })), lastDialStatus: expected.lastDialStatus || '', lastEvent: expected.lastAMIEvent || null } : null;
+    const getAMIDiagnostics = expected => expected ? { eventCount: expected.amiEventCount || 0, eventTypes: Object.entries(expected.amiEventTypes || {}).slice(0, 12).map(([name, count]) => ({ name, count })), lastDialStatus: expected.lastDialStatus || '', answerEvent: expected.answerEvent || '', newstateUpCount: expected.newstateUpCount || 0, lastNewstateUp: expected.lastNewstateUp || null, lastEvent: expected.lastAMIEvent || null } : null;
     const acknowledge = async (item, status, message, details = {}) => {
         const diagnostics = details.diagnostics || getAMIDiagnostics(details.expected);
         await request('/api/ctopia/bridge/ack', { method: 'POST', body: { requestId: item.requestId, status, message, phone: item.phone, httpStatus: details.httpStatus || 0, autoAnswered: details.autoAnswered === true, customerAnswered: details.customerAnswered === true, connectedAt: details.connectedAt || 0, endedAt: details.endedAt || 0, ...(diagnostics ? { diagnostics } : {}) } });
