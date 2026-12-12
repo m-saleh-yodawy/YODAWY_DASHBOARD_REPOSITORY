@@ -59,14 +59,25 @@
         if (!expected || expected.cancelled) return;
         const event = parseAMIEvent(raw);
         const type = String(event.Event || '').toLowerCase();
+        const context = [event.Context, event.DestContext].join(' ');
         const extensions = [channelExtension(event.Channel), channelExtension(event.DestChannel)].filter(Boolean);
+        const agentMatch = Boolean(expected.agentExtension && extensions.includes(expected.agentExtension));
+        const outboundContext = /macro-dialout-trunk|macro-dial-one/i.test(context);
+        const rememberIds = () => {
+            for (const id of [event.Linkedid, event.DestLinkedid].filter(Boolean)) expected.callLinkedIds.add(String(id));
+            for (const id of [event.Uniqueid, event.DestUniqueid].filter(Boolean)) expected.callUniqueIds.add(String(id));
+        };
+        const phoneMatched = [event.DestExten, event.ConnectedLineNum, event.DestConnectedLineNum, event.CallerIDNum, event.DestCallerIDNum, event.Exten, event.DialString]
+            .filter(Boolean)
+            .flatMap(value => {
+                const matches = String(value).match(/\\+?\\d[\\d\\s()./-]*\\d/g);
+                return (matches?.length ? matches : [value]).map(normalizePhone);
+            })
+            .includes(expected.phone);
         if (type === 'hangup') {
-            const linkedIds = [event.Linkedid, event.DestLinkedid].filter(Boolean).map(String);
-            const uniqueIds = [event.Uniqueid, event.DestUniqueid].filter(Boolean).map(String);
-            const linkedMatch = linkedIds.some(id => expected.callLinkedIds?.has(id));
-            const uniqueMatch = uniqueIds.some(id => expected.callUniqueIds?.has(id));
-            const agentMatch = Boolean(expected.customerAnswered && expected.agentExtension && extensions.includes(expected.agentExtension));
-            if (linkedMatch || uniqueMatch || agentMatch) {
+            const linkedMatch = [event.Linkedid, event.DestLinkedid].filter(Boolean).some(id => expected.callLinkedIds.has(String(id)));
+            const uniqueMatch = [event.Uniqueid, event.DestUniqueid].filter(Boolean).some(id => expected.callUniqueIds.has(String(id)));
+            if (linkedMatch || uniqueMatch || expected.customerAnswered && agentMatch) {
                 expected.ended = true;
                 expected.hangupAt = Date.now();
                 expected.hangupCause = String(event.Cause || '');
@@ -75,30 +86,33 @@
             return;
         }
         if (expected.ended || expected.customerAnswered) return;
-        const context = [event.Context, event.DestContext].join(' ');
-        if (!/macro-dialout-trunk/i.test(context)) return;
-        const dialStatus = String(event.DialStatus || '').toUpperCase();
-        if (type === 'dialend' && dialStatus && dialStatus !== 'ANSWER') {
-            expected.ended = true;
-            expected.dialStatus = dialStatus;
+        if (type === 'dialend') {
+            if (!outboundContext && !agentMatch) return;
+            const status = String(event.DialStatus || '').toUpperCase();
+            if (status !== 'ANSWER') {
+                if (status) {
+                    rememberIds();
+                    expected.ended = true;
+                    expected.dialStatus = status;
+                }
+                return;
+            }
+            rememberIds();
+            expected.customerAnswered = true;
+            expected.connectedAt = Date.now();
+            expected.linkedId = String(event.Linkedid || event.DestLinkedid || '');
+            expected.uniqueId = String(event.Uniqueid || event.DestUniqueid || '');
+            expected.answerEvent = 'dialend';
             return;
         }
-        if (type !== 'newstate' || String(event.ChannelStateDesc || '').toLowerCase() !== 'up') return;
-        const rawNumbers = [event.DestExten, event.ConnectedLineNum, event.DestConnectedLineNum, event.CallerIDNum, event.DestCallerIDNum, event.Exten, event.DialString].filter(Boolean);
-        const candidates = rawNumbers.flatMap(value => {
-            const matches = String(value).match(/\+?\d[\d\s()./-]*\d/g);
-            return (matches?.length ? matches : [value]).map(normalizePhone).filter(Boolean);
-        });
-        const phoneMatched = candidates.includes(expected.phone);
-        if (!phoneMatched && !expected.agentExtension) return;
+        if (type !== 'newstate' || String(event.ChannelStateDesc || '').toLowerCase() !== 'up' || !outboundContext) return;
+        if (!phoneMatched && !agentMatch) return;
+        rememberIds();
         expected.customerAnswered = true;
         expected.connectedAt = Date.now();
         expected.linkedId = String(event.Linkedid || event.DestLinkedid || '');
         expected.uniqueId = String(event.Uniqueid || event.DestUniqueid || '');
-        expected.callLinkedIds = new Set([event.Linkedid, event.DestLinkedid].filter(Boolean).map(String));
-        expected.callUniqueIds = new Set([event.Uniqueid, event.DestUniqueid].filter(Boolean).map(String));
-        if (extensions.length) expected.agentExtension = extensions.find(value => value === expected.agentExtension) || expected.agentExtension || extensions[0];
-        expected.answerEvent = type;
+        expected.answerEvent = 'newstate';
     };
     const installAMIEventHook = () => {
         const descriptor = Object.getOwnPropertyDescriptor(PAGE, 'Full_Event');
