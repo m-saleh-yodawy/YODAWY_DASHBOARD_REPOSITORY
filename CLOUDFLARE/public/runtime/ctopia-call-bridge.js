@@ -52,7 +52,7 @@
         }
         const originalReceiveCall = phonePage.ReceiveCall;
         const originalAnswerAudioCall = phonePage.AnswerAudioCall;
-        if (typeof originalReceiveCall !== 'function' || typeof originalAnswerAudioCall !== 'function' || typeof phonePage.Answer_Type_JS !== 'string' || typeof phonePage.countSessions !== 'function') return false;
+        if (typeof originalReceiveCall !== 'function' || typeof originalAnswerAudioCall !== 'function' || typeof phonePage.Answer_Type_JS !== 'string' || typeof phonePage.countSessions !== 'function' || typeof phonePage.userAgent?.isRegistered !== 'function' || typeof phonePage.userAgent?.transport?.isConnected !== 'function') return false;
         if (originalReceiveCall.__YD_CTOPIA_AUTOANSWER_HOOK__ && originalAnswerAudioCall.__YD_CTOPIA_AUTOANSWER_HOOK__) {
             state.phonePage = phonePage;
             return true;
@@ -71,6 +71,9 @@
             const previousAnswerType = phonePage.Answer_Type_JS;
             const NativeAudio = phonePage.Audio;
             const NativeNotification = phonePage.Notification;
+            const pageDocument = PAGE.document;
+            const nativeGetElementById = pageDocument.getElementById;
+            const ownGetElementById = Object.getOwnPropertyDescriptor(pageDocument, 'getElementById');
             phonePage.Answer_Type_JS = 'Auto_Answer';
             try {
                 phonePage.Audio = function () {
@@ -80,6 +83,15 @@
                     return audio;
                 };
                 phonePage.Notification = { permission: 'denied' };
+                Object.defineProperty(pageDocument, 'getElementById', {
+                    configurable: true,
+                    writable: true,
+                    value: function (id) {
+                        if (id === 'Personal_Login_Duration') return { innerHTML: 'OUTBOUND' };
+                        if (id === 'Personal_Pause_Duration') return { innerHTML: '' };
+                        return nativeGetElementById.call(this, id);
+                    }
+                });
                 const result = originalReceiveCall.apply(this, arguments);
                 const stateChange = session?.stateChange;
                 if (typeof stateChange?.addListener === 'function') {
@@ -90,6 +102,8 @@
                 if (String(session?.state || '').toLowerCase() === 'established') expected.established = true;
                 return result;
             } finally {
+                if (ownGetElementById) Object.defineProperty(pageDocument, 'getElementById', ownGetElementById);
+                else delete pageDocument.getElementById;
                 phonePage.Answer_Type_JS = previousAnswerType;
                 phonePage.Audio = NativeAudio;
                 phonePage.Notification = NativeNotification;
@@ -108,12 +122,9 @@
         return true;
     };
     const armAutoAnswer = phone => {
-        const loginDuration = PAGE.document.getElementById('Personal_Login_Duration');
-        const pauseDuration = PAGE.document.getElementById('Personal_Pause_Duration');
-        if (!loginDuration || !pauseDuration) throw new Error('CTOPIA agent status is unavailable. Refresh the QCC tab and verify the agent connection.');
-        if (!loginDuration.textContent.trim()) throw new Error('CTOPIA agent is not logged in to any queue. Open QCC User Options, click the red Log In control, confirm, and wait until Login Duration appears.');
-        if (pauseDuration.textContent.trim()) throw new Error('CTOPIA agent is paused. Use Back From Break in QCC before placing a call.');
-        if (!installAutoAnswerHook()) throw new Error('CTOPIA SIP phone is not ready. The call was not started.');
+        if (!installAutoAnswerHook()) throw new Error('CTOPIA phone is not initialized. Complete the initial QCC username/password login and wait for SIP registration.');
+        const userAgent = state.phonePage.userAgent;
+        if (!userAgent.transport.isConnected() || !userAgent.isRegistered()) throw new Error('CTOPIA phone is not registered. Complete the initial QCC username/password login and wait until SIP shows Registered.');
         if (state.phonePage.countSessions() > 0) throw new Error('CTOPIA phone is busy. End the current call before starting another one.');
         const expected = { phone, expiresAt: Date.now() + 12000, matched: false, session: null, answerTriggered: false, established: false };
         state.expectedAgentCall = expected;
