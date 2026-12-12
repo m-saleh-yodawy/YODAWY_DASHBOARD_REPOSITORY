@@ -92,21 +92,22 @@
                     return;
                 }
             } catch {}
-            const pairPattern = /(?:^|[,{;\r\n])\s*["']?([A-Za-z][A-Za-z0-9_-]*)["']?\s*:\s*(?:"((?:\\.|[^"\\])*)"|([^,\r\n}\]]*))/g;
-            let matched = false;
+            const pairPattern = /(?:^|[,{;])\s*["']?([A-Za-z][A-Za-z0-9_-]*)["']?\s*:\s*(?:"((?:\\.|[^"\\])*)"|([^,\r\n}\]]*))/g;
             for (const match of text.matchAll(pairPattern)) {
-                matched = true;
                 let item = match[2] !== undefined ? match[2] : String(match[3] || '').trim().replace(/,$/, '');
                 if (match[2] !== undefined) {
                     try { item = JSON.parse('"' + match[2] + '"'); } catch {}
                 }
                 assign(match[1], item);
             }
-            if (!matched) {
+            if (/[\r\n]/.test(text)) {
                 for (const line of text.split(/\r\n|\n|\r|\\r\\n|\\n/)) {
                     const index = line.indexOf(':');
                     if (index > 0) assign(line.slice(0, index), line.slice(index + 1));
                 }
+            } else if (!pairPattern.test(text)) {
+                const index = text.indexOf(':');
+                if (index > 0) assign(text.slice(0, index), text.slice(index + 1));
             }
         };
         visit(raw);
