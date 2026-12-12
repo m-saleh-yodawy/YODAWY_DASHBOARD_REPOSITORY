@@ -44,11 +44,17 @@
     const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
     const parseAMIEvent = raw => {
         const event = Object.create(null);
-        const parseText = value => {
-            for (const line of String(value || '').split(/\r\n|\n|\r|\\r\\n|\\n/)) {
-                const index = line.indexOf(':');
-                if (index > 0) event[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim();
+        const assign = (key, value) => {
+            const name = String(key || '').replace(/^[\\s{["']+|[\\s}"',]+$/g, '').trim().toLowerCase();
+            if (!name) return;
+            let normalized = value;
+            if (typeof normalized === 'string') {
+                normalized = normalized.trim().replace(/,\\s*$/, '');
+                if (normalized.startsWith('"') && normalized.endsWith('"')) {
+                    try { normalized = JSON.parse(normalized); } catch { normalized = normalized.slice(1, -1); }
+                }
             }
+            if (normalized !== null && normalized !== undefined && typeof normalized !== 'object') event[name] = String(normalized).trim();
         };
         const visit = value => {
             if (value === null || value === undefined) return;
@@ -58,8 +64,8 @@
             }
             if (value instanceof Map) {
                 for (const [key, item] of value.entries()) {
-                    if (item !== null && item !== undefined && typeof item !== 'object') event[String(key).trim().toLowerCase()] = String(item).trim();
-                    else visit(item);
+                    if (item && typeof item === 'object') visit(item);
+                    else assign(key, item);
                 }
                 return;
             }
@@ -67,28 +73,44 @@
                 for (const key of Object.getOwnPropertyNames(value)) {
                     let item;
                     try { item = value[key]; } catch { continue; }
-                    if (item === null || item === undefined) continue;
-                    const name = String(key).trim().toLowerCase();
-                    if (typeof item === 'object') visit(item);
-                    else event[name] = String(item).trim();
+                    if (item && typeof item === 'object') visit(item);
+                    else if (typeof item === 'string' && /[\\r\\n]/.test(item) && /:\\s*/.test(item)) visit(item);
+                    else assign(key, item);
                 }
                 return;
             }
             const text = String(value || '').trim();
             if (!text) return;
-            if (text[0] === '{' || text[0] === '[') {
-                try {
-                    const parsed = JSON.parse(text);
-                    if (parsed && typeof parsed === 'object') {
-                        visit(parsed);
-                        return;
-                    }
-                } catch {}
+            try {
+                const parsed = JSON.parse(text);
+                if (parsed && typeof parsed === 'object') {
+                    visit(parsed);
+                    return;
+                }
+                if (typeof parsed === 'string' && parsed !== text) {
+                    visit(parsed);
+                    return;
+                }
+            } catch {}
+            const pairPattern = /(?:^|[,{;\\r\\n])\\s*["']?([A-Za-z][A-Za-z0-9_-]*)["']?\\s*:\\s*(?:"((?:\\\\.|[^"\\\\])*)"|([^,\\r\\n}\\]]*))/g;
+            let matched = false;
+            for (const match of text.matchAll(pairPattern)) {
+                matched = true;
+                let item = match[2] !== undefined ? match[2] : String(match[3] || '').trim().replace(/,$/, '');
+                if (match[2] !== undefined) {
+                    try { item = JSON.parse('"' + match[2] + '"'); } catch {}
+                }
+                assign(match[1], item);
             }
-            parseText(text);
+            if (!matched) {
+                for (const line of text.split(/\\r\\n|\\n|\\r|\\\\r\\\\n|\\\\n/)) {
+                    const index = line.indexOf(':');
+                    if (index > 0) assign(line.slice(0, index), line.slice(index + 1));
+                }
+            }
         };
         visit(raw);
-        if (!event.event) event.event = String(event.eventname || event.name || event.type || '').trim();
+        if (!event.event) event.event = event.eventname || event.eventtype || event.type || event.name || '';
         return event;
     };
     const channelExtension = value => {
