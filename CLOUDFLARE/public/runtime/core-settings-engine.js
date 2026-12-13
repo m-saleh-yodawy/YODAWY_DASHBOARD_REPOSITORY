@@ -84,7 +84,7 @@
         const key = Object.keys(users).find(id => String(id).trim().toUpperCase() === normalizedId);
         const state = key ? users[key]?.[toolId] : undefined;
         if (state === 'ENABLED' || state === 'DISABLED') return state;
-        return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';
+        return ['TOOL-019', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';
     };
 
     const getToolState = toolId => {
