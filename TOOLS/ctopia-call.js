@@ -21,7 +21,7 @@
     style.textContent = `
 [data-yd-ctopia-row]{display:inline-flex!important;align-items:center!important;gap:20px!important;width:max-content!important;max-width:none!important;flex-wrap:nowrap!important;margin:0!important;white-space:nowrap!important;vertical-align:middle!important}
 [data-yd-ctopia-row] > :first-child{display:inline-block!important;white-space:nowrap!important;width:max-content!important;min-width:max-content!important;max-width:none!important;flex:0 0 auto!important;overflow:visible!important}
-[data-yd-ctopia-controls]{display:inline-flex!important;align-items:center!important;gap:8px!important;margin:0!important;vertical-align:middle!important;white-space:nowrap!important}
+[data-yd-ctopia-controls]{display:inline-flex!important;align-items:center!important;gap:8px!important;margin:0!important;vertical-align:middle!important;white-space:nowrap!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-row]{display:contents!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-controls]{display:none!important}
 [data-yd-ctopia-call],[data-yd-ctopia-cancel]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:24px!important;min-width:34px!important;min-height:24px!important;max-width:34px!important;max-height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:6px!important;cursor:pointer!important;line-height:1!important;vertical-align:middle!important;flex:0 0 34px!important;transition:opacity .15s ease,filter .15s ease!important}
 [data-yd-ctopia-call]{background:#198754!important;color:#fff!important}
 [data-yd-ctopia-cancel]{background:#dc3545!important;color:#fff!important}
@@ -205,6 +205,7 @@
         row.setAttribute('data-yd-ctopia-row', '');
         const controls = PAGE.document.createElement('span');
         controls.setAttribute('data-yd-ctopia-controls', '');
+        controls.setAttribute('data-yd-screenshot-exclude', 'true');
         const callButton = PAGE.document.createElement('button');
         callButton.type = 'button';
         callButton.innerHTML = CALL_ICON;
@@ -261,6 +262,7 @@
         });
     };
     const instance = {
+        screenshotBehavior: 'hide-only',
         supportsPause: false,
         destroy: async () => {
             if (state.destroyed) return true;

@@ -489,6 +489,7 @@
                 if (state.dialog === dialog) state.dialog = null;
             });
             dialog.open();
+            dialog.$modal?.[0]?.setAttribute('data-yd-screenshot-exclude', 'true');
             if (quotation.messages.length) notify(quotation.messages.join(' '));
         } catch (error) {
             notify(error?.message || 'Could not open the OM form.');

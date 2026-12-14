@@ -233,8 +233,8 @@ const captureCanvas=async()=>{
                 });
             },
             ignoreElements:element=>{
-                const selector='#yd-screenshot-toast,#yd-screenshot-overlay,#yd-tools-systray-item,#yd-tools-systray-dropdown,#noitems-panel,#noitems-systray-item,#ordered-panel,#ordered-systray-item,#ms-stock-hzb-checker,#ms-stock-hzb-systray-item,#ydDirectSplitButton,#ydDirectSplitDialog,#tm-confirmation-buttons,#tmSplitButton,#tm-split-selector-button';
-                return element.id===ITEM_ID||element.matches?.(selector)||element.closest?.(selector);
+                const selector='[data-yd-screenshot-exclude="true"],[data-yd-screenshotshot-exclude="true"],.yd-screenshot-exclude,.yd-screenshotshot-exclude,#yd-screenshot-toast,#yd-screenshot-overlay,#yd-tools-systray-item,#yd-tools-systray-dropdown,#noitems-panel,#noitems-systray-item,#ordered-panel,#ordered-systray-item,#ms-stock-hzb-checker,#ms-stock-hzb-systray-item,#ydDirectSplitButton,#ydDirectSplitDialog,#tm-confirmation-buttons,#tmSplitButton,#tm-split-selector-button';
+                return element.id===ITEM_ID||element.getAttribute('data-yd-screenshotshot-exclude')==='true'||element.getAttribute('data-yd-screenshot-exclude')==='true'||element.classList?.contains('yd-screenshotshot-exclude')||element.classList?.contains('yd-screenshot-exclude')||element.matches?.(selector)||element.closest?.(selector);
             }
         });
 
@@ -285,7 +285,7 @@ const cleanCapture=async(signal)=>{
         '#noitems-panel','#noitems-systray-item','#ordered-panel','#ordered-systray-item',
         '#ms-stock-hzb-checker','#ms-stock-hzb-systray-item','#ydDirectSplitButton','#ydDirectSplitDialog',
         '#tm-confirmation-buttons','#tm-alt-call-popup','.yodawy-copy-success','.yd-open-erx-backdrop',
-        '[data-yd-log-note-tool]','.ms-alt-qty-warning','.yd-mc-layer','[data-yd-screenshotshot-exclude="true"]','.yd-screenshotshot-exclude'
+        '[data-yd-log-note-tool]','.ms-alt-qty-warning','.yd-mc-layer','[data-yd-screenshotshot-exclude="true"]','.yd-screenshotshot-exclude','[data-yd-screenshot-exclude="true"]','.yd-screenshot-exclude'
     ].join(',');
     const entries=Object.entries(registry).filter(([id,instance])=>id!==TOOL_ID&&instance&&typeof instance==='object'&&instance.screenshotBehavior==='pause-required');
     const paused=[];

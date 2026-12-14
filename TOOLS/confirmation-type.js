@@ -440,7 +440,7 @@
                 className: 'tm-confirm-toast',
                 textContent: message
             });
-
+            toast.setAttribute('data-yd-screenshot-exclude', 'true');
             document.body.appendChild(toast);
 
             requestAnimationFrame(() => {

@@ -314,7 +314,7 @@ injectStyles();
 const instance={
     id:TOOL_ID,
     path:'TOOLS/alternative-quantity-warning.js',
-    screenshotBehavior:'hide-only',
+    screenshotBehavior:'pause-required',
     supportsPause:true,
     pause(){
         return this.suspend();

@@ -27,6 +27,8 @@
     let running = false;
     let paused = false;
     let processing = false;
+    let stopRequested = false;
+    let activeWorkers = 0;
     let destroyed = false;
     let domController = new AbortController();
 
@@ -1798,48 +1800,24 @@ function updateProgress() {
 }
 
 async function runWorker(queue) {
-    while (
-        queue.length &&
-        running &&
-        !destroyed
-    ) {
-        while (
-            paused &&
-            running &&
-            !destroyed
-        ) {
-            await sleep(500);
-        }
-
-        if (
-            !running ||
-            destroyed
-        ) {
-            return;
-        }
-
-        const ticketId =
-              queue.shift();
-
+    while (queue.length && running && !destroyed && !stopRequested) {
+        while (paused && running && !destroyed && !stopRequested) await sleep(100);
+        if (!running || destroyed || stopRequested) return;
+        const ticketId = queue.shift();
+        activeWorkers++;
         try {
-            await processTicket(
-                ticketId
-            );
-        } catch (error) {
+            await processTicket(ticketId);
+        } catch {}
+        finally {
+            activeWorkers--;
         }
-
+        if (destroyed || stopRequested) return;
         completed++;
-
         updateProgress();
         updateStats();
-
-        if (completed < total) {
-            updateStatus(
-                `FETCH ${completed}/${total}`
-                );
-            }
-        }
+        if (completed < total) updateStatus(`FETCH ${completed}/${total}`);
     }
+}
 
 async function runQueue() {
     if (
@@ -1912,15 +1890,14 @@ async function runQueue() {
         );
     }
 
-    await Promise.all(
-        workers
-    );
+    await Promise.all(workers);
 
-    if (
-        running &&
-        !paused &&
-        !destroyed
-    ) {
+    if (stopRequested) {
+        running = false;
+        paused = false;
+        updateControls();
+        updateStatus('STOPPED');
+    } else if (running && !paused && !destroyed) {
         completed =
             total;
 
@@ -1960,6 +1937,8 @@ function startAutomation() {
 
     running = true;
     paused = false;
+    stopRequested = false;
+    activeWorkers = 0;
 
     total = 0;
     completed = 0;
@@ -1981,7 +1960,15 @@ function startAutomation() {
 
 function destroy() {
     if (destroyed) return true;
-    if (running || processing) return false;
+    if (running || processing) {
+        stopRequested = true;
+        paused = false;
+        updateControls();
+        updateStatus('STOPPING');
+        document.getElementById('ordered-panel')?.style.setProperty('display', 'none', 'important');
+        document.getElementById('ordered-systray-item')?.style.setProperty('display', 'none', 'important');
+        return false;
+    }
 
     destroyed = true;
     running = false;
@@ -2023,7 +2010,7 @@ function destroy() {
 const api = {
     id: TOOL_ID,
     path: 'TOOLS/ordered-by-warehouse.js',
-    screenshotBehavior: 'hide-only',
+    screenshotBehavior: 'pause-required',
     supportsPause: true,
     destroy,
     async pause() {
@@ -2035,13 +2022,23 @@ const api = {
         }
         document.getElementById('ordered-panel')?.style.setProperty('display', 'none', 'important');
         document.getElementById('ordered-systray-item')?.style.setProperty('display', 'none', 'important');
-        return true;
+        const deadline = Date.now() + 7000;
+        while (activeWorkers && Date.now() < deadline) await sleep(25);
+        if (activeWorkers && !stopRequested) {
+            paused = false;
+            document.getElementById('ordered-panel')?.style.removeProperty('display');
+            document.getElementById('ordered-systray-item')?.style.removeProperty('display');
+            updateControls();
+            updateStatus('RUNNING');
+        }
+        return activeWorkers === 0;
     },
     async suspend() {
         return this.pause();
     },
     async resume() {
         if (destroyed) return false;
+        stopRequested = false;
         if (running && paused) {
             paused = false;
             updateControls();

@@ -292,15 +292,23 @@
         screenshotBehavior: 'hide-only',
         supportsPause: true,
         pause: () => {
-            if (state.destroyed || state.busy) return false;
+            if (state.destroyed) return true;
             state.suspended = true;
+            if (state.busy) {
+                state.modal?.style.setProperty('display', 'none', 'important');
+                return true;
+            }
             release();
             document.getElementById('yd-open-erx-style')?.remove();
             return true;
         },
         suspend: () => {
-            if (state.destroyed || state.busy) return false;
+            if (state.destroyed) return true;
             state.suspended = true;
+            if (state.busy) {
+                state.modal?.style.setProperty('display', 'none', 'important');
+                return true;
+            }
             release();
             document.getElementById('yd-open-erx-style')?.remove();
             return true;
@@ -308,6 +316,7 @@
         resume: () => {
             if (state.destroyed) return false;
             state.suspended = false;
+            state.modal?.style.removeProperty('display');
             if (!state.observer && document.body) {
                 state.observer = new MutationObserver(setup);
                 state.observer.observe(document.body, { childList: true, subtree: true, characterData: true });

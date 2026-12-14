@@ -11,6 +11,8 @@
     const page = document.defaultView || global;
     const loadedTools = new Map();
     const pendingTools = new Map();
+    const pendingStops = new Set();
+    let pendingStopTimer = null;
 
     let manifest = [];
     let unavailableTools = [];
@@ -558,25 +560,41 @@
 
     const rebuildTool = async toolId => {
         const tool = getTool(toolId);
-        await destroyTool(toolId);
+        if (!await destroyTool(toolId)) return false;
         return start(tool);
+    };
+
+    const schedulePendingStops = () => {
+        if (pendingStopTimer || !pendingStops.size) return;
+        pendingStopTimer = setTimeout(async () => {
+            pendingStopTimer = null;
+            for (const toolId of [...pendingStops]) {
+                try {
+                    if (await destroyTool(toolId)) pendingStops.delete(toolId);
+                } catch {}
+            }
+            schedulePendingStops();
+        }, 250);
     };
 
     const stop = async toolId => {
         const instance = loadedTools.get(toolId);
-
         if (!instance && !getToolInstance(toolId)) return false;
-
-        const registry = getRegistry();
-        const registered = registry?.[toolId];
-
+        const registered = getToolInstance(toolId);
         if (typeof registered?.destroy !== 'function') {
             if (instance) instance.destroyable = false;
             return false;
         }
-
         try {
-            return await destroyTool(toolId);
+            if (await destroyTool(toolId)) {
+                pendingStops.delete(toolId);
+                return true;
+            }
+            const paused = await pauseTool(toolId);
+            if (!paused.paused && !paused.alreadyPaused && !paused.busy && paused.reason !== 'PAUSE_NOT_SUPPORTED') return false;
+            pendingStops.add(toolId);
+            schedulePendingStops();
+            return true;
         } catch (error) {
             throw createError(`Failed to stop tool ${toolId}: ${error.message}`);
         }
@@ -589,7 +607,9 @@
         }
         const existing = loadedTools.get(tool.id);
         if (existing && existing.path === tool.path && existing.sha256 === tool.sha256) {
+            pendingStops.delete(tool.id);
             const rec = getLifecycleRecord(tool.id);
+            if (rec?.state === LIFECYCLE_STATES.PAUSED) return resumeTool(tool.id);
             if (rec && rec.state === LIFECYCLE_STATES.UNINITIALIZED) rec.state = LIFECYCLE_STATES.ACTIVE;
             return true;
         }
@@ -707,10 +727,13 @@
     const stopAll = async () => {
         const ids = [...loadedTools.keys()];
         const results = await Promise.allSettled(ids.map(stop));
+        return results.every(result => result.status === 'fulfilled' && result.value === true);
+    };
 
-        return results.every(result =>
-            result.status === 'fulfilled' && result.value === true
-        );
+    const rebuildAll = async () => {
+        const ids = [...loadedTools.keys()];
+        const results = await Promise.allSettled(ids.map(rebuildTool));
+        return results.every(result => result.status === 'fulfilled' && result.value === true);
     };
 
     const getManifest = () => {
@@ -739,6 +762,7 @@
     };
 
     const EXCLUDE_ATTR = 'data-yd-screenshotshot-exclude';
+    const LEGACY_EXCLUDE_ATTR = 'data-yd-screenshot-exclude';
     const EXCLUDE_CLASS = 'yd-screenshotshot-exclude';
     const DEFAULT_EXCLUDED_SELECTORS = [
         '#yd-dashboard-menu-item',
@@ -764,10 +788,16 @@
         '#tm-alt-call-popup',
         '.yodawy-copy-success',
         '.yd-open-erx-backdrop',
+        '.yd-com-toast',
+        '.tm-confirm-toast',
+        '.yds-panel',
+        '.yd-create-om-wide',
+        '.yd-mc-layer',
+        '[data-yd-ctopia-controls]',
         '[data-yd-log-note-tool]',
         '.ms-alt-qty-warning',
-        '.yd-mc-layer',
-        '.yd-mc-copy-btn'
+        '.yd-mc-copy-btn',
+        '[data-yd-screenshot-exclude="true"]'
     ];
     const registeredExclusions = new Set();
     let captureSequence = 0;
@@ -781,6 +811,7 @@
         registeredExclusions.add(entry);
         if (target instanceof Element) {
             target.setAttribute(EXCLUDE_ATTR, 'true');
+            target.setAttribute(LEGACY_EXCLUDE_ATTR, 'true');
         }
         return () => {
             registeredExclusions.delete(entry);
@@ -792,7 +823,7 @@
         const addNode = node => {
             if (node instanceof Element && node.isConnected) nodes.add(node);
         };
-        document.querySelectorAll(`[${EXCLUDE_ATTR}="true"], .${EXCLUDE_CLASS}`).forEach(addNode);
+        document.querySelectorAll(`[${EXCLUDE_ATTR}="true"], [${LEGACY_EXCLUDE_ATTR}="true"], .${EXCLUDE_CLASS}, .yd-screenshot-exclude`).forEach(addNode);
         for (const selector of DEFAULT_EXCLUDED_SELECTORS) {
             try {
                 document.querySelectorAll(selector).forEach(addNode);
@@ -816,8 +847,8 @@
 
     const isScreenshotExcludedElement = element => {
         if (!(element instanceof Element)) return false;
-        if (element.getAttribute(EXCLUDE_ATTR) === 'true' || element.classList?.contains(EXCLUDE_CLASS)) return true;
-        const combined = `[${EXCLUDE_ATTR}="true"], .${EXCLUDE_CLASS}, ${DEFAULT_EXCLUDED_SELECTORS.join(',')}`;
+        if (element.getAttribute(EXCLUDE_ATTR) === 'true' || element.getAttribute(LEGACY_EXCLUDE_ATTR) === 'true' || element.classList?.contains(EXCLUDE_CLASS) || element.classList?.contains('yd-screenshot-exclude')) return true;
+        const combined = `[${EXCLUDE_ATTR}="true"], [${LEGACY_EXCLUDE_ATTR}="true"], .${EXCLUDE_CLASS}, .yd-screenshot-exclude, ${DEFAULT_EXCLUDED_SELECTORS.join(',')}`;
         try {
             if (element.matches?.(combined) || element.closest?.(combined)) return true;
         } catch {}
@@ -1570,7 +1601,9 @@
             return out;
         },
         destroy: destroyTool,
+        destroyAll: stopAll,
         rebuild: rebuildTool,
+        rebuildAll,
         pause: pauseTool,
         resume: resumeTool,
         refresh: async toolId => {
@@ -1604,6 +1637,8 @@
         start: async toolId => start(getTool(toolId)),
         stop,
         stopAll,
+        destroyAll: stopAll,
+        rebuildAll,
         getManifest,
         getLoadedTools,
         getSyncFailures: () => syncFailures.map(item => ({ ...item })),

@@ -274,7 +274,9 @@ const openTicket=async id=>{
     const link=row.querySelector('a[href*="id="]')||row.querySelector('.o_data_cell');
     if(link)link.click();
     else row.click();
-    return !!await waitFor(()=>isFormView()&&getCurrentTicketId()===id,7000,25);
+    const opened=!!await waitFor(()=>isFormView()&&getCurrentTicketId()===id,7000,25);
+    if(!opened&&(state.destroyed||state.stopRequested)&&isFormView()&&getCurrentTicketId()===id)history.back();
+    return opened;
 };
 
 const backToList=async()=>{
@@ -450,86 +452,13 @@ const saveScreenshotManual=async(blob,message='No items need to check')=>{
 
 const takeScreenshot=async()=>{
     const coordinator=window.YODAWY_SCREENSHOT_COORDINATOR;
-    if(coordinator&&typeof coordinator.capture==='function'){
-        return coordinator.capture({
-            requesterToolId:TOOL_ID,
-            scale:1,
-            quality:0.9,
-            renderer:typeof html2canvas==='function'?html2canvas:undefined
-        });
-    }
-    const root=document.documentElement;
-    const body=document.body;
-    const fixed=[];
-    const markers=[];
-    // Viewport-only dimensions: capture strictly visible webpage viewport inside the active tab
-    const viewportWidth=Math.max(1,Math.round(window.visualViewport?.width||window.innerWidth||root.clientWidth||0));
-    const viewportHeight=Math.max(1,Math.round(window.visualViewport?.height||window.innerHeight||root.clientHeight||0));
-    const scrollX=Math.round(window.scrollX??window.pageXOffset??root.scrollLeft??0);
-    const scrollY=Math.round(window.scrollY??window.pageYOffset??root.scrollTop??0);
-    const scale=1;
-
-    try{
-        const rawCanvas=await html2canvas(root,{
-            backgroundColor:'#fff',
-            scale,
-            useCORS:true,
-            logging:false,
-            imageTimeout:0,
-            x:scrollX,
-            y:scrollY,
-            width:viewportWidth,
-            height:viewportHeight,
-            windowWidth:window.innerWidth||viewportWidth,
-            windowHeight:window.innerHeight||viewportHeight,
-            scrollX:0,
-            scrollY:0,
-            onclone:clonedDocument=>{
-                clonedDocument.querySelectorAll('[data-noitems-capture]').forEach(element=>{
-                    const item=fixed.find(entry=>entry.marker===element.getAttribute('data-noitems-capture'));
-                    if(!item)return;
-                    element.style.setProperty('position','absolute','important');
-                    element.style.setProperty('left',`${item.left}px`,'important');
-                    element.style.setProperty('top',`${item.top}px`,'important');
-                    element.style.setProperty('right','auto','important');
-                    element.style.setProperty('bottom','auto','important');
-                    element.style.setProperty('transform','none','important');
-                });
-            },
-            ignoreElements:element=>
-                element.id==='noitems-panel'||
-                element.id==='noitems-systray-item'||
-                element.id==='yd-screen-overlay'||
-                element.id==='yd-tools-systray-item'||
-                element.id==='yd-tools-systray-dropdown'||
-                element.matches?.('#ordered-panel,#ordered-systray-item,#ms-stock-hzb-checker,#ms-stock-hzb-systray-item,#tm-confirmation-buttons,#tmSplitButton,#tm-split-selector-button')||
-                element.closest?.('#ordered-panel,#ordered-systray-item,#ms-stock-hzb-checker,#ms-stock-hzb-systray-item,#tm-confirmation-buttons,#tmSplitButton,#tm-split-selector-button')
-        });
-
-        const targetPixelWidth=Math.max(1,Math.round(viewportWidth*scale));
-        const targetPixelHeight=Math.max(1,Math.round(viewportHeight*scale));
-        let finalCanvas=rawCanvas;
-        if(rawCanvas&&(rawCanvas.width!==targetPixelWidth||rawCanvas.height!==targetPixelHeight)){
-            const normalizedCanvas=document.createElement('canvas');
-            normalizedCanvas.width=targetPixelWidth;
-            normalizedCanvas.height=targetPixelHeight;
-            const ctx=normalizedCanvas.getContext('2d');
-            if(ctx){
-                ctx.imageSmoothingEnabled=true;
-                ctx.imageSmoothingQuality='high';
-                const sourceX=rawCanvas.width>targetPixelWidth?Math.min(Math.max(0,Math.round(scrollX*scale)),rawCanvas.width-targetPixelWidth):0;
-                const sourceY=rawCanvas.height>targetPixelHeight?Math.min(Math.max(0,Math.round(scrollY*scale)),rawCanvas.height-targetPixelHeight):0;
-                const sourceWidth=Math.min(rawCanvas.width-sourceX,targetPixelWidth);
-                const sourceHeight=Math.min(rawCanvas.height-sourceY,targetPixelHeight);
-                ctx.drawImage(rawCanvas,sourceX,sourceY,sourceWidth,sourceHeight,0,0,sourceWidth,sourceHeight);
-                finalCanvas=normalizedCanvas;
-            }
-        }
-
-        return await new Promise(resolve=>finalCanvas.toBlob(resolve,'image/png',0.9));
-    }finally{
-        markers.forEach(({element})=>element.removeAttribute('data-noitems-capture'));
-    }
+    if(typeof coordinator?.capture!=='function')throw new Error('SCREENSHOT_COORDINATOR_UNAVAILABLE');
+    return coordinator.capture({
+        requesterToolId:TOOL_ID,
+        scale:1,
+        quality:0.9,
+        renderer:typeof html2canvas==='function'?html2canvas:undefined
+    });
 };
 
 const downloadExcelReport=()=>{
