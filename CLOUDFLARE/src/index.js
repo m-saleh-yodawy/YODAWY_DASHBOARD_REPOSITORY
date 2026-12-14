@@ -57,7 +57,7 @@ const verifyAccess = async (token, secret) => {
 const allowedOrigin = (request, env) => {
   const origin = request.headers.get("origin") || "";
   const pathname = new URL(request.url).pathname;
-  if (origin === "https://192.168.192.232" && pathname.startsWith("/api/ctopia/")) return origin;
+  if (origin === "https://192.168.192.232" && (pathname.startsWith("/api/ctopia/") || pathname === "/site-access.json")) return origin;
   const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com"]);
   return origins.has(origin) ? origin : "";
 };
