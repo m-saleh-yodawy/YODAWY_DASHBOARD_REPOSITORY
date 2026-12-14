@@ -1,7 +1,7 @@
 // @name         CTOPIA Call
 // @version      1
 // @author       Mohamed Saleh
-// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session through the Development Worker.
+// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session through the YODAWY Dashboard Worker.
 // @match        https://odoo.yodawy.com/web*
 // @grant        none
 
