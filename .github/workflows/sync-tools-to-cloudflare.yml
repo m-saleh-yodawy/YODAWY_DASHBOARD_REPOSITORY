@@ -325,9 +325,15 @@ jobs:
           for expected in "/site-access.json" "/api/ctopia/device" "ctopia-call-bridge.js" "bookmark-bootstrap.js"; do
             [[ "$launcher" == *"$expected"* ]] || { echo "::error::Missing central launcher route: $expected"; exit 1; }
           done
-          ctopia_tool="$(curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/tools/assets/ctopia-call.js")"
-          for expected in "const TOOL_ID = 'TOOL-025'" 'width:34px!important' 'height:24px!important' 'border-radius:6px!important' 'min-width:max-content!important' 'flex-wrap:nowrap!important' 'data-yd-ctopia-row'; do
-            [[ "$ctopia_tool" == *"$expected"* ]] || { echo "::error::Missing Production CTOPIA Call asset content: $expected"; exit 1; }
+          ctopia_asset="$RUNNER_TEMP/ctopia-call-production.js"
+          curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/tools/assets/ctopia-call.js" --output "$ctopia_asset"
+          [[ -s "$ctopia_asset" ]] || { echo "::error::Production CTOPIA Call asset is empty."; exit 1; }
+          source_sha="$(sha256sum TOOLS/ctopia-call.js | awk '{print $1}')"
+          production_sha="$(sha256sum "$ctopia_asset" | awk '{print $1}')"
+          [[ "$source_sha" == "$production_sha" ]] || { echo "::error::Production CTOPIA Call asset SHA-256 mismatch. Source: $source_sha Production: $production_sha"; exit 1; }
+          grep -Fq "TOOL-025" "$ctopia_asset" || { echo "::error::Production CTOPIA Call asset identity is missing."; exit 1; }
+          for expected in 'width:34px!important' 'height:24px!important' 'border-radius:6px!important' 'min-width:max-content!important' 'flex-wrap:nowrap!important' 'data-yd-ctopia-row'; do
+            grep -Fq "$expected" "$ctopia_asset" || { echo "::error::Missing Production CTOPIA Call asset content: $expected"; exit 1; }
           done
           bridge="$(curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/runtime/ctopia-call-bridge.js")"
           for expected in "$PRODUCTION_WORKER_URL" "phonePage.DialByLine('audio', undefined, phone)" "expected.phonePage.endSession(expected.line.LineNumber)"; do
