@@ -1,0 +1,212 @@
+{
+  "tools": [
+    {
+      "id": "TOOL-001",
+      "file": "confirmation-type.js",
+      "name": "Confirmation Type",
+      "description": "Add confirmation type controls to tickets.",
+      "enabled": true,
+      "sha256": "4151426961d92bc8f9da46061b5c8eed0b3d3f0fb927a68b9cee4e12bf7e33e6",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-clipboard-check"
+    },
+    {
+      "id": "TOOL-004",
+      "file": "limited-drug-table-v3.js",
+      "name": "Limited Drug Table",
+      "description": "Limited Drug Accordion with alternative pricing and Log Note actions",
+      "enabled": true,
+      "sha256": "73d1fddbf45c9f4d8c634c4ab9da8f30e8752884fc9f96de9d8beb329d3e77a2",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-table-list"
+    },
+    {
+      "id": "TOOL-006",
+      "file": "alternative-quantity-warning.js",
+      "name": "Alternative Quantity Warning",
+      "description": "Warn when alternative quantities exceed the allowed pack-size difference.",
+      "enabled": true,
+      "sha256": "07895a411ca1bf4f82937dfdbed3f80fd23d8f94929a5e136b2ce8f1e6779871",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-triangle-exclamation"
+    },
+    {
+      "id": "TOOL-007",
+      "file": "metlife-card-number.js",
+      "name": "Metlife Card Number",
+      "description": "Automate card number handling in the insurance system.",
+      "enabled": false,
+      "sha256": "10f398c14e0f5c32e5c837fd02163959da692d1ab71bfb64b026709e293750cc",
+      "matches": [
+        "https://i-care.globemedegypt.com:8034/*"
+      ],
+      "icon": "fa-solid fa-id-card"
+    },
+    {
+      "id": "TOOL-008",
+      "file": "no-items-automation.js",
+      "name": "No Items Automation",
+      "icon": "fa-solid fa-list-check",
+      "description": "Find tickets with no items to check, capture evidence, and add log notes.",
+      "enabled": true,
+      "sha256": "e9b0d95ef4b024eb42114a7cf08ee2468ba087952f10c1247be0c2364b03811e",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ]
+    },
+    {
+      "id": "TOOL-010",
+      "file": "log-note-tools.js",
+      "name": "Log Note Tools",
+      "description": "Add Edit & Delete buttons to Odoo Log Notes",
+      "enabled": true,
+      "sha256": "2b9c2dc1f10a4d23556aec9f5041977cc544e5ca3d617044a6855e2b792efcee",
+      "matches": [
+        "https://odoo.yodawy.com/*"
+      ],
+      "icon": "fa-solid fa-note-sticky"
+    },
+    {
+      "id": "TOOL-011",
+      "file": "move-communication.js",
+      "name": "Move Communication",
+      "description": "Move the Communication section above Reference with aligned fields and phone copy.",
+      "enabled": true,
+      "sha256": "e34c3551be76bf7ce18700253b42577eb49fc729051887e2d392e8b7dd46a7dd",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-arrows-left-right"
+    },
+    {
+      "id": "TOOL-012",
+      "file": "ordered-by-warehouse.js",
+      "name": "Ordered By Warehouse",
+      "icon": "fa-solid fa-cart-shopping",
+      "description": "Automate ordered-by-warehouse workflows.",
+      "enabled": true,
+      "sha256": "ae45a6c709a9e970a10c8a178603c3c608e129f882740de8fc869ac190076019",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ]
+    },
+    {
+      "id": "TOOL-014",
+      "file": "stock-checker.js",
+      "name": "Stock Checker",
+      "icon": "fa-solid fa-cubes",
+      "description": "Search product stock across Abu Rawash and Engy warehouses.",
+      "enabled": true,
+      "sha256": "cdaf9812c2c235359cfae733b8d550f781b1a90a933bb56136d5afcbb4a0bdd6",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ]
+    },
+    {
+      "id": "TOOL-015",
+      "file": "open-erx.js",
+      "name": "Open ERX",
+      "description": "Open matching Portal prescriptions inside Odoo.",
+      "enabled": true,
+      "sha256": "9acf4dcf701179adeb765d178e421e9b7e63d21bf07cf39ba7ad938c041bcf88",
+      "matches": [
+        "https://odoo.yodawy.com/*"
+      ],
+      "icon": "fa-solid fa-file-medical"
+    },
+    {
+      "id": "TOOL-016",
+      "file": "move-communication-2.js",
+      "name": "Move Communication 2 (Retired)",
+      "description": "Retired and replaced by Move Communication (TOOL-011).",
+      "enabled": false,
+      "sha256": "a8e395993b3fecdd9f7d65689fada4dd9ee4db874d0d58cdeab41518ef15e5a7",
+      "icon": "fa-solid fa-arrows-left-right"
+    },
+    {
+      "id": "TOOL-018",
+      "file": "split-prescription.js",
+      "name": "Split Prescription",
+      "description": "Create split prescriptions with exact Portal matching and live Odoo ticket fields.",
+      "enabled": true,
+      "sha256": "b0ae0df681254846f93991aa0d274356ce868200c83b0af978865cf4d646cf49",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-arrows-split-up-and-left"
+    },
+    {
+      "id": "TOOL-019",
+      "file": "screenshot.js",
+      "name": "Screenshot",
+      "icon": "fa-solid fa-camera",
+      "description": "Capture and copy a clean screenshot with all active tools temporarily suspended.",
+      "enabled": true,
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "sha256": "2b9ea5550862b29211822813af0295747228ca46e02637911aa4e9ff218a21cf"
+    },
+    {
+      "id": "TOOL-020",
+      "file": "create-chronic-om.js",
+      "name": "Create OM",
+      "icon": "fa-solid fa-file-circle-plus",
+      "description": "Create an OM ticket in the native Odoo dialog from Quotation Station.",
+      "enabled": true,
+      "sha256": "d87bd3be7f3a4a0860ab4b0b5bfed5dd0e8565d4fdbe4d4397bae0562dc0be43",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ]
+    },
+    {
+      "id": "TOOL-021",
+      "file": "nicedeer-direct-approval.js",
+      "name": "NiceDeer Direct Approval",
+      "description": "Open the active MiniScreens approval task in NiceDeer and verify the beneficiary reference.",
+      "enabled": false,
+      "sha256": "",
+      "matches": [
+        "https://mini-screens.yodawy.com/approval-task-view/*",
+        "https://nicedeer.net/Account/Login*",
+        "https://nicedeer.net/Account/SwitchDomain*",
+        "https://nicedeer.net/Apps/NewPharmacy/Beneficiary/Search*"
+      ],
+      "icon": "fa-solid fa-user-check",
+      "category": "APPROVAL TOOLS"
+    },
+    {
+      "id": "TOOL-022",
+      "file": "nicedeer-receipt-bridge.js",
+      "name": "NiceDeer Receipt Bridge",
+      "description": "Transfer and verify the A4 NiceDeer receipt PDF on the active MiniScreens approval task.",
+      "enabled": false,
+      "sha256": "",
+      "matches": [
+        "https://nicedeer.net/Apps/NewPharmacy/Claim/*",
+        "https://mini-screens.yodawy.com/approval-task-view/*"
+      ],
+      "icon": "fa-solid fa-file-pdf",
+      "category": "APPROVAL TOOLS"
+    },
+    {
+      "id": "TOOL-025",
+      "file": "ctopia-call.js",
+      "name": "CTOPIA Call",
+      "description": "Call Odoo customer phone numbers through the active CTOPIA QCC session.",
+      "enabled": true,
+      "sha256": "18957462e4c499973e53b4dfbd6a3b9eb89f3ba438dc7146db22bfb1fd096038",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-phone",
+      "category": "CALL CENTER TOOLS"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+Deployment trigger for the main production branch.
+Cross-platform bootstrap release: 20261119-cross-platform-1.
+Tampermonkey and Chrome bookmark launchers use the same dashboard UI, tools, and live update engine.
+Portals custom confirmation modal release: 20261120-portals-custom-popup-1.
+Message popup immediate close release: 20261120-message-popup-no-delay-1.
+Legacy Open ERX and Splitter cleanup: 20261120-clean-slate-1.
+Open ERX in-Odoo portal workspace release: 20261120-open-erx-portal-ui-2.
+Open ERX Chronic GraphQL diagnostics release: 20261120-open-erx-graphql-diagnostics-1.
+Open ERX bookmark error propagation release: 20261120-open-erx-bookmark-errors-1.
+Open ERX unsupported validation mutation removal release: 20261120-open-erx-direct-save-1.
+Open ERX save operation name correction: 20261120-open-erx-save-operation-name-1.
+Open ERX prescription metadata mapping fix: 20261120-open-erx-metadata-save-1.
+Open ERX resolver error path display: 20261120-open-erx-resolver-diagnostics-1.
+Open ERX preserve prescription disposing maximum: 20261120-open-erx-max-amount-1.
+Open ERX save payload schema diagnostics: 20261120-open-erx-schema-diagnostics-1.
+Open ERX preserve medication prices in save payload: 20261120-open-erx-medication-prices-1.
+Open ERX unify prescription metadata mapping: 20261120-open-erx-normalized-details-1.
+Open ERX omit empty replacement sentinels: 20261120-open-erx-null-replacements-1.
+Open ERX link replacement medications to removed originals: 20261120-open-erx-link-replacements-1.
+Open ERX complete mutation identity and prescription context: 20261120-open-erx-mutation-context-1.
+Open ERX reload details by ePrescriptionId: 20261120-open-erx-details-reference-1.
+Open ERX require complete Portal mutation identity: 20261120-open-erx-required-context-1.
+Open ERX match successful Portal validation and mutation payload: 20261120-open-erx-portal-parity-1.
+Open ERX preserve Odoo active company context for ticket action: 20261120-open-erx-odoo-user-context-1.
+Open ERX retrieve Odoo context from authenticated session endpoint: 20261120-open-erx-session-context-endpoint-1.
+Open ERX parse Odoo 14 company tuple context: 20261120-open-erx-company-tuple-context-1.
+Dashboard profile menu sign out release: 20261121-dashboard-logout-1.
+Cloud bootstrap initialization failure propagation: 20261121-bootstrap-error-propagation-1.
+Central website allowlist and universal loader release: 20261121-site-gate-1.
+Super Admin website access manager and runtime cache release: 20261121-site-manager-1.
+Website Access dashboard reload source and runtime cache release: 20261121-site-manager-2.
+Stock Checker dashboard visual redesign release: 20261121-stock-panel-design-1.
+Stock Checker non-blocking overlay and dashboard click-through fix: 20261121-stock-clickthrough-1.
+Open ERX Dashboard-style portal editor and lazy reference loading release: 20261121-open-erx-dashboard-editor-1.
+Global Font Awesome 6 icon runtime, yd-fa-icon class, and Odoo-safe icon isolation release: 20261121-fontawesome-1.
+Font Awesome custom icon font isolation and tool icon consistency fixes: 20261121-fontawesome-2.
+One-time D1 cleanup: keep Q-001 MOHAMED SALEH, remove every other user and preserve announcement attribution: 20261121-user-cleanup-1.
+Portal Tool Old release: 20261121-portal-tool-old-1.
+Users Directory icon visibility fix: 20261121-user-actions-svg-1.
+User name normalization and personal repository repair: 20261122-user-repository-name-fix-1.
+Remove dashboard and portal password length restrictions: 20261122-password-length-unrestricted-1.
+Move YODAWY Dashboard launcher into Odoo main navigation: 20261122-dashboard-navbar-launcher-1.
+Restrict YODAWY Dashboard launcher to Odoo only while preserving cross-site tools: 20261122-odoo-only-dashboard-launcher-1.
+Match YODAWY Dashboard launcher to Odoo Overview button, enforce third position, and add 20px spacing: 20261122-dashboard-launcher-navbar-polish-1.
+Rename Odoo launcher to DASHBOARD and replace critical close and Stock Checker icons with inline SVG: 20261122-dashboard-icons-svg-1.
+Finalize DASHBOARD label and self-contained SVG icons across dashboard close, Stock Checker, No Items, Ordered By WH, and Open ERX: 20261122-dashboard-icons-svg-2.
+Scope dashboard launcher mutation observer to Odoo navbar only to avoid monitoring ticket content: 20261122-navbar-observer-scope-1.
+Compact Stock Checker layout for six warehouse rows, remove Stock Overview, and separate borderless white input from search button: 20261122-stock-checker-six-warehouse-layout-1.
+Apply 16px Nunito Sans for English and Cairo for Arabic across all inputs and editable fields: 20261122-global-input-typography-1.
+Initialize global input typography before authentication on all supported bootstrap entry points: 20261122-global-input-typography-2.
+Finalize global input typography: 16px / 20px, Nunito Sans for English, Cairo for Arabic, dynamic fields included: 20261122-global-input-typography-3.
+Disable recurring live-update polling, remove redundant startup health/readiness/settings requests, refresh only on user action, and optimize USER bootstrap reads: 20261122-worker-request-optimization-1.
+Serve explicit Dashboard UI refresh from cached Static Assets without Worker API invocation: 20261122-worker-request-optimization-2.
+Apply request reduction consistently to both Cloud Bootstrap and Bookmark Bootstrap entry points: 20261122-worker-request-optimization-3.
+
+Fix CORS headers for system messages asset: 20261122-system-messages-cors-1.
+Fix Odoo Homepage navbar launcher mutation loop and refresh both bootstrap runtime asset versions: 20261122-home-navbar-loop-fix-1.
+Defer Odoo tool loading until an internal page with navbar is active, and hide tool systray items on Home: 20261122-home-defer-tools-1.
+Preserve native Odoo Chatter composer typography and exclude original Log note textareas from global tool input styling: 20261122-chatter-native-input-preserved-1.
+Expose idempotent Super Admin bulk portal assignment for missing Odoo keys: 20261122-portal-bulk-key-export-3.
+Bulk portal account assignment skips existing Odoo keys and audits missing-only additions: 20261122-portal-key-backfill-1.
+Use personal company portal account when present; otherwise add shared general account, with dry-run preview and duplicate protection: 20261122-personal-first-general-portal-5.
+Apply the personal-first shared account rule to every active user, including active administrators: 20261122-personal-first-all-active-6.
+Authenticated Portal GraphQL split using saved PORTALS accounts and Open ERX login-token flow: 20261122-split-open-erx-auth-1.
+Fix chronic split validation using ClaimFormType with IsChronic fallback: 20261122-split-claim-form-type-1.
+After confirmed Portal Split, delete the exact selected HZB Sale Order lines from the same Odoo ticket: 20261122-split-odoo-item-cleanup-1.
+Pause direct Sale Order line deletion until the original Odoo Limited Drug removal RPC is verified: 20261122-split-verified-odoo-removal-only-1.
+Use Odoo's native alternative.wizard action_add_alternatives for post-split Limited Drug removal and native Chatter note: 20261122-split-native-limited-drug-removal-1.
+Match Odoo form-view Fetch context and verify native removal note even when action response is uncertain: 20261122-split-native-removal-verification-2.
+Keep native Fetch JSON/table chatter only after Split, and write one exact Limited Drug/SPLIT Log Note per selected item: 20261122-split-native-chatter-and-note-format-1.
+Write the SPLIT Log Note only after verified native Odoo removal: 20261122-split-note-only-on-removal-success-1.
+Refresh Split UI with expiry/cycle summary, Dashboard-style success/failure status and per-drug completion badges: 20261122-split-ui-result-state-1.
+Hide the result indicator until a Split attempt begins and lock selected items after completion: 20261122-split-ui-final-1.
+Center Split in a dashboard-style modal panel and add soft lavender/blue surface colors with correctly interpolated CSS selectors: 20261122-split-centered-dashboard-panel-2.
+Use exact dashboard canvas #E1E1E1, white tool-card panels, brand-purple accents, and SUCCESS/FAILED result labels: 20261122-split-exact-dashboard-canvas-and-status-3.
+Split Prescription Open ERX-style modal surfaces and controls: 20261122-split-open-erx-modal-style-1.
+Split Prescription Yodawy logo, lighter typography and E1E1E1 canvas: 20261122-split-brand-contrast-2.
+Split Prescription uniform card borders and S logo: 20261122-split-uniform-border-s-logo-1.
+Split Prescription remove browser confirmation after SPLIT click: 20261122-split-no-browser-confirm-1.
+Move Communication horizontal overflow for long Arabic text: 20261122-move-communication-horizontal-scroll-1.
+Font Awesome self-hosted webfonts and verified runtime loading: 20261123-fa-self-hosted-2.
+Automatic Cloudflare Worker deployment workflow enabled: 20261123-worker-deploy-workflow-1.

@@ -1,0 +1,191 @@
+name: Deploy Cloudflare Development
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - "CLOUDFLARE/**"
+      - "CORE/**"
+      - "ENGINES/**"
+      - "TOOLS/**"
+      - "LEGACY/**"
+      - "DEVELOPMENT/**"
+      - ".github/workflows/deploy-cloudflare-development.yml"
+      - ".github/workflows/development-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yodawy-cloudflare-development
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - name: Check DEV environment configuration
+        env:
+          DEV_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_DEV_D1_DATABASE_ID }}
+          DEV_WORKER_URL: ${{ vars.CLOUDFLARE_DEV_WORKER_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEV_D1_DATABASE_ID" ]; then
+            echo "::error::Missing development environment variable CLOUDFLARE_DEV_D1_DATABASE_ID."
+            exit 1
+          fi
+          if [ -z "$DEV_WORKER_URL" ]; then
+            echo "::error::Missing development environment variable CLOUDFLARE_DEV_WORKER_URL."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Validate credentials and DEV target
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEV_API_TOKEN }}
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_DEV_D1_API_TOKEN }}
+          CLOUDFLARE_DEV_AUTH_SECRET: ${{ secrets.CLOUDFLARE_DEV_AUTH_SECRET }}
+          CLOUDFLARE_DEV_PORTALS_ENCRYPTION_KEY: ${{ secrets.CLOUDFLARE_DEV_PORTALS_ENCRYPTION_KEY }}
+          CLOUDFLARE_DEV_SETUP_SECRET: ${{ secrets.CLOUDFLARE_DEV_SETUP_SECRET }}
+          CLOUDFLARE_DEV_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_DEV_D1_DATABASE_ID }}
+          CLOUDFLARE_DEV_WORKER_URL: ${{ vars.CLOUDFLARE_DEV_WORKER_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing development environment secret CLOUDFLARE_DEV_API_TOKEN."; exit 1; }
+          test -n "$CLOUDFLARE_D1_API_TOKEN" || { echo "::error::Missing development environment secret CLOUDFLARE_DEV_D1_API_TOKEN."; exit 1; }
+          test "${#CLOUDFLARE_DEV_AUTH_SECRET}" -ge 32 || { echo "::error::CLOUDFLARE_DEV_AUTH_SECRET must contain at least 32 characters."; exit 1; }
+          [[ "$CLOUDFLARE_DEV_PORTALS_ENCRYPTION_KEY" =~ ^[A-Za-z0-9_-]{43}$ ]] || { echo "::error::CLOUDFLARE_DEV_PORTALS_ENCRYPTION_KEY must be a 32-byte base64url key."; exit 1; }
+          test "${#CLOUDFLARE_DEV_SETUP_SECRET}" -ge 32 || { echo "::error::CLOUDFLARE_DEV_SETUP_SECRET must contain at least 32 characters."; exit 1; }
+          node -e "const u=new URL(process.env.CLOUDFLARE_DEV_WORKER_URL);if(u.protocol!=='https:'||!u.hostname.startsWith('yodawy-dashboard-dev.')||!u.hostname.endsWith('.workers.dev')||u.hostname==='yodawy-dashboard.m-saleh-yodawy.workers.dev')process.exit(1)"
+          echo "Development Worker target validated."
+
+      - name: Prepare isolated DEV assets and configuration
+        env:
+          CLOUDFLARE_DEV_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_DEV_D1_DATABASE_ID }}
+          CLOUDFLARE_DEV_WORKER_URL: ${{ vars.CLOUDFLARE_DEV_WORKER_URL }}
+        run: node CLOUDFLARE/scripts/prepare-development.mjs
+
+      - name: Apply DEV D1 migrations
+        working-directory: CLOUDFLARE
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEV_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: e6a8f372ece7ccf9867091d9181934ea
+        run: wrangler d1 migrations apply yodawy-dashboard-dev --remote --config wrangler.development.generated.jsonc
+
+      - name: Synchronize DEV tool registry
+        working-directory: CLOUDFLARE
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEV_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: e6a8f372ece7ccf9867091d9181934ea
+        run: wrangler d1 execute yodawy-dashboard-dev --remote --file=.dev-build/sync-tools.sql --config wrangler.development.generated.jsonc
+
+      - name: Deploy DEV Worker and assets
+        working-directory: CLOUDFLARE
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEV_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: e6a8f372ece7ccf9867091d9181934ea
+        run: wrangler deploy --config wrangler.development.generated.jsonc
+
+      - name: Configure isolated DEV runtime secrets
+        working-directory: CLOUDFLARE
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEV_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: e6a8f372ece7ccf9867091d9181934ea
+          AUTH_SECRET: ${{ secrets.CLOUDFLARE_DEV_AUTH_SECRET }}
+          PORTALS_ENCRYPTION_KEY: ${{ secrets.CLOUDFLARE_DEV_PORTALS_ENCRYPTION_KEY }}
+          SETUP_SECRET: ${{ secrets.CLOUDFLARE_DEV_SETUP_SECRET }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$AUTH_SECRET" | wrangler secret put AUTH_SECRET --config wrangler.development.generated.jsonc
+          printf '%s' "$PORTALS_ENCRYPTION_KEY" | wrangler secret put PORTALS_ENCRYPTION_KEY --config wrangler.development.generated.jsonc
+          printf '%s' "$SETUP_SECRET" | wrangler secret put SETUP_SECRET --config wrangler.development.generated.jsonc
+
+      - name: Verify DEV deployment
+        env:
+          CLOUDFLARE_DEV_WORKER_URL: ${{ vars.CLOUDFLARE_DEV_WORKER_URL }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/" -o /dev/null
+          site_access="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/site-access.json")"
+          node - "$site_access" <<'NODE'
+          const config = JSON.parse(process.argv[2]);
+          const expected = new Map([
+            ["odoo.yodawy.com", ["/*"]],
+            ["portal.yodawy.com", ["/*"]],
+            ["mini-screens.yodawy.com", ["/approval-task-view/*"]],
+            ["nicedeer.net", ["/*"]],
+            ["pulse-egp.nextcarehealth.com", ["/*"]],
+            ["192.168.192.232", ["/QCC/QCC.php*", "/QCC/WebRTCPhone/*"]]
+          ]);
+          const sites = config.sites || [];
+          if (config.enabled !== true || sites.length !== expected.size) throw new Error("DEV site access count or enabled state is invalid: " + JSON.stringify(config));
+          for (const [host, paths] of expected) {
+            const site = sites.find(item => item.host === host);
+            if (!site || site.enabled !== true || site.protocols?.length !== 1 || site.protocols[0] !== "https:" || JSON.stringify(site.paths) !== JSON.stringify(paths)) throw new Error("DEV site access mismatch: " + host + " " + JSON.stringify(site));
+          }
+          NODE
+          echo "DEV site access verified."
+          health="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/health")"
+          printf '%s' "$health" | grep -Fq '"environment":"DEVELOPMENT"' || { printf 'Unexpected health response: %s\n' "$health"; exit 1; }
+          ready="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready")"
+          printf '%s' "$ready" | grep -Fq '"success":true' || { printf 'Unexpected readiness response: %s\n' "$ready"; exit 1; }
+          echo "DEV Worker health and readiness verified."
+          launcher="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/launcher.js?verify=$GITHUB_SHA")"
+          [[ "$launcher" == *"workerOrigin + '/bookmark-bootstrap.js"* ]] || { echo "::error::Launcher does not load bookmark bootstrap from its own Worker origin."; exit 1; }
+          [[ "$launcher" != *"yodawy-dashboard.m-saleh-yodawy.workers.dev"* ]] || { echo "::error::Production Worker reference found in the DEV launcher."; exit 1; }
+          bookmark_bootstrap="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/bookmark-bootstrap.js?verify=$GITHUB_SHA")"
+          [[ "$bookmark_bootstrap" == *"$CLOUDFLARE_DEV_WORKER_URL"* ]] || { echo "::error::DEV bookmark bootstrap does not use the DEV Worker."; exit 1; }
+          [[ "$bookmark_bootstrap" != *"yodawy-dashboard.m-saleh-yodawy.workers.dev"* ]] || { echo "::error::Production Worker reference found in the DEV bookmark bootstrap."; exit 1; }
+          echo "Bookmarklet launcher and isolated DEV bootstrap verified."
+          approval_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-approval.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-023'" 'YODAWY_SHARED_STORE' 'yd_provider_approval_pending_v3:' 'const keyRank =' 'const seen = new Set();' '[...payerSelect.options].find' 'page.HTMLSelectElement'; do
+            [[ "$approval_tool" == *"$expected"* ]] || { echo "Missing fresh Approval DEV asset content: $expected"; exit 1; }
+          done
+          echo "Fresh Multi Provider Approval DEV asset and unique Prescription Key to VCN extraction verified."
+          receipt_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-receipt-bridge.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-024'" 'YODAWY_SHARED_STORE' 'yd_multi_payer_receipt_bridge_v1:' '/apps/newpharmacy/report/printreceipt' 'RUNTIME_ENVIRONMENT !==' 'ssNumber'; do
+            [[ "$receipt_tool" == *"$expected"* ]] || { echo "Missing Multi-Payer Receipt Bridge DEV asset content: $expected"; exit 1; }
+          done
+          echo "Fresh Multi-Payer Receipt Bridge DEV asset verified; Development uploads are blocked."
+          ctopia_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/ctopia-call.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-025'" '/api/ctopia/device/auto-pair' '/api/ctopia/requests' 'pairDevice' 'Call via CTOPIA QCC' "const CALL_ICON = '<svg" "const END_ICON = '<svg" 'data-yd-ctopia-controls' 'data-yd-ctopia-timer' 'width:34px!important' 'height:24px!important' 'border-radius:6px!important' 'gap:20px!important' 'data-yd-ctopia-row' '[data-yd-ctopia-row] > :first-child' 'min-width:max-content!important' 'flex-wrap:nowrap!important' 'width:76px!important' 'background:transparent!important' 'font-variant-numeric:tabular-nums!important' '@keyframes yd-ctopia-ringing' 'data-calling=true' 'color:#000!important' 'data-yd-ctopia-cancel' 'formatDuration(active.connectedAt)' 'waitForCallState' 'cancelRequest' "phase === 'CONNECTED'" '/cancel'; do
+            [[ "$ctopia_tool" == *"$expected"* ]] || { echo "Missing fresh CTOPIA Call DEV asset content: $expected"; exit 1; }
+          done
+          [[ "$ctopia_tool" != *"PAGE.prompt"* && "$ctopia_tool" != *"pairingCode"* ]] || { echo "::error::Manual CTOPIA pairing code flow is still present."; exit 1; }
+          [[ "$ctopia_tool" != *"cancelButton.hidden"* ]] || { echo "::error::CTOPIA cancel button must never be hidden."; exit 1; }
+          [[ "$ctopia_tool" != *"textContent = 'CALL'"* && "$ctopia_tool" != *"textContent = 'CANCEL'"* && "$ctopia_tool" != *"textContent = 'END CALL'"* ]] || { echo "::error::Legacy CTOPIA text buttons are still present."; exit 1; }
+          bridge="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/runtime/ctopia-call-bridge.js?verify=$GITHUB_SHA")"
+          for expected in "/api/ctopia/bridge/next" "/api/ctopia/bridge/ack" "/api/ctopia/bridge/calls/" 'const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms))' "getNativePhonePage" "const getNativePhonePage = async () =>" "phonePage.frames.length" "const armNativeCall = async phone =>" "const terminateExpectedCall = async expected =>" "expected.phonePage.endSession(expected.line.LineNumber)" "expected.endRequested" "phonePage.DialByLine('audio', undefined, phone)" "phonePage.countSessions() > 0" "candidate.SipSession.data?.dst" "stateChange.addListener" "currentState === 'established'" "expected.customerAnswered = true" "expected.connectedAt = Date.now()" "expected.answerEvent = 'sip-established'" "currentState === 'terminated'" "expected.endedAt = Date.now()" "await session.cancel()" "waitForCustomerAnswer" "waitForCallEnd(item, expected)" "180000" "getElementById('regStatus')" "/registered/i.test(sipStatus)"; do
+            [[ "$bridge" == *"$expected"* ]] || { echo "Missing fresh CTOPIA bridge asset content: $expected"; exit 1; }
+          done
+          echo "Fresh CTOPIA Call tool and QCC bridge verified."
+          qcc_device_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device" --header "Origin: https://192.168.192.232" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          if ! printf '%s\\n' "$qcc_device_preflight" | grep -Fqi "access-control-allow-origin: https://192.168.192.232"; then printf 'CTOPIA device creation CORS failed:\\n%s\\n' "$qcc_device_preflight"; exit 1; fi
+          odoo_auto_pair_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device/auto-pair" --header "Origin: https://odoo.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          if ! printf '%s\\n' "$odoo_auto_pair_preflight" | grep -Fqi "access-control-allow-origin: https://odoo.yodawy.com"; then printf 'Odoo CTOPIA automatic pairing CORS failed:\\n%s\\n' "$odoo_auto_pair_preflight"; exit 1; fi
+          echo "CTOPIA Odoo/QCC automatic pairing CORS verified."
+          for origin in https://odoo.yodawy.com https://portal.yodawy.com https://mini-screens.yodawy.com https://nicedeer.net https://pulse-egp.nextcarehealth.com https://192.168.192.232; do
+            preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+            if ! printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'Preflight CORS failed for %s:\n%s\n' "$origin" "$preflight_headers"; exit 1; fi
+            api_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: $origin")"
+            if ! printf '%s\n' "$api_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'API CORS failed for %s:\n%s\n' "$origin" "$api_headers"; exit 1; fi
+            asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: $origin")"
+            if ! printf '%s\n' "$asset_headers" | grep -Eqi "access-control-allow-origin: (\\*|$origin)"; then printf 'Asset CORS failed for %s:\n%s\n' "$origin" "$asset_headers"; exit 1; fi
+            echo "CORS verified: $origin"
+          done
+          blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://example.com")"
+          if printf '%s\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then printf 'Unexpected CORS access for blocked origin:\n%s\n' "$blocked_headers"; exit 1; fi
+          echo "Unapproved CORS origin rejected."
+          echo "DEV Worker, isolated D1, six site scopes, integrated Approval and CTOPIA tools, and CORS verified."
