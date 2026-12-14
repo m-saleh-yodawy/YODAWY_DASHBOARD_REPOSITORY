@@ -87,6 +87,7 @@ jobs:
             "CLOUDFLARE/public/runtime/core-tools-manager.js",
             "CLOUDFLARE/public/runtime/core-module-loader.js",
             "CLOUDFLARE/public/runtime/dashboard-ui.js",
+            "CLOUDFLARE/public/launcher.js",
             "CLOUDFLARE/src/index.js"
           ]) {
             const syntax = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
@@ -299,6 +300,8 @@ jobs:
           set -euo pipefail
           PRODUCTION_WORKER_URL="https://yodawy-dashboard.m-saleh-yodawy.workers.dev"
           site_access="$(curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/site-access.json")"
+          qcc_site_access_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/site-access.json" --header "Origin: https://192.168.192.232")"
+          printf '%s\\n' "$qcc_site_access_headers" | grep -Fqi "access-control-allow-origin: https://192.168.192.232" || { echo "::error::QCC cannot read central site access configuration."; exit 1; }
           node -e 'const c=JSON.parse(process.argv[1]);const expected=new Map([["odoo.yodawy.com",["/*"]],["portal.yodawy.com",["/*"]],["192.168.192.232",["/QCC/QCC.php*","/QCC/WebRTCPhone/*"]]]);const sites=c.sites||[];if(c.enabled!==true||sites.length!==expected.size||[...expected].some(([host,paths])=>{const site=sites.find(x=>x.host===host);return !site||site.enabled!==true||JSON.stringify(site.protocols)!==JSON.stringify(["https:"])||JSON.stringify(site.paths)!==JSON.stringify(paths)}))process.exit(1)' "$site_access"
           curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/health" | grep -q '"environment":"PRODUCTION"'
           curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/ready" | grep -q '"success":true'
@@ -318,6 +321,10 @@ jobs:
           blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$PRODUCTION_WORKER_URL/api/health" --header "Origin: https://nicedeer.net")"
           printf 'Blocked origin response:\\n%s\\n' "$blocked_headers"
           if printf '%s\\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then echo "::error::A non-approved origin received CORS access."; exit 1; fi
+          launcher="$(curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/launcher.js")"
+          for expected in "/site-access.json" "/api/ctopia/device" "ctopia-call-bridge.js" "bookmark-bootstrap.js"; do
+            [[ "$launcher" == *"$expected"* ]] || { echo "::error::Missing central launcher route: $expected"; exit 1; }
+          done
           ctopia_tool="$(curl --fail --silent --show-error "$PRODUCTION_WORKER_URL/api/tools/assets/ctopia-call.js")"
           for expected in "const TOOL_ID = 'TOOL-025'" 'width:34px!important' 'height:24px!important' 'border-radius:6px!important' 'min-width:max-content!important' 'flex-wrap:nowrap!important' 'data-yd-ctopia-row'; do
             [[ "$ctopia_tool" == *"$expected"* ]] || { echo "::error::Missing Production CTOPIA Call asset content: $expected"; exit 1; }
