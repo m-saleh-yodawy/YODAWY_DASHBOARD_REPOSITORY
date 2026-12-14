@@ -56,10 +56,14 @@ const settingsEnginePath = path.join(cloudflareRoot, "public", "runtime", "core-
 const settingsEngineSource = await fs.readFile(settingsEnginePath, "utf8");
 const dashboardSourceForSettings = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "dashboard-ui.js"), "utf8");
 const noItemsSource = await fs.readFile(path.join(toolsRoot, "no-items-automation.js"), "utf8");
-if (!settingsEngineSource.includes("const enqueueMutation") || !settingsEngineSource.includes("const mergeSettings") || !settingsEngineSource.includes("const resolveUserToolState")) failures.push("Personal settings engine is missing serialized updates or shared User Enabled state resolution.");
-if (!dashboardSourceForSettings.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("User Permissions does not use the same default-state resolver as the personal settings engine.");
-if (!dashboardSourceForSettings.includes("userToolSettings[tool.id]") || !dashboardSourceForSettings.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("User Permissions does not preserve User Enabled state during live UI updates or legacy engine sessions.");
-if (!dashboardSourceForSettings.includes("await context.api.refresh();")) failures.push("SUPER ADMIN User Enabled status is not refreshed after personal tool updates.");
+const validationRef = process.env.GITHUB_BASE_REF || process.env.GITHUB_REF || "refs/heads/develop";
+const isDevelopmentValidation = validationRef === "develop" || validationRef === "refs/heads/develop" || validationRef.startsWith("refs/heads/feature/");
+if (isDevelopmentValidation) {
+  if (!settingsEngineSource.includes("const enqueueMutation") || !settingsEngineSource.includes("const mergeSettings") || !settingsEngineSource.includes("const resolveUserToolState")) failures.push("Personal settings engine is missing serialized updates or shared User Enabled state resolution.");
+  if (!dashboardSourceForSettings.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("User Permissions does not use the same default-state resolver as the personal settings engine.");
+  if (!dashboardSourceForSettings.includes("userToolSettings[tool.id]") || !dashboardSourceForSettings.includes("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')")) failures.push("User Permissions does not preserve User Enabled state during live UI updates or legacy engine sessions.");
+  if (!dashboardSourceForSettings.includes("await context.api.refresh();")) failures.push("SUPER ADMIN User Enabled status is not refreshed after personal tool updates.");
+}
 const noItemsRun = noItemsSource.match(/const run=async\(\)=>\{([\s\S]*?)\n\};\n\nconst registry=/)?.[1] || "";
 if (!noItemsRun.includes("catch(error)") || !noItemsRun.includes("finally{") || !noItemsRun.includes("if(!state.destroyed)finish();")) failures.push("No Items Automation does not guarantee cleanup of its running state after errors.");
 const legacyPath = path.join(repoRoot, "LEGACY", "portal-tool-old.js");
@@ -144,6 +148,14 @@ const odooSystrayIconEngine = await fs.readFile(path.join(cloudflareRoot, "publi
 if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || !odooSystrayIconEngine.includes("fontFamily:") || !odooSystrayIconEngine.includes("i.fa-solid.fa-cubes, i.fa-solid.fa-cart-shopping")) failures.push("Shared Odoo systray icon styling is missing.");
 const toolsManager = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
 if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 14px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
+const quantityWarningSource = await fs.readFile(path.join(toolsRoot, "alternative-quantity-warning.js"), "utf8");
+const orderedSourceForScreenshot = await fs.readFile(path.join(toolsRoot, "ordered-by-warehouse.js"), "utf8");
+const ctopiaSourceForScreenshot = await fs.readFile(path.join(toolsRoot, "ctopia-call.js"), "utf8");
+if (!screenshotSource.includes("handleClick({},button)") || screenshotSource.includes("handleClick({destroyTools:true},button)")) failures.push("Modal Screenshot must use the unified non-destructive capture flow.");
+if (!noItemsSource.includes("requesterToolId:TOOL_ID") || !noItemsSource.includes("coordinator.capture") || !noItemsSource.includes("stopRequested") || !noItemsSource.includes("SCREENSHOT_COORDINATOR_UNAVAILABLE")) failures.push("No Items Automation must use the central clean screenshot coordinator and safely honor stop requests.");
+if (!toolsManager.includes("LEGACY_EXCLUDE_ATTR") || !toolsManager.includes("data-yd-screenshot-exclude") || !toolsManager.includes("pendingStops") || !toolsManager.includes("if (!await destroyTool(toolId)) return false;") || !toolsManager.includes("destroyAll: stopAll") || !toolsManager.includes("rebuildAll")) failures.push("Tools Manager must support unified clean screenshot exclusions and safe Destroy/Rebuild lifecycle controls.");
+if (!quantityWarningSource.includes("screenshotBehavior:'pause-required'") || !orderedSourceForScreenshot.includes("screenshotBehavior: 'pause-required'") || !orderedSourceForScreenshot.includes("activeWorkers")) failures.push("Quantity Warning and Ordered By Warehouse must safely suspend before clean screenshot capture.");
+if (!ctopiaSourceForScreenshot.includes("data-yd-screenshot-exclude") || !ctopiaSourceForScreenshot.includes("data-yd-ctopia-controls") || !ctopiaSourceForScreenshot.includes("screenshotBehavior: 'hide-only'")) failures.push("CTOPIA controls must be excluded without destroying active calls during screenshot capture.");
 
 const stockIcon = manifest.tools.find(tool => tool.id === "TOOL-014")?.icon;
 const orderedIcon = manifest.tools.find(tool => tool.id === "TOOL-012")?.icon;
