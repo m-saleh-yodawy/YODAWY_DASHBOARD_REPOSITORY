@@ -1,0 +1,36 @@
+{
+  "messages": {
+    "INVALID_CREDENTIALS": {
+      "title": "LOGIN FAILED",
+      "message": "INVALID USER ID OR ACCOUNT REGISTRATION."
+    },
+    "USER_INACTIVE": {
+      "title": "ACCOUNT INACTIVE",
+      "message": "YOUR ACCOUNT IS INACTIVE. CONTACT YOUR ADMINISTRATOR."
+    },
+    "TOKEN_INVALID": {
+      "title": "PERSONAL AUTHENTICATION FAILED",
+      "message": "YOUR PERSONAL TOKEN IS INVALID, EXPIRED, OR DOES NOT HAVE ACCESS TO YOUR PERSONAL REPOSITORY."
+    },
+    "NETWORK_ERROR": {
+      "title": "CONNECTION ERROR",
+      "message": "UNABLE TO CONNECT TO GITHUB. CHECK YOUR NETWORK OR TRY AGAIN LATER."
+    },
+    "ERROR_ENGINE_LOAD_FAILED": {
+      "title": "SYSTEM ERROR",
+      "message": "THE CENTRAL ERROR MESSAGE ENGINE COULD NOT BE LOADED."
+    },
+    "ENGINE_LOAD_FAILED": {
+      "title": "SYSTEM ERROR",
+      "message": "THE DASHBOARD ENGINE COULD NOT BE LOADED."
+    },
+    "ENGINE_INIT_FAILED": {
+      "title": "SYSTEM ERROR",
+      "message": "THE DASHBOARD ENGINE FAILED TO INITIALIZE."
+    },
+    "UNKNOWN_ERROR": {
+      "title": "SYSTEM ERROR",
+      "message": "AN UNEXPECTED ERROR OCCURRED."
+    }
+  }
+}

@@ -1,0 +1,1 @@
+(function(page){'use strict';try{page.YODAWY_INPUT_TYPOGRAPHY?.destroy?.()}catch{};try{delete page.YODAWY_INPUT_TYPOGRAPHY}catch{}})(window);

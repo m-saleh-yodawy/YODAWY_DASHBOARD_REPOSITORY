@@ -1,0 +1,492 @@
+return (async function (PAGE, STORE) {
+    'use strict';
+    PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'STARTING', timestamp: Date.now() };
+    try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
+    const pollListeners = new Map();
+    const STORE_INDEX_KEY = 'yd_shared_store_keys_v1';
+    let listenerSequence = 0;
+    let indexQueue = Promise.resolve();
+    const serializeValue = value => {
+        try { return JSON.stringify(value); } catch { return String(value); }
+    };
+    const readStoreIndex = async () => {
+        const keys = await STORE.get(STORE_INDEX_KEY, []);
+        return Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string' && key && key !== STORE_INDEX_KEY))] : [];
+    };
+    const trackStoreKey = (key, add) => {
+        if (typeof key !== 'string' || !key || key === STORE_INDEX_KEY) return Promise.resolve();
+        const operation = indexQueue.then(async () => {
+            const keys = await readStoreIndex();
+            const exists = keys.includes(key);
+            const next = add ? exists ? keys : [...keys, key] : exists ? keys.filter(item => item !== key) : keys;
+            if (next.length !== keys.length) await STORE.set(STORE_INDEX_KEY, next);
+        });
+        indexQueue = operation.catch(() => {});
+        return operation;
+    };
+    const sharedStore = Object.freeze({
+        get: async (key, fallback = null) => await STORE.get(key, fallback),
+        set: async (key, value) => {
+            const result = await STORE.set(key, value);
+            await trackStoreKey(key, true);
+            return result;
+        },
+        remove: async key => {
+            const result = await STORE.remove(key);
+            await trackStoreKey(key, false);
+            return result;
+        },
+        list: async () => {
+            if (typeof STORE.list === 'function') return await STORE.list();
+            await indexQueue;
+            return await readStoreIndex();
+        },
+        listen: (key, callback) => {
+            if (typeof STORE.listen === 'function' && typeof STORE.unlisten === 'function') {
+                return STORE.listen(key, callback);
+            }
+            const listenerId = 'YD_SHARED_POLL_' + (++listenerSequence);
+            let active = true;
+            let busy = false;
+            let initialized = false;
+            let previousState;
+            let previousValue;
+            const poll = async () => {
+                if (!active || busy) return;
+                busy = true;
+                try {
+                    const value = await STORE.get(key, null);
+                    const state = serializeValue(value);
+                    if (!initialized) {
+                        initialized = true;
+                        previousState = state;
+                        previousValue = value;
+                    } else if (state !== previousState) {
+                        const oldValue = previousValue;
+                        previousState = state;
+                        previousValue = value;
+                        try { callback(key, oldValue, value, true); } catch {}
+                    }
+                } catch {
+                } finally {
+                    busy = false;
+                }
+            };
+            const timer = PAGE.setInterval(() => { void poll(); }, 500);
+            void poll();
+            pollListeners.set(listenerId, () => {
+                active = false;
+                PAGE.clearInterval(timer);
+                pollListeners.delete(listenerId);
+            });
+            return listenerId;
+        },
+        unlisten: listenerId => {
+            const stop = pollListeners.get(listenerId);
+            if (stop) {
+                stop();
+                return true;
+            }
+            return typeof STORE.unlisten === 'function' ? STORE.unlisten(listenerId) : false;
+        }
+    });
+    Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
+const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
+    const ENVIRONMENT = new URL(API).hostname.startsWith('yodawy-dashboard-dev.') ? 'DEVELOPMENT' : 'PRODUCTION';
+    const installDevelopmentMutationGuard = () => {
+        if (PAGE.__YD_DEV_MUTATION_GUARD__) return;
+        const safeMethods = new Set(['search', 'search_read', 'read', 'web_read', 'web_search_read', 'web_read_group', 'read_group', 'fields_get', 'name_search', 'default_get', 'check_access_rights', 'check_access_rule', 'has_group', 'get_views', 'get_view', 'load_views', 'search_count', 'search_panel_select_range', 'search_panel_select_multi_range', 'message_fetch', 'get_activity_data']);
+        const externalHosts = new Set(['portal.yodawy.com', 'chronicapi.yodawy.com', 'aws.yodawy.com']);
+        const blockReason = (url, method, body) => {
+            let target;
+            try { target = new URL(url, PAGE.location.href); } catch { return ''; }
+            const verb = String(method || 'GET').toUpperCase();
+            if (['GET', 'HEAD', 'OPTIONS'].includes(verb)) return '';
+            if (externalHosts.has(target.hostname)) return 'DEV_EXTERNAL_MUTATION_BLOCKED';
+            if (target.origin !== PAGE.location.origin) return '';
+            if (/\/web\/dataset\/call_button(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_ACTION_BLOCKED';
+            if (/\/web\/binary\/(?:upload_attachment|saveas_ajax)(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_UPLOAD_BLOCKED';
+            if (/\/web\/dataset\/call_kw(?:\/|$)/.test(target.pathname)) {
+                let payload = body;
+                if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
+                const routeMethod = target.pathname.match(/\/call_kw\/[^/]+\/([^/]+)$/)?.[1] || '';
+                const rpcMethod = String(payload?.params?.method || routeMethod).toLowerCase();
+                if (!safeMethods.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED';
+            }
+            return '';
+        };
+        const blockedBody = reason => JSON.stringify({ error: { code: 403, message: reason, data: { message: 'Development safety mode blocked a live Odoo or Portal mutation.' } } });
+        const originalFetch = PAGE.fetch.bind(PAGE);
+        PAGE.fetch = async (input, init = {}) => {
+            const url = typeof input === 'string' ? input : input?.url || String(input);
+            const method = init.method || input?.method || 'GET';
+            let body = init.body;
+            if (body === undefined && typeof input?.clone === 'function') {
+                try { body = await input.clone().text(); } catch {}
+            }
+            const reason = blockReason(url, method, body);
+            if (reason) return new PAGE.Response(blockedBody(reason), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+            return originalFetch(input, init);
+        };
+        const xhr = PAGE.XMLHttpRequest?.prototype;
+        if (!xhr || typeof xhr.open !== 'function' || typeof xhr.send !== 'function') throw new Error('DEV_MUTATION_GUARD_XHR_UNAVAILABLE');
+        if (!xhr.__ydDevGuardInstalled) {
+            const originalOpen = xhr.open;
+            const originalSend = xhr.send;
+            xhr.open = function (method, url) {
+                this.__ydDevRequest = { method, url };
+                return originalOpen.apply(this, arguments);
+            };
+            xhr.send = function (body) {
+                const request = this.__ydDevRequest;
+                const reason = request ? blockReason(request.url, request.method, body) : '';
+                if (!reason) return originalSend.apply(this, arguments);
+                const responseText = blockedBody(reason);
+                const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: () => value }); } catch {} };
+                setValue('readyState', 4);
+                setValue('status', 403);
+                setValue('statusText', 'Forbidden');
+                setValue('responseText', responseText);
+                setValue('response', responseText);
+                PAGE.queueMicrotask(() => {
+                    try { this.dispatchEvent(new PAGE.Event('readystatechange')); } catch {}
+                    try { this.dispatchEvent(new PAGE.Event('error')); } catch {}
+                    try { this.dispatchEvent(new PAGE.Event('loadend')); } catch {}
+                });
+                return undefined;
+            };
+            Object.defineProperty(xhr, '__ydDevGuardInstalled', { value: true });
+        }
+        const isolateStorage = (name, prefix) => {
+            const storage = PAGE[name];
+            if (!storage) throw new Error('DEV_STORAGE_UNAVAILABLE_' + name);
+            const keys = () => {
+                const result = [];
+                for (let index = 0; index < storage.length; index++) {
+                    const key = storage.key(index);
+                    if (key?.startsWith(prefix)) result.push(key.slice(prefix.length));
+                }
+                return result;
+            };
+            const proxy = new Proxy(storage, {
+                get(target, property) {
+                    if (property === 'length') return keys().length;
+                    if (property === 'key') return index => keys()[Number(index)] ?? null;
+                    if (property === 'getItem') return key => target.getItem(prefix + String(key));
+                    if (property === 'setItem') return (key, value) => target.setItem(prefix + String(key), String(value));
+                    if (property === 'removeItem') return key => target.removeItem(prefix + String(key));
+                    if (property === 'clear') return () => keys().forEach(key => target.removeItem(prefix + key));
+                    const value = Reflect.get(target, property, target);
+                    return typeof value === 'function' ? value.bind(target) : value;
+                },
+                set(target, property, value) {
+                    if (typeof property === 'string') { target.setItem(prefix + property, String(value)); return true; }
+                    return Reflect.set(target, property, value, target);
+                },
+                deleteProperty(target, property) {
+                    if (typeof property === 'string') { target.removeItem(prefix + property); return true; }
+                    return Reflect.deleteProperty(target, property);
+                }
+            });
+            Object.defineProperty(PAGE, name, { configurable: true, value: proxy });
+        };
+        isolateStorage('localStorage', '__YD_DEV__:local:');
+        isolateStorage('sessionStorage', '__YD_DEV__:session:');
+        PAGE.__YD_DEV_MUTATION_GUARD__ = true;
+    };
+    if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
+    const runtime = API + '/runtime/';
+    const ASSET_VERSION = '20261201-page-context-fetch-v33';
+    const installToolBoxSizing = () => {
+        const id = 'yd-tools-box-sizing';
+        if (PAGE.document.getElementById(id)) return;
+        const scope = ':where([id^="yd"],[id^="tm"],[id^="ms-"],[id^="noitems"],[id^="ordered"],[class*="yd-"],[class*="yds-"],[class*="tm-"],[class*="ms-"],[class*="noitems-"],[class*="ordered-"])';
+        const style = PAGE.document.createElement('style');
+        style.id = id;
+        style.textContent = scope + ',' + scope + ' *,' + scope + '::before,' + scope + '::after,' + scope + ' *::before,' + scope + ' *::after{box-sizing:border-box!important}';
+        (PAGE.document.head || PAGE.document.documentElement).appendChild(style);
+    };
+    installToolBoxSizing();
+    const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
+    const showError = failure => {
+        if (PAGE.document.getElementById('yd-cloud-error')) return;
+        const detail = String(failure?.message || failure || '').trim();
+        const code = String(failure?.code || (messages[detail] ? detail : 'UNKNOWN_ERROR')).trim();
+        const item = messages[code] || messages.UNKNOWN_ERROR || { title: 'SYSTEM ERROR', message: 'AN UNEXPECTED ERROR OCCURRED.' };
+        const root = PAGE.document.createElement('div');
+        root.id = 'yd-cloud-error';
+        root.setAttribute('data-yd-screenshot-exclude', 'true');
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        const card = PAGE.document.createElement('section');
+        card.style.cssText = 'width:min(420px,calc(100% - 32px));padding:26px;border-radius:14px;background:#fff;color:#302833;border-top:5px solid #875A7B;box-shadow:0 18px 60px #0005';
+        const title = PAGE.document.createElement('h3');
+        title.textContent = item.title || 'SYSTEM ERROR';
+        const message = PAGE.document.createElement('p');
+        message.style.whiteSpace = 'pre-wrap';
+        message.textContent = (item.message || 'AN UNEXPECTED ERROR OCCURRED.') + (detail && detail !== code && detail !== item.message ? '\n\nDETAIL: ' + detail : '') + '\nERROR CODE: ' + code;
+        const button = PAGE.document.createElement('button');
+        button.textContent = 'CLOSE';
+        button.style.cssText = 'padding:10px 22px;border:0;border-radius:7px;background:#875A7B;color:#fff;cursor:pointer';
+        button.onclick = () => root.remove();
+        card.append(title, message, button);
+        root.append(card);
+        PAGE.document.body.append(root);
+    };
+    const request = async (path, options = {}) => {
+        let response;
+        try {
+            response = await PAGE.fetch(API + path, {
+                method: options.method || 'GET',
+                headers: { 'content-type': 'application/json', ...(options.token ? { authorization: 'Bearer ' + options.token } : {}) },
+                body: options.body === undefined ? undefined : JSON.stringify(options.body),
+                cache: 'no-store',
+                credentials: 'omit'
+            });
+        } catch (cause) {
+            const error = new Error('NETWORK_REQUEST_FAILED: ' + path + ' (' + String(cause?.message || cause || 'Network request failed') + ')');
+            error.code = 'NETWORK_ERROR';
+            error.status = 0;
+            throw error;
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const error = new Error(data.error || 'REQUEST_FAILED');
+            error.code = data.error || 'REQUEST_FAILED';
+            error.status = response.status;
+            error.data = data;
+            throw error;
+        }
+        return data;
+    };
+    const loadStyle = path => new Promise(resolve => {
+        const id = 'yd-fa-icons-style';
+        const href = runtime + path + '?v=' + ASSET_VERSION;
+        const existing = PAGE.document.getElementById(id);
+        if (existing?.href === href && existing.sheet) return resolve(true);
+        const link = existing || PAGE.document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.crossOrigin = 'anonymous';
+        link.href = href;
+        link.onload = () => resolve(true);
+        link.onerror = () => resolve(false);
+        if (!existing) (PAGE.document.head || PAGE.document.documentElement).append(link);
+    });
+    const loadScript = path => new Promise((resolve, reject) => {
+        const script = PAGE.document.createElement('script');
+        script.src = runtime + path + '?v=' + ASSET_VERSION;
+        script.async = false;
+        script.onload = () => { script.remove(); resolve(true); };
+        script.onerror = () => { script.remove(); reject(new Error('RUNTIME_ASSET_FAILED: ' + path)); };
+        (PAGE.document.head || PAGE.document.documentElement).append(script);
+    });
+    let accessToken = '';
+    let user = null;
+    let context = null;
+    const save = async token => token ? STORE.set('yd-cloud-refresh-v1', token) : STORE.remove('yd-cloud-refresh-v1');
+    const apply = async data => {
+        accessToken = data.accessToken;
+        user = Object.freeze(data.user);
+        await save(data.refreshToken);
+    };
+    let refreshTask = null;
+    const refresh = async () => {
+        if (refreshTask) return refreshTask;
+        refreshTask = (async () => {
+            const token = await STORE.get('yd-cloud-refresh-v1');
+            if (!token) return false;
+            try {
+                await apply(await request('/api/auth/refresh', { method: 'POST', body: { refreshToken: token } }));
+                return true;
+            } catch (error) {
+                await save('');
+                if (error.status === 401) return false;
+                throw error;
+            }
+        })();
+        try { return await refreshTask; }
+        finally { refreshTask = null; }
+    };
+    const authorizedRequest = async (path, options = {}) => {
+        try {
+            return await request(path, { ...options, token: accessToken });
+        } catch (error) {
+            if (error.status !== 401 || !await refresh()) throw error;
+            return request(path, { ...options, token: accessToken });
+        }
+    };
+    const mountLogin = () => new Promise(resolve => {
+        const root = PAGE.document.createElement('div');
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        const form = PAGE.document.createElement('form');
+        form.style.cssText = 'width:min(380px,calc(100% - 32px));padding:28px;border-radius:16px;background:#fff;color:#302833;display:grid;gap:14px;box-shadow:0 18px 60px #0005';
+        const heading = PAGE.document.createElement('h2');
+        heading.textContent = 'YODAWY Dashboard';
+        const username = PAGE.document.createElement('input');
+        username.placeholder = 'User ID';
+        username.autocomplete = 'username';
+        username.required = true;
+        const password = PAGE.document.createElement('input');
+        password.placeholder = 'Password';
+        password.type = 'password';
+        password.autocomplete = 'current-password';
+        password.required = true;
+        const button = PAGE.document.createElement('button');
+        button.textContent = 'SIGN IN';
+        button.style.cssText = 'padding:12px;border:0;border-radius:7px;background:#875A7B;color:#fff;font-weight:700;cursor:pointer';
+        const error = PAGE.document.createElement('p');
+        error.style.cssText = 'margin:0;color:#a22;min-height:18px';
+        form.append(heading, username, password, button, error);
+        root.append(form);
+        PAGE.document.body.append(root);
+        form.onsubmit = async event => {
+            event.preventDefault();
+            button.disabled = true;
+            error.textContent = '';
+            try {
+                await apply(await request('/api/auth/login', { method: 'POST', body: { username: username.value, password: password.value } }));
+                password.value = '';
+                root.remove();
+                resolve(true);
+            } catch (failure) {
+                error.textContent = (messages[failure.code] || messages.UNKNOWN_ERROR || {}).message || 'LOGIN FAILED';
+            } finally {
+                button.disabled = false;
+            }
+        };
+    });
+    try {
+        if (!await refresh()) await mountLogin();
+        const data = await request('/api/dashboard/bootstrap', { token: accessToken });
+        context = Object.freeze({
+            user,
+            data,
+            assetVersion: ASSET_VERSION,
+            request: authorizedRequest,
+            logout: async () => {
+                try { await request('/api/auth/logout', { method: 'POST', token: accessToken }); }
+                finally { accessToken = ''; user = null; await save(''); PAGE.location.reload(); }
+            },
+            changePassword: async (currentPassword, newPassword) => {
+                const result = await request('/api/auth/change-password', { method: 'POST', token: accessToken, body: { currentPassword, newPassword } });
+                accessToken = '';
+                user = null;
+                await save('');
+                return result;
+            }
+        });
+        Object.defineProperty(PAGE, 'YODAWY_CLOUD_CONTEXT', { value: context, configurable: true });
+        if (!await loadStyle('fa-icons.css')) {
+            const error = new Error('FONT_AWESOME_STYLESHEET_UNAVAILABLE: ' + runtime + 'fa-icons.css');
+            error.code = 'FONT_AWESOME_STYLESHEET_UNAVAILABLE';
+            throw error;
+        }
+        const fontAssets = [
+            { path: 'webfonts/6.7.2/fa-solid-900.woff2', family: 'YD Font Awesome 6 Free', weight: '900' },
+            { path: 'webfonts/6.7.2/fa-regular-400.woff2', family: 'YD Font Awesome 6 Free', weight: '400' },
+            { path: 'webfonts/6.7.2/fa-brands-400.woff2', family: 'YD Font Awesome 6 Brands', weight: '400' }
+        ];
+        await Promise.all(fontAssets.map(async asset => {
+            try {
+                const response = await PAGE.fetch(runtime + asset.path + '?v=' + ASSET_VERSION, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const data = await response.arrayBuffer();
+                const signature = new Uint8Array(data).slice(0, 4).reduce((value, byte) => value + byte.toString(16).padStart(2, '0'), '');
+                if (signature !== '774f4632') throw new Error('INVALID_WOFF2_SIGNATURE');
+                const face = new PAGE.FontFace(asset.family, data, { weight: asset.weight, style: 'normal' });
+                const loadedFace = await face.load();
+                if (loadedFace.status !== 'loaded') throw new Error('FONT_FACE_NOT_LOADED');
+                PAGE.document.fonts.add(loadedFace);
+                await PAGE.document.fonts.load(asset.weight + ' 16px "' + asset.family + '"');
+                if (!PAGE.document.fonts.check(asset.weight + ' 16px "' + asset.family + '"')) throw new Error('FONT_FACE_NOT_REGISTERED');
+            } catch (cause) {
+                const error = new Error('FONT_ASSET_LOAD_FAILED: ' + runtime + asset.path + ' (' + String(cause?.message || cause) + ')');
+                error.code = 'FONT_ASSET_LOAD_FAILED';
+                throw error;
+            }
+        }));
+        const assets = [
+            'cloud-api-engine.js',
+            'core-auth-engine.js',
+            'core-permissions-engine.js',
+            'core-visibility-engine.js',
+            'core-module-loader.js',
+            'tool-icons-engine.js',
+            'core-tools-manager.js',
+            'core-settings-engine.js',
+            'core-announcements-engine.js',
+            'dashboard-ui.js'
+        ];
+        for (const asset of assets) await loadScript(asset);
+        const dashboardUI = PAGE.YODAWY_DASHBOARD_UI || PAGE.document.defaultView?.YODAWY_DASHBOARD_UI;
+        if (!dashboardUI || typeof dashboardUI.init !== 'function') {
+            const error = new Error('Dashboard UI runtime did not register an init function. Asset version: ' + ASSET_VERSION);
+            error.code = 'DASHBOARD_UI_NOT_REGISTERED';
+            throw error;
+        }
+        const YODAWY = {
+            api: PAGE.YODAWY_API_ENGINE,
+            auth: PAGE.YODAWY_AUTH_ENGINE,
+            permissions: PAGE.YODAWY_PERMISSIONS_ENGINE,
+            visibility: PAGE.YODAWY_VISIBILITY_ENGINE,
+            settings: PAGE.YODAWY_SETTINGS_ENGINE,
+            cloudAuth: { changePassword: context.changePassword, logout: context.logout },
+            tools: PAGE.YODAWY_TOOLS_MANAGER,
+            announcements: PAGE.YODAWY_ANNOUNCEMENTS_ENGINE,
+            ui: dashboardUI,
+            user,
+            userId: user.id,
+            userRole: user.role,
+            get users() { return Array.isArray(data.users) ? data.users : []; },
+            get userSettings() { return data.userSettings || {}; },
+            authenticated: false
+        };
+        Object.defineProperty(PAGE, 'YODAWY', { value: YODAWY, configurable: true });
+        YODAWY.auth.initialize({ authenticated: true, user, role: user.role, permissions: [] });
+        YODAWY.settings.configure();
+        await Promise.all([
+            YODAWY.settings.load(),
+            YODAWY.permissions.load(),
+            YODAWY.visibility.load(),
+            YODAWY.tools.loadManifest(),
+            YODAWY.announcements.load()
+        ]);
+        const roleAsset = user.role === 'SUPER_ADMIN' ? 'super-admin-engine.js' : user.role === 'ADMIN' ? 'admin-engine.js' : 'user-engine.js';
+        await loadScript(roleAsset);
+        const engine = user.role === 'SUPER_ADMIN' ? PAGE.YODAWY_SUPER_ADMIN_ENGINE : user.role === 'ADMIN' ? PAGE.YODAWY_ADMIN_ENGINE : PAGE.YODAWY_USER_ENGINE;
+        if (!engine || typeof YODAWY.init !== 'function') throw new Error('ROLE_ENGINE_UNAVAILABLE');
+        await YODAWY.init();
+        await YODAWY.tools.sync();
+        await loadScript('live-update-engine.js');
+        await PAGE.YODAWY_LIVE_UPDATE_ENGINE?.start?.();
+        const toolSyncFailures = YODAWY.tools.getSyncFailures?.() || [];
+        if (toolSyncFailures.length) PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-tools-sync-error', { detail: { failures: toolSyncFailures } }));
+        PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'READY', timestamp: Date.now() };
+        PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-cloud-ready', { detail: { user, data } }));
+    } catch (error) {
+        PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'FAILED', timestamp: Date.now(), message: String(error?.message || error || 'Unknown bootstrap error') };
+        showError(error);
+        throw error;
+    }
+})(PAGE, STORE).catch(error => {
+    const message = String(error?.message || error || 'Unknown bootstrap error');
+    try {
+        PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'FAILED', timestamp: Date.now(), message };
+        const display = () => {
+            const document = PAGE.document;
+            const host = document.body || document.documentElement;
+            if (!host) return;
+            if (document.getElementById('yd-cloud-bootstrap-failure')) return;
+            if (document.getElementById('yd-cloud-error')) return;
+            const node = document.createElement('div');
+            node.id = 'yd-cloud-bootstrap-failure';
+            node.setAttribute('data-yd-screenshot-exclude', 'true');
+            node.style.cssText = 'position:fixed;z-index:2147483647;top:14px;right:14px;max-width:min(520px,calc(100% - 28px));padding:12px 15px;border-left:4px solid #dc4343;border-radius:9px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 5px 20px #0004;white-space:pre-wrap';
+            node.textContent = 'YODAWY DASHBOARD FAILED TO START\n' + message;
+            host.appendChild(node);
+        };
+        if (PAGE.document.body || PAGE.document.documentElement) display();
+        else PAGE.document.addEventListener('DOMContentLoaded', display, { once: true });
+    } catch {}
+    throw error;
+});

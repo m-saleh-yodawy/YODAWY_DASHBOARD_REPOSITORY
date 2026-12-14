@@ -1,0 +1,1191 @@
+// ==UserScript==
+// @name         Stock Checker
+// @namespace    https://odoo.yodawy.com/
+// @version      1
+// @author       Mohamed Saleh
+// @match        https://odoo.yodawy.com/web*
+// @grant        none
+// ==/UserScript==
+
+(async function(){
+'use strict';
+
+const TOOL_ID='TOOL-014';
+const registry=window.YODAWY_TOOL_INSTANCES ||= Object.create(null);
+if(registry[TOOL_ID])return;
+const STOCK_LOCATIONS=[
+    'AR-PP/Stock',
+    'GW/Stock',
+    'SIW/Stock',
+    'ep/Stock',
+    'egw/Stock',
+    'esiw/Stock'
+];
+const WAREHOUSE_ROWS=[
+    {key:'AR_PLATINUM',group:'Abu Rawash',type:'Platinum',location:'AR-PP/Stock',mode:'independent'},
+    {key:'AR_GOLD',group:'Abu Rawash',type:'Gold',location:'GW/Stock',mode:'independent'},
+    {key:'AR_SILVER',group:'Abu Rawash',type:'Silver',location:'SIW/Stock',mode:'independent'},
+    {key:'ENGY_PLATINUM',group:'Engy',type:'Platinum',location:'ep/Stock',mode:'combined',pairedLocation:'AR-PP/Stock'},
+    {key:'ENGY_GOLD',group:'Engy',type:'Gold',location:'egw/Stock',mode:'combined',pairedLocation:'GW/Stock'},
+    {key:'ENGY_SILVER',group:'Engy',type:'Silver',location:'esiw/Stock',mode:'combined',pairedLocation:'SIW/Stock'}
+];
+const PRODUCT_FIELDS=['id','name','display_name','default_code','barcode','hb_id','lst_price','uom_id'];
+const ID='ms-stock-hzb-checker';
+let locationsCache=null;
+let locationsPromise=null;
+const uomCache=new Map();
+let destroyed=false;
+let requestController=new AbortController();
+let uiCleanup=null;
+
+function createScopedAbort(){
+    const controller=new AbortController();
+    if(requestController.signal.aborted){
+        controller.abort();
+        return {controller,cleanup:()=>{}};
+    }
+    const onAbort=()=>controller.abort();
+    requestController.signal.addEventListener('abort',onAbort,{once:true});
+    return {
+        controller,
+        cleanup:()=>requestController.signal.removeEventListener('abort',onAbort)
+    };
+}
+
+function cleanFloat(value){
+    const num=Number(value);
+    if(!Number.isFinite(num))return 0;
+    const cleaned=Math.round(num*1e6)/1e6;
+    return Object.is(cleaned,-0)?0:cleaned;
+}
+
+function floatRound(value,precisionRounding){
+    const clean=cleanFloat(value);
+    const prec=Number(precisionRounding||0);
+    if(!(prec>0))return clean;
+    const inv=1/prec;
+    if(Number.isFinite(inv)&&Math.abs(inv-Math.round(inv))<1e-9){
+        const roundedInv=Math.round(inv);
+        return cleanFloat(Math.round(clean*roundedInv)/roundedInv);
+    }
+    return cleanFloat(Math.round(clean/prec)*prec);
+}
+
+function formatFetchQty(value){
+    const num=cleanFloat(value);
+    return String(num);
+}
+
+function formatComponentQty(value){
+    return String(cleanFloat(value));
+}
+
+async function rpc(model,method,kwargs={},signal=requestController.signal,args=[]){
+    const r=await fetch(`/web/dataset/call_kw/${model}/${method}`,{
+        method:'POST',
+        credentials:'same-origin',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+            jsonrpc:'2.0',
+            method:'call',
+            params:{model,method,args,kwargs},
+            id:Date.now()+Math.random()
+        }),
+        signal
+    });
+    if(!r.ok)throw Error(`HTTP ${r.status} during ${model}.${method}`);
+    const d=await r.json().catch(()=>null);
+    if(!d)throw Error(`Invalid response from ${model}.${method}`);
+    if(d.error)throw Error(d.error.data?.message||d.error.message||'RPC Error');
+    return d.result;
+}
+
+async function searchReadAll(model,domain,fields,{order='',pageSize=500,signal=requestController.signal,context=null}={}){
+    const countKw=context?{context}:{};
+    const totalRaw=await rpc(model,'search_count',countKw,signal,[domain]);
+    const total=Number(totalRaw);
+    if(!Number.isInteger(total)||total<0)throw Error(`Invalid ${model} count response`);
+    if(!total)return [];
+    const records=[];
+    let offset=0;
+    while(offset<total){
+        const kw={domain,fields,limit:pageSize,offset};
+        if(order)kw.order=order;
+        if(context)kw.context=context;
+        const batch=await rpc(model,'search_read',kw,signal);
+        if(!Array.isArray(batch)||!batch.length)break;
+        records.push(...batch);
+        offset+=batch.length;
+    }
+    if(records.length!==total)throw Error(`Incomplete ${model} response (${records.length}/${total})`);
+    return records;
+}
+
+async function getLocations(){
+    if(locationsCache)return locationsCache;
+    if(locationsPromise)return locationsPromise;
+
+    locationsPromise=(async()=>{
+        const domain=[];
+        for(let i=0;i<STOCK_LOCATIONS.length-1;i++)domain.push('|');
+        for(const name of STOCK_LOCATIONS)domain.push(['complete_name','=ilike',name]);
+
+        const rootCandidates=await searchReadAll(
+            'stock.location',
+            domain,
+            ['id','name','complete_name','location_id','parent_path','usage','company_id'],
+            {pageSize:100,signal:requestController.signal}
+        );
+
+        const byKey=new Map();
+        for(const target of STOCK_LOCATIONS){
+            const lower=target.toLowerCase();
+            const matches=rootCandidates.filter(loc=>loc?.usage==='internal'&&String(loc?.complete_name||'').trim().toLowerCase()===lower);
+            const exact=matches.filter(loc=>String(loc.complete_name).trim()===target);
+            if(exact.length>1||(exact.length===0&&matches.length>1)){
+                throw Error(`Duplicate stock location root found: ${target}`);
+            }
+            const chosen=exact[0]||matches[0]||null;
+            if(chosen?.id)byKey.set(target,chosen);
+        }
+
+        const missing=STOCK_LOCATIONS.filter(name=>!byKey.has(name));
+        if(missing.length)throw Error(`Stock locations not found: ${missing.join(', ')}`);
+
+        const rootIds=[];
+        const rootById=new Map();
+        for(const [key,loc] of byKey.entries()){
+            if(rootById.has(loc.id))throw Error(`Overlapping stock location root ID: ${loc.id}`);
+            rootIds.push(loc.id);
+            rootById.set(loc.id,{key,prefix:`${String(loc.complete_name||key).trim().toLowerCase()}/`});
+        }
+
+        const hierarchyRows=await searchReadAll(
+            'stock.location',
+            [['id','child_of',rootIds],['usage','=','internal']],
+            ['id','name','complete_name','location_id','parent_path','usage','company_id'],
+            {pageSize:500,signal:requestController.signal}
+        );
+
+        const descendantIdsByKey=new Map(STOCK_LOCATIONS.map(key=>[key,new Set([byKey.get(key).id])]));
+        const rowById=new Map(hierarchyRows.filter(r=>r?.id).map(r=>[r.id,r]));
+
+        for(const row of hierarchyRows){
+            if(!row?.id||rootById.has(row.id))continue;
+            const pathSegments=String(row.parent_path||'').split('/').filter(Boolean);
+            const fullLower=String(row.complete_name||'').trim().toLowerCase();
+            const matchedKeys=[];
+
+            for(const [rootId,info] of rootById.entries()){
+                const inParentPath=pathSegments.includes(String(rootId));
+                let inParentChain=false;
+                let cur=row;
+                const visited=new Set();
+                while(cur?.location_id?.[0]&&!visited.has(cur.id)){
+                    visited.add(cur.id);
+                    if(cur.location_id[0]===rootId){
+                        inParentChain=true;
+                        break;
+                    }
+                    cur=rowById.get(cur.location_id[0]);
+                }
+                if((inParentPath||inParentChain)&&fullLower.startsWith(info.prefix)){
+                    matchedKeys.push(info.key);
+                }
+            }
+            if(matchedKeys.length>1)throw Error(`Ambiguous location hierarchy for ${row.complete_name||row.id}`);
+            if(matchedKeys.length===1)descendantIdsByKey.get(matchedKeys[0]).add(row.id);
+        }
+
+        const locationToKey=new Map();
+        const allLocationIds=[];
+        for(const key of STOCK_LOCATIONS){
+            for(const id of descendantIdsByKey.get(key)){
+                if(locationToKey.has(id))throw Error(`Duplicate location mapping for ID ${id}`);
+                locationToKey.set(id,key);
+                allLocationIds.push(id);
+            }
+        }
+
+        const actualNames=new Map([...byKey.entries()].map(([key,loc])=>[key,String(loc.complete_name||key).trim()]));
+        locationsCache={byKey,descendantIdsByKey,locationToKey,allLocationIds,actualNames};
+        return locationsCache;
+    })().finally(()=>{
+        locationsPromise=null;
+    });
+
+    return locationsPromise;
+}
+
+async function getUoms(ids,signal){
+    const uniqueIds=[...new Set((ids||[]).map(Number).filter(id=>Number.isInteger(id)&&id>0))];
+    const missing=uniqueIds.filter(id=>!uomCache.has(id));
+    if(missing.length){
+        const rows=await searchReadAll(
+            'uom.uom',
+            [['id','in',missing]],
+            ['id','name','category_id','uom_type','factor','factor_inv','rounding'],
+            {pageSize:200,signal,context:{active_test:false}}
+        );
+        for(const row of rows){
+            if(row?.id)uomCache.set(row.id,row);
+        }
+    }
+    const stillMissing=uniqueIds.filter(id=>!uomCache.has(id));
+    if(stillMissing.length)throw Error(`UOM record not found: ${stillMissing.join(', ')}`);
+    const result=new Map();
+    for(const id of uniqueIds)result.set(id,uomCache.get(id));
+    return result;
+}
+
+function convertUomQty(qty,fromUom,toUom,roundOutput=true){
+    const num=Number(qty||0);
+    if(!fromUom||!toUom||fromUom.id===toUom.id)return roundOutput?floatRound(num,toUom?.rounding):num;
+    const fromCat=fromUom.category_id?.[0];
+    const toCat=toUom.category_id?.[0];
+    if(!fromCat||!toCat||fromCat!==toCat){
+        throw Error(`Incompatible UOM categories: ${fromUom.name||fromUom.id} vs ${toUom.name||toUom.id}`);
+    }
+    const fromFactor=Number(fromUom.factor||0);
+    const toFactor=Number(toUom.factor||0);
+    if(!(fromFactor>0)||!(toFactor>0)){
+        throw Error(`Invalid UOM conversion factor: ${fromUom.name||fromUom.id} -> ${toUom.name||toUom.id}`);
+    }
+    const inRef=fromUom.uom_type==='bigger'&&Number(fromUom.factor_inv)>0
+        ?num*Number(fromUom.factor_inv)
+        :num/fromFactor;
+    const converted=toUom.uom_type==='bigger'&&Number(toUom.factor_inv)>0
+        ?inRef/Number(toUom.factor_inv)
+        :inRef*toFactor;
+    return roundOutput?floatRound(converted,toUom.rounding):converted;
+}
+
+function productData(p){
+    return {
+        id:p.id,
+        display_name:p.display_name||p.name||'',
+        default_code:p.default_code||'',
+        barcode:p.barcode||'',
+        hb_id:p.hb_id||'',
+        lst_price:Number(p.lst_price||0),
+        uom_id:Array.isArray(p.uom_id)?p.uom_id:null
+    };
+}
+
+async function searchStockProducts(value,signal){
+    const text=value.trim();
+    if(!text)return[];
+
+    const locations=await getLocations();
+    const locationIds=locations.allLocationIds;
+
+    const [exactRows,quantGroups,catalogRows]=await Promise.all([
+        searchReadAll(
+            'product.product',
+            ['|','|',['hb_id','=',text],['default_code','=',text],['barcode','=',text]],
+            PRODUCT_FIELDS,
+            {pageSize:100,signal}
+        ),
+        rpc('stock.quant','read_group',{limit:200},signal,[
+            ['&',['location_id','in',locationIds],['product_id','ilike',text]],
+            ['product_id'],
+            ['product_id']
+        ]),
+        rpc('product.product','search_read',{
+            domain:[
+                '&',
+                '|',['type','=','product'],['hb_id','!=',false],
+                '|','|',['hb_id','=ilike',`${text}%`],['default_code','=ilike',`${text}%`],['name','ilike',text]
+            ],
+            fields:PRODUCT_FIELDS,
+            limit:100,
+            order:'name asc'
+        },signal)
+    ]);
+
+    const byId=new Map();
+    for(const row of exactRows){
+        if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+    }
+
+    const missingQuantIds=[...new Set(
+        (quantGroups||[]).map(x=>x.product_id?.[0]).filter(id=>id&&!byId.has(id))
+    )];
+
+    if(missingQuantIds.length){
+        const rows=await searchReadAll(
+            'product.product',
+            [['id','in',missingQuantIds]],
+            PRODUCT_FIELDS,
+            {pageSize:200,order:'name asc',signal}
+        );
+        for(const row of rows){
+            if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+        }
+    }
+
+    for(const row of catalogRows||[]){
+        if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+    }
+
+    if(!byId.size){
+        const rows=await rpc('product.product','search_read',{
+            domain:[
+                '|','|','|',
+                ['default_code','ilike',text],
+                ['barcode','ilike',text],
+                ['name','ilike',text],
+                ['hb_id','ilike',text]
+            ],
+            fields:PRODUCT_FIELDS,
+            limit:100
+        },signal);
+        for(const row of rows||[]){
+            if(row?.id&&!byId.has(row.id))byId.set(row.id,productData(row));
+        }
+    }
+
+    const lower=text.toLowerCase();
+    return [...byId.values()].sort((a,b)=>{
+        const aHzb=String(a.hb_id||'').trim().toLowerCase();
+        const bHzb=String(b.hb_id||'').trim().toLowerCase();
+        const aRank=aHzb===lower?0:(aHzb.startsWith(lower)?1:(aHzb?2:3));
+        const bRank=bHzb===lower?0:(bHzb.startsWith(lower)?1:(bHzb?2:3));
+        if(aRank!==bRank)return aRank-bRank;
+        return a.display_name.localeCompare(b.display_name,undefined,{numeric:true,sensitivity:'base'});
+    });
+}
+
+async function stocksForProduct(product,signal){
+    const productId=Number(typeof product==='object'?product?.id:product);
+    if(!Number.isInteger(productId)||productId<=0)throw Error('Invalid product ID');
+    const locations=await getLocations();
+
+    const [rows,productRows]=await Promise.all([
+        searchReadAll(
+            'stock.quant',
+            [
+                ['location_id','in',locations.allLocationIds],
+                ['product_id','=',productId]
+            ],
+            ['product_id','quantity','reserved_quantity','location_id','product_uom_id'],
+            {pageSize:1000,signal}
+        ),
+        typeof product==='object'&&product.uom_id?.[0]
+            ?Promise.resolve(null)
+            :rpc('product.product','read',{fields:['id','uom_id']},signal,[[productId]])
+    ]);
+
+    if(productRows&&!productRows[0]?.id)throw Error(`Product record (${productId}) not found`);
+
+    const resolvedProductUom=typeof product==='object'&&product.uom_id?.[0]
+        ?product.uom_id
+        :(Array.isArray(productRows?.[0]?.uom_id)?productRows[0].uom_id:null);
+
+    let targetUomId=resolvedProductUom?.[0]||null;
+    let targetUomName=resolvedProductUom?.[1]||'';
+
+    if(!targetUomId){
+        const quantUom=rows.find(r=>Array.isArray(r.product_uom_id)&&r.product_uom_id[0])?.product_uom_id;
+        if(quantUom){
+            targetUomId=quantUom[0];
+            targetUomName=quantUom[1]||'';
+        }
+    }
+
+    const neededUomIds=new Set();
+    if(targetUomId)neededUomIds.add(targetUomId);
+    for(const row of rows){
+        if(row.product_uom_id?.[0])neededUomIds.add(row.product_uom_id[0]);
+    }
+
+    const uoms=neededUomIds.size?await getUoms([...neededUomIds],signal):new Map();
+    if(targetUomId&&!uoms.has(targetUomId))throw Error(`Product UOM record (${targetUomId}) not found`);
+
+    const targetUom=targetUomId?uoms.get(targetUomId):null;
+    if(targetUom?.name)targetUomName=targetUom.name;
+
+    const perLocationRaw=new Map(STOCK_LOCATIONS.map(key=>[key,0]));
+
+    for(const row of rows){
+        const key=locations.locationToKey.get(row.location_id?.[0]);
+        if(!key)continue;
+        const available=Number(row.quantity||0)-Number(row.reserved_quantity||0);
+        const quantUomId=row.product_uom_id?.[0]||targetUomId;
+        if(quantUomId&&targetUomId&&quantUomId!==targetUomId&&!uoms.has(quantUomId)){
+            throw Error(`Quant UOM record (${quantUomId}) not found`);
+        }
+        const fromUom=quantUomId?uoms.get(quantUomId):targetUom;
+        const converted=convertUomQty(available,fromUom,targetUom,false);
+        perLocationRaw.set(key,(perLocationRaw.get(key)||0)+converted);
+    }
+
+    const rounding=targetUom?.rounding;
+    const warehouseRows=WAREHOUSE_ROWS.map(spec=>{
+        const locationName=locations.actualNames.get(spec.location)||spec.location;
+        const rawOwn=perLocationRaw.get(spec.location)||0;
+        const ownQuantity=floatRound(rawOwn,rounding);
+
+        if(spec.mode==='combined'){
+            const pairedLocationName=locations.actualNames.get(spec.pairedLocation)||spec.pairedLocation;
+            const rawPaired=perLocationRaw.get(spec.pairedLocation)||0;
+            const pairedQuantity=floatRound(rawPaired,rounding);
+            const quantity=floatRound(rawOwn+rawPaired,rounding);
+            return {
+                ...spec,
+                locationName,
+                pairedLocationName,
+                ownQuantity,
+                pairedQuantity,
+                quantity,
+                uomName:targetUomName,
+                uom:targetUom
+            };
+        }
+
+        return {
+            ...spec,
+            locationName,
+            pairedLocationName:null,
+            ownQuantity,
+            pairedQuantity:null,
+            quantity:ownQuantity,
+            uomName:targetUomName,
+            uom:targetUom
+        };
+    });
+
+    return {
+        uomId:targetUomId,
+        uomName:targetUomName,
+        rows:warehouseRows
+    };
+}
+
+function escapeHTML(value){
+    return String(value??'')
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;')
+        .replace(/'/g,'&#039;');
+}
+
+function getPriceInfo(product){
+    const text=String(product.display_name||product.name||'')
+        .toLowerCase()
+        .replace(/[(),]/g,' ')
+        .replace(/\s+/g,' ')
+        .trim();
+
+    const price=Number(product.lst_price||0);
+    const units={
+        flexpen:'FLEXPEN',
+        syringe:'SYRINGE',
+        amp:'AMP',
+        penfil:'PENFIL',
+        vial:'VIAL',
+        sachet:'SACHET',
+        strip:'STRIP'
+    };
+
+    const patterns=[
+        ['flexpen',/(\d+(?:\.\d+)?)\s*(?:flexpen|flexpens|flexben|flexbens)\b/i],
+        ['syringe',/(\d+(?:\.\d+)?)\s*(?:syringe|syringes|سرنجة|سرنجات)\b/i],
+        ['amp',/(\d+(?:\.\d+)?)\s*(?:amp|amps|ampoule|ampoules|ampule|ampules|امبول|امبولات|أمبول|أمبولات)\b/i],
+        ['penfil',/(\d+(?:\.\d+)?)\s*(?:penfil|penfils|penfill|penfills)\b/i],
+        ['vial',/(\d+(?:\.\d+)?)\s*(?:vial|vials|فيال|فيالات|قارورة|قوارير)\b/i],
+        ['sachet',/(\d+(?:\.\d+)?)\s*(?:sachet|sachets|ساشيه|ساشيهات)\b/i],
+        ['strip',/(\d+(?:\.\d+)?)\s*(?:strip|strips|شريط|شرائط)\b/i]
+    ];
+
+    for(const [type,regex] of patterns){
+        const match=text.match(regex);
+        if(match){
+            const count=Number(match[1]);
+            if(count>0){
+                return {
+                    unitPrice:price,
+                    unit:units[type],
+                    boxPrice:price*count,
+                    box:'BOX'
+                };
+            }
+        }
+    }
+
+    if(/\b(?:oral\s+drops?|drops?|solution|syrup|cream|ointment|gel|lotion|spray|powder|suspension|emulsion|soap|shampoo|mouthwash)\b|(?:نقط|قطرة|شراب|كريم|مرهم|جل|لوشن|بخاخ|بودرة|معلق|مستحلب)/i.test(text)){
+        return {unitPrice:price,unit:'BOX',boxPrice:price,box:'BOX'};
+    }
+
+    if(/\bbox(?:es)?\b|علبة|علب/i.test(text)){
+        return {unitPrice:price,unit:'BOX',boxPrice:price,box:'BOX'};
+    }
+
+    if(/\b(?:penfil|penfils|penfill|penfills|cartridge|cartridges|carroule|carroules)\b|خرطوشة|خراطيش/i.test(text)){
+        return {unitPrice:price,unit:'PENFIL',boxPrice:null,box:'BOX'};
+    }
+
+    if(/\bsachet(?:s)?\b|ساشيه|ساشيهات/i.test(text)){
+        return {unitPrice:price,unit:'SACHET',boxPrice:null,box:'BOX'};
+    }
+
+    if(/\bvial(?:s)?\b|فيال|فيالات|قارورة|قوارير/i.test(text)){
+        return {unitPrice:price,unit:'VIAL',boxPrice:null,box:'BOX'};
+    }
+
+    if(/\bflexpen(?:s)?\b|\bflexben(?:s)?\b/i.test(text)){
+        return {unitPrice:price,unit:'FLEXPEN',boxPrice:null,box:'BOX'};
+    }
+
+    if(/\bsyringe(?:s)?\b|سرنجة|سرنجات/i.test(text)){
+        return {unitPrice:price,unit:'SYRINGE',boxPrice:null,box:'BOX'};
+    }
+
+    if(/\b(?:amp|amps|ampoule|ampoules|ampule|ampules)\b|امبول|امبولات|أمبول|أمبولات/i.test(text)){
+        return {unitPrice:price,unit:'AMP',boxPrice:null,box:'BOX'};
+    }
+
+    if(/\b(?:strip|strips)\b|شريط|شرائط/i.test(text)){
+        return {unitPrice:price,unit:'STRIP',boxPrice:null,box:'BOX'};
+    }
+
+    return {unitPrice:price,unit:'BOX',boxPrice:price,box:'BOX'};
+}
+
+function priceHTML(product){
+    const info=getPriceInfo(product);
+    let html=`<span class="ms-stock-price-values"><span>${info.unitPrice.toFixed(2)} L.E / ${escapeHTML(info.unit)}</span>`;
+
+    if(info.boxPrice!==null&&Number.isFinite(info.boxPrice)&&info.unit!=='BOX'){
+        html+=`<span class="ms-stock-price-divider">•</span><span>${info.boxPrice.toFixed(2)} L.E / ${escapeHTML(info.box)}</span>`;
+    }
+
+    return html+'</span>';
+}
+
+function createUI(){
+    if(destroyed||uiCleanup)return;
+    if(requestController.signal.aborted)requestController=new AbortController();
+
+    const root=document.body||document.documentElement;
+    if(!root)return;
+
+    const host=document.createElement('div');
+    host.id=ID;
+    host.setAttribute('data-yd-screenshot-exclude','true');
+    window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(host,{toolId:TOOL_ID});
+    host.style.cssText='all:initial!important;position:fixed!important;right:20px!important;bottom:20px!important;width:900px!important;max-width:calc(100vw - 40px)!important;z-index:2147483647!important;pointer-events:auto!important;display:block!important;font-family:"Nunito Sans","Cairo",system-ui,-apple-system,sans-serif!important';
+    root.appendChild(host);
+
+    host.innerHTML=`
+<style>
+#ms-stock-panel,#ms-stock-panel *{box-sizing:border-box!important;font-family:"Nunito Sans","Cairo",system-ui,-apple-system,sans-serif!important}
+#ms-stock-panel{display:none!important;width:100%!important;height:min(620px,calc(100vh - 40px))!important;max-height:calc(100vh - 40px)!important;min-height:320px!important;flex-direction:column!important;overflow:hidden!important;border:1px solid #d9d9de!important;border-radius:16px!important;background:#f7f6f8!important;color:#18181b!important;box-shadow:0 18px 56px rgba(23,19,28,.2)!important;pointer-events:auto!important}
+#ms-stock-panel.open{display:flex!important}
+#ms-stock-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex:0 0 62px!important;min-height:62px!important;padding:0 18px!important;border-bottom:1px solid #e8e4ea!important;background:#fff!important}
+#ms-stock-title{display:flex!important;align-items:center!important;gap:11px!important;min-width:0!important}
+#ms-stock-logo{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;flex:0 0 36px!important;border:1px solid #875a7b!important;border-radius:10px!important;background:#875a7b!important;color:#fff!important;font-size:15px!important}
+#ms-stock-logo .fa-solid,#ms-stock-search-icon .fa-solid,#ms-stock-close .fa-solid,.ms-stock-status-icon .fa-solid{font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-style:normal!important;line-height:1!important}
+#ms-stock-name{display:flex!important;flex-direction:column!important;min-width:0!important;line-height:1.2!important}
+#ms-stock-name strong{overflow:hidden!important;color:#18181b!important;font-size:14px!important;font-weight:700!important;letter-spacing:-.01em!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+#ms-stock-name span{margin-top:4px!important;color:#71717a!important;font-size:10.5px!important;font-weight:500!important}
+#ms-stock-header-actions{display:flex!important;align-items:center!important;gap:12px!important;flex:0 0 auto!important}
+#ms-stock-live{display:inline-flex!important;align-items:center!important;gap:6px!important;padding:5px 9px!important;border:1px solid #d7eadf!important;border-radius:20px!important;background:#eef8f2!important;color:#247a53!important;font-size:9px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important}
+#ms-stock-live-dot{width:6px!important;height:6px!important;flex:0 0 6px!important;border-radius:50%!important;background:#247a53!important}
+#ms-stock-close{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;padding:0!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:8px!important;background:#fff!important;color:#71717a!important;cursor:pointer!important;font-size:13px!important;outline:0!important;transition:background .15s,border-color .15s,color .15s!important}
+#ms-stock-close:hover{border-color:#d8c7d7!important;background:#f4eff2!important;color:#68465f!important}
+#ms-stock-body{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:12px!important;min-height:0!important;padding:14px!important;background:#f7f6f8!important}
+#ms-stock-form{flex:0 0 auto!important;margin:0!important;padding:0!important}
+#ms-stock-search-box{position:relative!important;display:flex!important;align-items:center!important;gap:0!important;padding:10px 12px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
+
+
+
+
+
+#ms-stock-search-field{position:relative!important;display:flex!important;flex:1 1 auto!important;align-items:center!important;gap:8px!important;width:100%!important;min-width:0!important}
+#ms-stock-search-icon{display:grid!important;place-items:center!important;width:18px!important;height:18px!important;flex:0 0 18px!important;color:#9b949f!important;font-size:13px!important}
+#ms-stock-input-wrap{position:relative!important;flex:1 1 auto!important;min-width:0!important}
+#ms-stock-input{display:block!important;width:100%!important;height:36px!important;min-height:36px!important;padding:0 11px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:8px!important;outline:0!important;background:#fff!important;color:#18181b!important;font-size:12px!important;font-weight:600!important;line-height:36px!important;box-shadow:none!important;appearance:none!important;-webkit-appearance:none!important;transition:border-color .15s,box-shadow .15s!important}
+#ms-stock-input:focus{border-color:#875a7b!important;box-shadow:0 0 0 3px rgba(135,90,123,.12)!important}
+#ms-stock-input::placeholder{color:#a29ca7!important;font-weight:400!important;opacity:1!important}
+#ms-stock-search{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:36px!important;min-height:36px!important;flex:0 0 auto!important;padding:0 16px!important;margin:0!important;border:1px solid #875a7b!important;border-radius:8px!important;background:#875a7b!important;color:#fff!important;font-size:10.5px!important;font-weight:700!important;letter-spacing:.025em!important;cursor:pointer!important;outline:0!important;transition:background .15s,border-color .15s,box-shadow .15s!important}
+#ms-stock-search:hover{border-color:#68465f!important;background:#68465f!important;box-shadow:0 2px 6px rgba(104,70,95,.16)!important}
+#ms-stock-search:disabled{border-color:#b9adb9!important;background:#b9adb9!important;cursor:not-allowed!important;box-shadow:none!important}
+#ms-stock-dropdown{display:none!important;position:absolute!important;top:calc(100% + 6px)!important;left:0!important;right:0!important;max-height:280px!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:2147483647!important;border:1px solid #d9d9de!important;border-radius:10px!important;background:#fff!important;box-shadow:0 12px 28px rgba(23,19,28,.14)!important}
+#ms-stock-dropdown.open{display:block!important}
+.ms-stock-product{display:block!important;width:100%!important;padding:10px 12px!important;margin:0!important;border:0!important;border-bottom:1px solid #efedf1!important;background:#fff!important;color:#514a56!important;cursor:pointer!important;font-size:10px!important;line-height:1.4!important;text-align:left!important;transition:background .12s!important}
+.ms-stock-product:last-child{border-bottom:0!important}
+.ms-stock-product:hover,.ms-stock-product.active{background:#f7f2f7!important}
+.ms-stock-product-name{display:block!important;color:#18181b!important;font-size:12px!important;font-weight:700!important}
+.ms-stock-product-hzb{display:inline-flex!important;margin-top:5px!important;padding:2px 6px!important;border-radius:5px!important;background:#f4eff2!important;color:#68465f!important;font-size:9px!important;font-weight:700!important}
+.ms-stock-product-price{display:block!important;margin-top:5px!important;color:#875a7b!important;font-size:10px!important;font-weight:700!important}
+.ms-stock-dropdown-status{display:block!important;padding:13px!important;color:#71717a!important;font-size:10.5px!important;text-align:center!important}
+.ms-stock-dropdown-status.error{color:#dc2626!important;font-weight:600!important}
+#ms-stock-result{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:10px!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}
+.ms-stock-status{display:flex!important;flex:1 1 auto!important;align-items:center!important;justify-content:center!important;gap:12px!important;min-height:180px!important;padding:24px!important;border:1px dashed #d9d9de!important;border-radius:12px!important;background:#fff!important;color:#71717a!important}
+.ms-stock-status.error{border-color:#f0d7d9!important;background:#fff!important;color:#dc2626!important}
+.ms-stock-status-icon{display:grid!important;place-items:center!important;width:42px!important;height:42px!important;flex:0 0 42px!important;border:1px solid #e6dce7!important;border-radius:11px!important;background:#f4eff2!important;color:#875a7b!important;font-size:17px!important}
+.ms-stock-status.error .ms-stock-status-icon{border-color:#f0d7d9!important;background:#fee2e2!important;color:#dc2626!important}
+.ms-stock-status-copy{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important}
+.ms-stock-status-copy strong{color:#514a56!important;font-size:12px!important;font-weight:700!important}
+.ms-stock-status-copy span{color:#71717a!important;font-size:10.5px!important;font-weight:500!important;line-height:1.5!important}
+.ms-stock-result-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;min-width:0!important;padding:12px 14px!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
+.ms-stock-product-identity{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:5px!important;min-width:0!important}
+.ms-stock-product-name{display:block!important;overflow:hidden!important;color:#18181b!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;text-overflow:ellipsis!important}
+.ms-stock-result-hzb{display:inline-flex!important;align-items:center!important;width:max-content!important;max-width:100%!important;padding:3px 7px!important;border:1px solid #e6dce7!important;border-radius:5px!important;background:#f7f2f7!important;color:#68465f!important;font-size:9px!important;font-weight:700!important;white-space:nowrap!important}
+.ms-stock-result-price{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;gap:4px!important;max-width:48%!important;padding-left:10px!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;text-align:right!important;white-space:normal!important}
+.ms-stock-result-price::before{content:"PRICE";color:#9b949f!important;font-size:8px!important;font-weight:700!important;letter-spacing:.06em!important}
+.ms-stock-price-values{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:9px!important;max-width:100%!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;line-height:1.25!important;white-space:nowrap!important}
+.ms-stock-price-divider{color:#999!important;font-weight:500!important}
+.ms-stock-groups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:10px!important}
+.ms-stock-group{display:flex!important;flex-direction:column!important;height:100%!important;min-width:0!important;padding:10px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.025)!important}
+.ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:0 1px 9px!important;margin:0 0 8px!important;border-bottom:1px solid #efedf1!important;color:#18181b!important;font-size:11px!important;font-weight:700!important;letter-spacing:0!important}
+.ms-stock-group-name{display:inline-flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
+.ms-stock-group-name::before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#875a7b}
+.ms-stock-group-count{flex:0 0 auto!important;color:#9b949f!important;font-size:8.5px!important;font-weight:700!important;letter-spacing:.035em!important;white-space:nowrap!important}
+.ms-stock-group-rows{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:7px!important}
+.ms-stock-row{display:flex!important;flex:1 1 0!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;min-height:54px!important;padding:8px 9px!important;margin:0!important;border:1px solid #e9e6ec!important;border-radius:9px!important;background:#fff!important;transition:border-color .12s,background .12s!important}
+.ms-stock-row.combined{min-height:54px!important;background:#fcfbfd!important}
+.ms-stock-row-left{display:flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
+.ms-stock-row-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:67px!important;flex:0 0 auto!important;padding:5px 7px!important;border-radius:6px!important;color:#3f3f46!important;font-size:9px!important;font-weight:700!important;letter-spacing:.025em!important}
+.ms-stock-row-badge.platinum{border:1px solid #e1dfe4!important;background:#f1f0f3!important;color:#44404a!important}
+.ms-stock-row-badge.gold{border:1px solid #efe2bd!important;background:#fbf6e9!important;color:#926b22!important}
+.ms-stock-row-badge.silver{border:1px solid #d9e1e8!important;background:#eef3f7!important;color:#56616b!important}
+.ms-stock-row-location{display:block!important;overflow:hidden!important;min-width:0!important;color:#9b949f!important;font-size:8.5px!important;font-weight:600!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.ms-stock-row-right{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;min-width:0!important;text-align:right!important}
+.ms-stock-row-qty{display:flex!important;align-items:baseline!important;justify-content:flex-end!important;gap:4px!important;color:#875a7b!important;font-size:16px!important;font-weight:800!important;line-height:1.15!important;white-space:nowrap!important}
+.ms-stock-row-qty.oos{color:#9b949f!important}
+.ms-stock-row-uom{color:#71717a!important;font-size:9px!important;font-weight:600!important}
+.ms-stock-row-oos{padding:2px 5px!important;border:1px solid #f0d7d9!important;border-radius:5px!important;background:#fee2e2!important;color:#dc2626!important;font-size:8px!important;font-weight:700!important;text-transform:uppercase!important}
+.ms-stock-row-breakdown{display:block!important;max-width:220px!important;margin-top:4px!important;color:#71717a!important;font-size:8px!important;font-weight:600!important;line-height:1.35!important;white-space:normal!important}
+#ms-stock-footer{display:flex!important;flex:0 0 28px!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;height:28px!important;padding:0 16px!important;border-top:1px solid #e8e4ea!important;background:#fff!important;color:#9b949f!important;font-size:8.5px!important;font-weight:600!important;letter-spacing:.035em!important}
+#ms-stock-footer strong{color:#68465f!important;font-weight:700!important}
+#ms-stock-hzb-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important}
+#ms-stock-hzb-systray-button{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;outline:0!important}
+#ms-stock-hzb-systray-button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
+#ms-stock-hzb-systray-button>.yd-stock-icon-host{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;color:inherit!important;line-height:1!important}
+#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid{display:inline-block!important;width:14px!important;height:14px!important;font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-size:14px!important;font-style:normal!important;line-height:1!important;color:inherit!important}
+@media(max-width:760px){
+#ms-stock-hzb-checker{right:10px!important;bottom:10px!important;width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important}
+#ms-stock-panel{height:min(680px,calc(100vh - 20px))!important;max-height:calc(100vh - 20px)!important}
+.ms-stock-groups{grid-template-columns:1fr!important}
+.ms-stock-result-title{align-items:flex-start!important}
+}
+@media(max-width:480px){
+#ms-stock-header{padding:0 12px!important}
+#ms-stock-body{padding:10px!important;gap:9px!important}
+#ms-stock-live{display:none!important}
+#ms-stock-search-box{padding:10px!important}
+#ms-stock-search-field{gap:6px!important}
+#ms-stock-search{padding:0 11px!important}
+.ms-stock-result-title{flex-direction:column!important;gap:8px!important}
+.ms-stock-result-price{max-width:100%!important;align-items:flex-start!important;padding-left:0!important;text-align:left!important}
+.ms-stock-price-values{justify-content:flex-start!important;gap:7px!important;font-size:10px!important}
+.ms-stock-groups{align-items:stretch!important}
+.ms-stock-group{height:auto!important}
+.ms-stock-row{flex:0 0 auto!important;padding:7px!important}
+.ms-stock-row-badge{min-width:60px!important}
+.ms-stock-row-location{max-width:72px!important}
+.ms-stock-row-breakdown{max-width:150px!important}
+}
+</style>
+
+<div id="ms-stock-panel">
+    <div id="ms-stock-header">
+        <div id="ms-stock-title">
+            <div id="ms-stock-logo"><i class="fa-solid fa-cubes"></i></div>
+            <div id="ms-stock-name">
+                <strong>Stock Checker</strong>
+                <span>Live warehouse availability</span>
+            </div>
+        </div>
+        <div id="ms-stock-header-actions">
+            <span id="ms-stock-live"><span id="ms-stock-live-dot"></span> LIVE DATA</span>
+            <button id="ms-stock-close" type="button" aria-label="Close Stock Checker"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+    </div>
+
+    <div id="ms-stock-body">
+        <form id="ms-stock-form" autocomplete="off" novalidate>
+            <div id="ms-stock-search-box">
+                <div id="ms-stock-search-field">
+                    <span id="ms-stock-search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
+                    <div id="ms-stock-input-wrap">
+                        <input id="ms-stock-input" type="search" name="ms_stock_search_x7k9" placeholder="Search product or HZB..." autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" role="combobox" aria-autocomplete="list" aria-expanded="false">
+                        <div id="ms-stock-dropdown"></div>
+                    </div>
+                    <button id="ms-stock-search" type="submit">SEARCH</button>
+                </div>
+            </div>
+        </form>
+
+        <div id="ms-stock-result">
+            <div class="ms-stock-status">
+                <div class="ms-stock-status-icon"><i class="fa-solid fa-cubes"></i></div>
+                <div class="ms-stock-status-copy">
+                    <strong>Ready to check stock</strong>
+                    <span>Search for a product or HZB to view availability across Abu Rawash and Engy.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="ms-stock-footer"><span>YODAWY STOCK INTELLIGENCE</span><strong>6 WAREHOUSE LOCATIONS</strong></div>
+</div>`;
+
+    const panel=host.querySelector('#ms-stock-panel');
+    const input=host.querySelector('#ms-stock-input');
+    const form=host.querySelector('#ms-stock-form');
+    const button=host.querySelector('#ms-stock-search');
+    const result=host.querySelector('#ms-stock-result');
+    const close=host.querySelector('#ms-stock-close');
+    const dropdown=host.querySelector('#ms-stock-dropdown');
+
+    let searching=false;
+    let lookupTimer=null;
+    let blurTimer=null;
+    let observer=null;
+    let lookupId=0;
+    let searchId=0;
+    let activeLookupController=null;
+    let activeSearchController=null;
+    let products=[];
+    let selectedProduct=null;
+    let selectedQueryText='';
+    let activeIndex=-1;
+
+    const isAbortError=err=>destroyed||err?.name==='AbortError';
+
+    const showStatus=(text,isError=false)=>{
+        result.innerHTML=`<div class="ms-stock-status${isError?' error':''}">
+            <div class="ms-stock-status-icon"><i class="fa-solid ${isError?'fa-circle-exclamation':'fa-cubes'}"></i></div>
+            <div class="ms-stock-status-copy">
+                <strong>${isError?'Unable to complete lookup':'Stock lookup'}</strong>
+                <span>${escapeHTML(text)}</span>
+            </div>
+        </div>`;
+    };
+
+    const closeDropdown=()=>{
+        dropdown.classList.remove('open');
+        dropdown.innerHTML='';
+        input.setAttribute('aria-expanded','false');
+        products=[];
+        activeIndex=-1;
+    };
+
+    const resetSearch=()=>{
+        clearTimeout(lookupTimer);
+        lookupTimer=null;
+        clearTimeout(blurTimer);
+        blurTimer=null;
+        lookupId++;
+        searchId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+        activeSearchController?.abort();
+        activeSearchController=null;
+        searching=false;
+        button.disabled=false;
+        button.textContent='SEARCH';
+        input.value='';
+        selectedProduct=null;
+        selectedQueryText='';
+        closeDropdown();
+        showStatus('Search for a product or HZB');
+    };
+
+    const renderProducts=list=>{
+        products=list||[];
+        activeIndex=-1;
+
+        if(!products.length){
+            dropdown.innerHTML='<div class="ms-stock-dropdown-status">No product found in the 6 warehouses</div>';
+            dropdown.classList.add('open');
+            input.setAttribute('aria-expanded','true');
+            return;
+        }
+
+        dropdown.innerHTML=products.map((p,i)=>`
+            <div class="ms-stock-product" data-index="${i}" role="option">
+                <span class="ms-stock-product-name">${escapeHTML(p.display_name)}</span>
+                ${p.hb_id?`<span class="ms-stock-product-hzb">HZB: ${escapeHTML(p.hb_id)}</span>`:''}
+                <span class="ms-stock-product-price">${priceHTML(p)}</span>
+            </div>
+        `).join('');
+
+        dropdown.classList.add('open');
+        input.setAttribute('aria-expanded','true');
+    };
+
+    const renderRowHTML=stock=>{
+        const qtyStr=formatFetchQty(stock.quantity);
+        const uomHTML=stock.uomName?` <span class="ms-stock-row-uom">${escapeHTML(stock.uomName)}</span>`:'';
+        const oosHTML=stock.quantity<=0?'<span class="ms-stock-row-oos">Out of Stock</span>':'';
+        const locationHTML=`<span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>`;
+        const breakdownHTML=stock.mode==='combined'
+            ?`<small class="ms-stock-row-breakdown">${escapeHTML(stock.locationName)}: ${escapeHTML(formatComponentQty(stock.ownQuantity))} + ${escapeHTML(stock.pairedLocationName)}: ${escapeHTML(formatComponentQty(stock.pairedQuantity))}</small>`
+            :'';
+
+        return `
+            <div class="ms-stock-row${stock.mode==='combined'?' combined':''}">
+                <div class="ms-stock-row-left">
+                    <span class="ms-stock-row-badge ${stock.type.toLowerCase()}">${escapeHTML(stock.type.toUpperCase())}</span>
+                    ${locationHTML}
+                </div>
+                <div class="ms-stock-row-right">
+                    <div class="ms-stock-row-qty${stock.quantity<=0?' oos':''}">${escapeHTML(qtyStr)}${uomHTML}${oosHTML}</div>
+                    ${breakdownHTML}
+                </div>
+            </div>
+        `;
+    };
+
+    const renderStockResult=(product,data)=>{
+        const abuRawashRows=data.rows.filter(r=>r.group==='Abu Rawash');
+        const engyRows=data.rows.filter(r=>r.group==='Engy');
+        const groupHTML=(name,items)=>`
+            <section class="ms-stock-group">
+                <div class="ms-stock-group-header">
+                    <span class="ms-stock-group-name">${escapeHTML(name)}</span>
+                    <span class="ms-stock-group-count">${name==='Engy'?'3 COMBINED':`${items.length} LOCATIONS`}</span>
+                </div>
+                <div class="ms-stock-group-rows">${items.map(renderRowHTML).join('')}</div>
+            </section>
+        `;
+
+        result.innerHTML=`
+            <div class="ms-stock-result-title">
+                <div class="ms-stock-product-identity">
+                    <strong class="ms-stock-product-name">${escapeHTML(product.display_name)}</strong>
+                    ${product.hb_id?`<span class="ms-stock-result-hzb">HZB: ${escapeHTML(product.hb_id)}</span>`:''}
+                </div>
+                <div class="ms-stock-result-price">${priceHTML(product)}</div>
+            </div>
+            <div class="ms-stock-groups">
+                ${groupHTML('Abu Rawash',abuRawashRows)}
+                ${groupHTML('Engy',engyRows)}
+            </div>
+        `;
+    };
+
+    const search=async()=>{
+        const value=input.value.trim();
+
+        if(!value){
+            showStatus('Enter product or HZB');
+            input.focus();
+            return;
+        }
+
+        clearTimeout(lookupTimer);
+        lookupTimer=null;
+        clearTimeout(blurTimer);
+        blurTimer=null;
+        lookupId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+
+        const id=++searchId;
+        activeSearchController?.abort();
+        const {controller:searchCtrl,cleanup:cleanupSearchSignal}=createScopedAbort();
+        activeSearchController=searchCtrl;
+
+        searching=true;
+        button.disabled=true;
+        button.textContent='...';
+        closeDropdown();
+        showStatus('Checking 6 warehouses (Abu Rawash + Engy)...');
+
+        try{
+            let targetProduct=selectedProduct&&value===selectedQueryText?selectedProduct:null;
+
+            if(!targetProduct){
+                selectedProduct=null;
+                selectedQueryText='';
+                const list=await searchStockProducts(value,searchCtrl.signal);
+                if(destroyed||id!==searchId)return;
+
+                if(list.length===1){
+                    targetProduct=list[0];
+                    selectedProduct=targetProduct;
+                    selectedQueryText=value;
+                }else if(list.length>1){
+                    renderProducts(list);
+                    showStatus('Select a matching product from the list');
+                    return;
+                }else{
+                    showStatus('No product found in the 6 warehouses');
+                    return;
+                }
+            }
+
+            const data=await stocksForProduct(targetProduct,searchCtrl.signal);
+            if(destroyed||id!==searchId)return;
+
+            renderStockResult(targetProduct,data);
+        }catch(err){
+            if(isAbortError(err)||id!==searchId)return;
+            showStatus(err?.message||'Stock search error',true);
+        }finally{
+            cleanupSearchSignal();
+            if(activeSearchController===searchCtrl)activeSearchController=null;
+            if(!destroyed&&id===searchId){
+                searching=false;
+                button.disabled=false;
+                button.textContent='SEARCH';
+            }
+        }
+    };
+
+    const selectProduct=product=>{
+        if(!product)return;
+        clearTimeout(lookupTimer);
+        lookupTimer=null;
+        clearTimeout(blurTimer);
+        blurTimer=null;
+        lookupId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+        selectedProduct=product;
+        input.value=product.display_name||'';
+        selectedQueryText=input.value.trim();
+        closeDropdown();
+        search();
+    };
+
+    const lookup=async value=>{
+        const id=++lookupId;
+        activeLookupController?.abort();
+
+        if(!value){
+            activeLookupController=null;
+            closeDropdown();
+            return;
+        }
+
+        const {controller:lookupCtrl,cleanup:cleanupLookupSignal}=createScopedAbort();
+        activeLookupController=lookupCtrl;
+
+        products=[];
+        activeIndex=-1;
+        dropdown.innerHTML='<div class="ms-stock-dropdown-status">Searching products...</div>';
+        dropdown.classList.add('open');
+        input.setAttribute('aria-expanded','true');
+
+        try{
+            const list=await searchStockProducts(value,lookupCtrl.signal);
+            if(destroyed||id!==lookupId)return;
+            renderProducts(list);
+        }catch(err){
+            if(isAbortError(err)||id!==lookupId)return;
+            products=[];
+            activeIndex=-1;
+            dropdown.innerHTML=`<div class="ms-stock-dropdown-status error">${escapeHTML(err?.message||'Search error')}</div>`;
+            dropdown.classList.add('open');
+            input.setAttribute('aria-expanded','true');
+        }finally{
+            cleanupLookupSignal();
+            if(activeLookupController===lookupCtrl)activeLookupController=null;
+        }
+    };
+
+    input.addEventListener('input',e=>{
+        e.stopPropagation();
+        selectedProduct=null;
+        selectedQueryText='';
+        clearTimeout(lookupTimer);
+        lookupTimer=null;
+        lookupId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+
+        const value=input.value.trim();
+
+        if(!value){
+            closeDropdown();
+            return;
+        }
+
+        lookupTimer=setTimeout(()=>lookup(value),250);
+    });
+
+    input.addEventListener('keydown',e=>{
+        e.stopPropagation();
+
+        if((e.key==='ArrowDown'||e.key==='ArrowUp')&&products.length){
+            e.preventDefault();
+
+            activeIndex=e.key==='ArrowDown'
+                ?Math.min(activeIndex+1,products.length-1)
+                :Math.max(activeIndex-1,0);
+
+            dropdown.querySelector('.ms-stock-product.active')?.classList.remove('active');
+
+            const item=dropdown.querySelector(`[data-index="${activeIndex}"]`);
+            item?.classList.add('active');
+            item?.scrollIntoView({block:'nearest'});
+            return;
+        }
+
+        if(e.key==='Enter'&&activeIndex>=0&&products[activeIndex]){
+            e.preventDefault();
+            selectProduct(products[activeIndex]);
+            return;
+        }
+
+        if(e.key==='Escape'){
+            e.preventDefault();
+            closeDropdown();
+        }
+    });
+
+    input.addEventListener('blur',()=>{
+        clearTimeout(blurTimer);
+        blurTimer=setTimeout(closeDropdown,250);
+    });
+
+    dropdown.addEventListener('mousedown',e=>{
+        const item=e.target.closest('.ms-stock-product');
+        if(!item)return;
+        e.preventDefault();
+        e.stopPropagation();
+        selectProduct(products[Number(item.dataset.index)]);
+    });
+
+    form.addEventListener('submit',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        search();
+    });
+
+    button.addEventListener('click',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        search();
+    });
+
+    close.addEventListener('click',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        resetSearch();
+        panel.classList.remove('open');
+        input.blur();
+    });
+
+    const systrayItem=document.createElement('li');
+    systrayItem.id='ms-stock-hzb-systray-item';
+    systrayItem.setAttribute('data-yd-screenshot-exclude','true');
+    window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(systrayItem,{toolId:TOOL_ID});
+    systrayItem.setAttribute('role','menuitem');
+    systrayItem.innerHTML=`
+        <button id="ms-stock-hzb-systray-button" type="button" title="Stock Checker" aria-label="Stock Checker">
+            <span class="yd-stock-icon-host">${window.YODAWY_TOOL_ICONS.renderIconById(TOOL_ID)}</span>
+        </button>`;
+
+    const systrayButton=systrayItem.firstElementChild;
+
+    systrayButton.addEventListener('mousedown',e=>e.stopPropagation());
+    systrayButton.addEventListener('mouseup',e=>e.stopPropagation());
+    systrayButton.addEventListener('click',e=>{
+        e.preventDefault();
+        e.stopPropagation();
+        panel.classList.toggle('open');
+        if(panel.classList.contains('open'))input.focus();
+    });
+
+    let refreshSystray=null;
+
+    const insertSystray=()=>{
+        const nav=document.querySelector('.o_main_navbar .o_menu_systray');
+        if(!nav)return false;
+        if(systrayItem.parentElement!==nav)nav.prepend(systrayItem);
+        return true;
+    };
+
+    refreshSystray=insertSystray;
+
+    if(!insertSystray()){
+        observer=new MutationObserver(()=>{
+            if(insertSystray()){
+                observer.disconnect();
+                observer=null;
+            }
+        });
+        observer.observe(root,{childList:true,subtree:true});
+    }
+
+    uiCleanup=()=>{
+        clearTimeout(lookupTimer);
+        clearTimeout(blurTimer);
+        lookupTimer=null;
+        blurTimer=null;
+        lookupId++;
+        searchId++;
+        activeLookupController?.abort();
+        activeLookupController=null;
+        activeSearchController?.abort();
+        activeSearchController=null;
+        observer?.disconnect();
+        observer=null;
+        refreshSystray=null;
+        requestController.abort();
+        panel.classList.remove('open');
+        host.remove();
+        systrayItem.remove();
+        uiCleanup=null;
+        return true;
+    };
+
+    return {refreshSystray};
+}
+
+let uiHandles=null;
+
+const instance={
+    id:TOOL_ID,
+    path:'TOOLS/stock-checker.js',
+    screenshotBehavior:'hide-only',
+    supportsPause:true,
+    pause(){
+        if(destroyed)return true;
+        document.getElementById(ID)?.style.setProperty('display','none','important');
+        document.getElementById('ms-stock-hzb-systray-item')?.style.setProperty('display','none','important');
+        return true;
+    },
+    suspend(){
+        return this.pause();
+    },
+    resume(){
+        if(destroyed)return false;
+        document.getElementById(ID)?.style.removeProperty('display');
+        document.getElementById('ms-stock-hzb-systray-item')?.style.removeProperty('display');
+        if(!document.getElementById(ID)){
+            requestController=new AbortController();
+            uiHandles=createUI();
+        }
+        return true;
+    },
+    refresh(){
+        if(destroyed)return false;
+        if(!document.getElementById(ID))uiHandles=createUI();
+        else uiHandles?.refreshSystray?.();
+        return true;
+    },
+    destroy(){
+        if(destroyed)return true;
+        destroyed=true;
+        if(uiCleanup)uiCleanup();
+        uiHandles=null;
+        requestController.abort();
+        locationsCache=null;
+        locationsPromise=null;
+        uomCache.clear();
+        if(registry[TOOL_ID]===instance)delete registry[TOOL_ID];
+        return true;
+    }
+};
+registry[TOOL_ID]=instance;
+uiHandles=createUI();
+})();
