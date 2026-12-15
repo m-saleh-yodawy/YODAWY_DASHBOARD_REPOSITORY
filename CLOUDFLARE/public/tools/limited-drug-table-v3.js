@@ -37,43 +37,57 @@
         originals: new Map()
     };
 
+    const P = 'html body .yodawy-limited-accordion.yd-ldt';
+
     const STYLE_TEXT = `
 .o_Message{min-width:0!important}
 .yodawy-limited-accordion button{style:none}
 .o_Message_core{width:100%!important;max-width:100%!important;min-width:0!important;flex:1 1 auto!important;align-self:stretch!important;box-sizing:border-box!important}
 .o_Message_content,.o_Message_prettyBody{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
 .o_Message_prettyBody{flex:1 1 auto!important;align-self:stretch!important;overflow:hidden!important}
-.yodawy-limited-accordion{display:block!important;position:relative!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:6px 0 8px!important;overflow:hidden!important}
-.yodawy-copy-all{display:flex!important;align-items:center!important;justify-content:space-between!important;width:100%!important;box-sizing:border-box!important;overflow:hidden!important;background:#8595a2!important;color:#000!important;border-radius:5px!important;padding:4px 8px!important;margin:0 0 30px!important;font-size:13px!important;font-weight:500!important;line-height:1.2!important;min-height:32px!important;user-select:none!important}
-.yodawy-copy-all-title{display:flex!important;align-items:center!important;gap:6px!important;min-width:0!important;flex:1 1 auto!important;box-sizing:border-box!important;overflow:hidden!important;border-radius:3px!important;padding:2px 6px 0!important;font-size:16px!important;line-height:1!important}
-.yodawy-copy-all-title span{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;overflow:hidden!important;border-radius:3px!important;padding:2px 6px 0!important;font-size:16px!important;line-height:1!important}
-.yodawy-copy-all-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;border:1px solid #fff!important;border-radius:3px!important;padding:2px 6px 0!important;margin:0!important;font-size:16px!important;font-weight:bold!important;line-height:1!important;cursor:pointer!important;transition:transform .12s ease}
-.yodawy-copy-all-button .yd-fa-icon{display:block!important;width:16px!important;height:16px!important;margin:0!important;padding:0!important;font-size:16px!important;line-height:16px!important}
-.yodawy-copy-all-button:active{transform:scale(.96)}
-.yodawy-accordion-item{display:block!important;width:100%!important;box-sizing:border-box!important;border-radius:3px!important;overflow-x:hidden!important;overflow-y:visible!important;margin-bottom:40px!important;background:#fff!important;box-shadow:0 1px 3px rgba(104,70,95,.1)}
-.yodawy-accordion-header,.yodawy-accordion-header:hover,.yodawy-accordion-header.open,.yodawy-accordion-header.open:hover{display:flex!important;align-items:center!important;width:100%!important;box-sizing:border-box!important;overflow:hidden;padding:4px!important;margin:0!important;background:#c5c5c5!important;color:#000!important;cursor:pointer!important;user-select:none!important}
-.yodawy-drug-title{flex:1 1 auto!important;min-width:0!important;padding:4px!important;margin:0!important;font-size:13px!important;font-weight:500!important;line-height:1.2!important;word-break:break-word!important;overflow-wrap:anywhere!important;color:#000!important;letter-spacing:1px}
-.yodawy-header-actions{display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;flex:0 0 auto!important;align-self:center!important;height:auto!important}
-.yodawy-without-alt,.yodawy-copy-one{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;box-sizing:border-box!important;padding:2px 6px 0!important;margin:0!important;vertical-align:middle!important;text-align:center!important;background:#fff!important;color:#000!important;border:1px solid #fff!important;border-radius:3px!important;font-size:16px!important;line-height:1!important;font-weight:bold!important;cursor:pointer!important;pointer-events:auto!important;transition:transform .12s ease}
-.yodawy-without-alt .yd-fa-icon,.yodawy-copy-one .yd-fa-icon{display:block!important;width:16px!important;height:16px!important;margin:0!important;padding:0!important;font-size:16px!important;line-height:16px!important;flex:0 0 16px!important}
-.yodawy-without-alt .yd-fa-icon{color:#b42318!important}
-.yodawy-without-alt:active,.yodawy-copy-one:active{transform:scale(.94)}
-.yodawy-accordion-body{display:none!important;width:100%!important;box-sizing:border-box!important;background:#fff!important;overflow:visible!important;height:auto!important;max-height:none!important}
-.yodawy-accordion-body.open{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;opacity:1!important;transform:none!important}
-.yodawy-table-wrapper{display:block!important;width:100%!important;box-sizing:border-box!important;overflow-x:auto!important;overflow-y:visible!important}
-.yodawy-accordion-body table{display:table!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;border:1px solid #a5a5a5!important;border-collapse:collapse!important;margin:0!important;table-layout:auto!important}
-.yodawy-accordion-body table tr{transition:background-color .08s ease}
-.yodawy-accordion-body table tr:hover{background-color:#e5e5e5}
-.yodawy-accordion-body table th,.yodawy-accordion-body table td{border:1px solid #a5a5a5!important;padding:6px!important;box-sizing:border-box!important;color:#000}
+${P}{display:flex!important;flex-direction:column!important;gap:12px!important;position:relative!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:6px 0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--yd-ui-text,#212529)!important;font-family:inherit!important}
+${P} .yodawy-copy-all,${P} .yodawy-accordion-item{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:8px!important;align-items:start!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;user-select:none!important}
+${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{grid-column:1!important;position:relative!important;display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;min-height:32px!important;box-sizing:border-box!important;margin:0!important;padding:4px 12px 4px 16px!important;border:0!important;border-radius:16px!important;background:${PURPLE}!important;color:#fff!important;overflow:visible!important;transition:background-color .15s ease!important}
+${P} .yodawy-copy-all-title,${P} .yodawy-copy-all-title:hover{cursor:default!important;background:${PURPLE}!important}
+${P} .yodawy-accordion-header{cursor:pointer!important;transition:background-color .15s ease,border-radius .25s ease!important}
+${P} .yodawy-accordion-header:hover{background:${DARK}!important;color:#fff!important}
+${P} .yodawy-accordion-header.open:hover,${P} .yodawy-accordion-header.yd-ldt-closing:hover{background:${PURPLE}!important;color:#fff!important}
+${P} .yodawy-accordion-header:focus-visible{outline:2px solid #fff!important;outline-offset:-4px!important}
+${P} .yodawy-accordion-header.open{border-radius:16px 16px 4px 4px!important}
+${P} .yodawy-copy-all-label,${P} .yodawy-drug-title{flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;background:transparent!important;color:#fff!important;font-size:13px!important;font-weight:700!important;line-height:1.35!important;letter-spacing:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
+${P} .yodawy-copy-all-label{flex:0 1 auto!important}
+${P} .yodawy-copy-all-count{flex:0 0 auto!important;min-width:20px!important;margin:0!important;padding:0 6px!important;border-radius:999px!important;background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:20px!important;text-align:center!important}
+${P} .yodawy-chevron{flex:0 0 auto!important;display:inline-block!important;width:16px!important;height:16px!important;margin:0!important;padding:0!important;color:#fff!important;font-size:12px!important;line-height:16px!important;text-align:center!important;transition:transform .22s ease!important}
+${P} .open>.yodawy-chevron{transform:rotate(180deg)!important}
+${P} .yodawy-copy-all-actions,${P} .yodawy-header-actions{grid-column:2!important;display:flex!important;align-items:center!important;gap:8px!important;min-height:32px!important;margin:0!important;padding:0!important;background:transparent!important}
+${P} .yodawy-copy-all-button,${P} .yodawy-copy-one,${P} .yodawy-without-alt{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 32px!important;width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:${PURPLE}!important;color:#fff!important;box-shadow:none!important;cursor:pointer!important;pointer-events:auto!important;transition:background-color .15s ease,transform .12s ease!important}
+${P} .yodawy-copy-all-button:hover,${P} .yodawy-copy-one:hover,${P} .yodawy-without-alt:hover{background:${DARK}!important;color:#fff!important}
+${P} .yodawy-copy-all-button:focus-visible,${P} .yodawy-copy-one:focus-visible,${P} .yodawy-without-alt:focus-visible{outline:2px solid #017E84!important;outline-offset:2px!important}
+${P} :is(button,[role="button"]):focus:not(:focus-visible){outline:none!important;box-shadow:none!important}
+${P} .yodawy-copy-all-button:active,${P} .yodawy-copy-one:active,${P} .yodawy-without-alt:active{transform:scale(.94)!important}
+${P} .yodawy-copy-all-button .yd-fa-icon,${P} .yodawy-copy-one .yd-fa-icon,${P} .yodawy-without-alt .yd-fa-icon{display:block!important;width:14px!important;height:14px!important;margin:0!important;padding:0!important;color:#fff!important;font-size:13px!important;line-height:14px!important;text-align:center!important}
+${P} .yodawy-accordion-body{grid-column:1/-1!important;display:none!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:4px 0 0!important;border:0!important;background:transparent!important;overflow:hidden!important;transition:height .25s ease!important}
+${P} .yodawy-accordion-body.open{display:block!important;opacity:1!important;transform:none!important}
+${P} .yodawy-table-wrapper{display:block!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:1px solid ${PURPLE}!important;border-radius:4px 12px 8px 8px!important;background:var(--yd-ui-surface-parent,#fff)!important;overflow-x:auto!important;overflow-y:hidden!important}
+${P} .yodawy-accordion-body table{display:table!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;margin:0!important;border:0!important;border-collapse:collapse!important;border-spacing:0!important;table-layout:auto!important;background:transparent!important}
+${P} .yodawy-accordion-body table th{padding:6px 12px!important;border:0!important;background:${PURPLE}!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;text-align:start!important;vertical-align:middle!important;white-space:nowrap!important}
+${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 12px!important;border:0!important;border-bottom:1px solid #ebe6ea!important;background:var(--yd-ui-surface-parent,#fff)!important;color:#000!important;font-size:13px!important;line-height:1.35!important;vertical-align:middle!important}
+${P} .yodawy-accordion-body table tbody tr:nth-child(even) td{background:#f8f5f7!important}
+${P} .yodawy-accordion-body table tr:last-child td{border-bottom:0!important}
+${P} .yodawy-accordion-body table tbody tr:hover td{background:#efe8ed!important;color:#000!important}
+${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}{color:#000!important;font-weight:600!important}
+${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}:hover{text-decoration:underline!important}
+@media (prefers-reduced-motion:reduce){${P} .yodawy-accordion-body,${P} .yodawy-chevron,${P} .yodawy-accordion-header{transition:none!important}}
+@media (max-width:600px){${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{padding:4px 10px 4px 12px!important}${P} .yodawy-copy-all,${P} .yodawy-accordion-item{column-gap:6px!important}${P} .yodawy-accordion-body table th,${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 8px!important}}
 .${ALT_CLASS}{cursor:pointer!important}
 .yodawy-price-loading{font-weight:600!important}
 .yodawy-price{font-weight:600!important;white-space:nowrap!important}
-.yodawy-copy-success{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);z-index:999999999;background:${DARK};color:#fff;border:1px solid ${PURPLE};border-radius:7px;padding:9px 16px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);animation:yodawyCopyPopup .2s ease}
+.yodawy-copy-success{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);z-index:999999999;background:${DARK};color:#fff;border:1px solid ${PURPLE};border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.2);animation:yodawyCopyPopup .2s ease}
 @keyframes yodawyCopyPopup{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 #tm-alt-call-popup{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999999999;display:flex;align-items:center;justify-content:center}
-#tm-alt-call-popup .tm-alt-call-box{width:330px;background:#fff;padding:25px;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center;font-family:Arial,sans-serif}
+#tm-alt-call-popup .tm-alt-call-box{width:330px;background:#fff;padding:25px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center;font-family:Arial,sans-serif}
 #tm-alt-call-popup .tm-alt-call-title{font-size:20px;font-weight:bold;margin-bottom:20px;color:#333}
-#tm-alt-call-popup button{width:100%;padding:13px;border:none;border-radius:6px;color:#fff;font-weight:bold;font-size:14px;cursor:pointer}
+#tm-alt-call-popup button{width:100%;padding:13px;border:none;border-radius:8px;color:#fff;font-weight:bold;font-size:14px;cursor:pointer}
 #tm-alt-call-popup .tm-with-call{background:#33ac48;margin-bottom:10px}
 #tm-alt-call-popup .tm-without-call{background:#e41e27}
 #tm-alt-call-popup .tm-cancel{width:auto;margin-top:15px;padding:0;background:transparent;color:#000}
@@ -504,6 +518,13 @@ function askCallStatus() {
             }
         };
 
+        let downOnOverlay = false;
+        overlay.addEventListener('pointerdown', event => { downOnOverlay = event.target === overlay; });
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay && downOnOverlay) close(null);
+            downOnOverlay = false;
+        });
+
         withCall.onclick = () => close('WITH CALL');
         withoutCall.onclick = () => close('WITHOUT CALL');
         cancel.onclick = () => close(null);
@@ -640,14 +661,72 @@ function build(body){
     body._yodawyLimitedDrugs=drugs;
 
     const accordion=document.createElement('div');
-    accordion.className='yodawy-limited-accordion';
+    accordion.className='yodawy-limited-accordion yd-ldt';
 
     const bar=document.createElement('div');
     bar.className='yodawy-copy-all';
 
     const title=document.createElement('div');
     title.className='yodawy-copy-all-title';
-    title.innerHTML=`<span>💊</span><span>Limited Drugs</span><span style="opacity:.75">(${drugs.length})</span>`;
+    title.innerHTML=`<span class="yodawy-copy-all-label">Limited Items</span><span class="yodawy-copy-all-count">${drugs.length}</span>`;
+
+    const topActions=document.createElement('div');
+    topActions.className='yodawy-copy-all-actions';
+
+    const reduceMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const finish=entry=>{
+        clearTimeout(entry.timer);
+        entry.timer=0;
+        entry.body.removeEventListener('transitionend',entry.onEnd);
+        entry.body.style.height='';
+    };
+
+    const setOpen=(entry,open)=>{
+        const {header,body}=entry;
+
+        finish(entry);
+        header.setAttribute('aria-expanded',String(open));
+        header.classList.toggle('open',open);
+
+        if(open){
+            header.classList.remove('yd-ldt-closing');
+            body.classList.add('open');
+            if(reduceMotion())return;
+            const h=body.scrollHeight;
+            body.style.height='0px';
+            void body.offsetHeight;
+            body.style.height=h+'px';
+        }else{
+            if(!body.classList.contains('open'))return;
+            const done=()=>{
+                finish(entry);
+                body.classList.remove('open');
+                header.classList.remove('yd-ldt-closing');
+            };
+            if(reduceMotion())return done();
+            header.classList.add('yd-ldt-closing');
+            body.style.height=body.scrollHeight+'px';
+            void body.offsetHeight;
+            body.style.height='0px';
+            entry.onEnd=e=>{if(e.target===body&&e.propertyName==='height')done();};
+            body.addEventListener('transitionend',entry.onEnd);
+            entry.timer=setTimeout(done,400);
+            return;
+        }
+
+        entry.onEnd=e=>{if(e.target===body&&e.propertyName==='height')finish(entry);};
+        body.addEventListener('transitionend',entry.onEnd);
+        entry.timer=setTimeout(()=>finish(entry),400);
+    };
+
+    const onKey=fn=>e=>{
+        if(e.target!==e.currentTarget)return;
+        if(e.key==='Enter'||e.key===' '){
+            e.preventDefault();
+            fn();
+        }
+    };
 
     const copyAll=document.createElement('button');
     copyAll.className='yodawy-copy-all-button';
@@ -662,7 +741,8 @@ function build(body){
         await addAll(drugs);
     };
 
-    bar.append(title,copyAll);
+    topActions.appendChild(copyAll);
+    bar.append(title,topActions);
     accordion.appendChild(bar);
 
     data.forEach(x=>{
@@ -671,6 +751,9 @@ function build(body){
 
         const header=document.createElement('div');
         header.className='yodawy-accordion-header';
+        header.setAttribute('role','button');
+        header.tabIndex=0;
+        header.setAttribute('aria-expanded','false');
 
         const drugTitle=document.createElement('span');
         drugTitle.className='yodawy-drug-title';
@@ -720,7 +803,12 @@ function build(body){
         };
 
         actions.append(wout,copyOne);
-        header.append(drugTitle,actions);
+
+        const chevron=document.createElement('i');
+        chevron.className='yd-fa-icon fa-solid fa-chevron-down yodawy-chevron';
+        chevron.setAttribute('aria-hidden','true');
+
+        header.append(drugTitle,chevron);
 
         const bodyBox=document.createElement('div');
         bodyBox.className='yodawy-accordion-body';
@@ -732,17 +820,20 @@ function build(body){
         );
 
         bodyBox.appendChild(wrapper);
-        item.append(header,bodyBox);
+        item.append(header,actions,bodyBox);
         accordion.appendChild(item);
+
+        const entry={header,body:bodyBox,timer:0,onEnd:null};
+
+        const toggleOne=()=>{
+            setOpen(entry,header.getAttribute('aria-expanded')!=='true');
+        };
 
         header.onclick=e=>{
             if(e.target.closest('button'))return;
-
-            const open=bodyBox.classList.contains('open');
-
-            bodyBox.classList.toggle('open',!open);
-            header.classList.toggle('open',!open);
+            toggleOne();
         };
+        header.onkeydown=onKey(toggleOne);
     });
 
     body.insertBefore(accordion,body.firstChild);

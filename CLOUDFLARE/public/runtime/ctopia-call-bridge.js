@@ -5,10 +5,10 @@
     const PATHS = ['/QCC/QCC.php', '/QCC/WebRTCPhone'];
     const currentPath = PAGE.location.pathname.toLowerCase().replace(/\/index\.php$/, '').replace(/\/+$/, '');
     if (PAGE.location.hostname !== HOST || !PATHS.some(path => currentPath === path.toLowerCase()) || PAGE.__YD_CTOPIA_CALL_BRIDGE__) return;
-    if (!DEVICE || typeof DEVICE.deviceId !== 'string' || !/^[A-F0-9]{24}$/i.test(DEVICE.deviceId.replace(/^CT-/, '')) || !/^[a-f0-9]{64}$/i.test(String(DEVICE.deviceToken || ''))) throw new Error('Invalid CTOPIA device credentials.');
+    if (!DEVICE || typeof DEVICE.deviceId !== 'string' || !/^[A-F0-9]{24}$/i.test(DEVICE.deviceId.replace(/^CT-/, '')) || !/^[a-f0-9]{64}$/i.test(String(DEVICE.deviceToken || ''))) throw new Error('Invalid CTOPIA development device credentials.');
     if (Object.prototype.hasOwnProperty.call(DEVICE, 'pairingCode')) {
         delete DEVICE.pairingCode;
-        try { PAGE.localStorage.setItem('__YD_CTOPIA_DEVICE_V1__', JSON.stringify(DEVICE)); } catch {}
+        try { PAGE.localStorage.setItem('__YD_DEV_CTOPIA_DEVICE_V1__', JSON.stringify(DEVICE)); } catch {}
     }
     const state = { stopped: false, busy: false, timer: 0, lastMessage: '', expectedAgentCall: null, expectedCallTimer: 0, phonePage: null, activeItem: null };
     PAGE.__YD_CTOPIA_CALL_BRIDGE__ = state;
@@ -25,7 +25,7 @@
         return data;
     };
     const banner = PAGE.document.createElement('div');
-    banner.id = 'yd-ctopia-bridge-status';
+    banner.id = 'yd-ctopia-dev-bridge-status';
     banner.setAttribute('data-yd-screenshot-exclude', 'true');
     banner.style.cssText = 'position:fixed;z-index:2147483647;top:10px;right:12px;max-width:min(560px,calc(100% - 24px));padding:9px 13px;border-left:4px solid #f59e0b;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0004';
     (PAGE.document.body || PAGE.document.documentElement).append(banner);
@@ -284,10 +284,10 @@
         if (state.stopped) return;
         try {
             const result = await request('/api/ctopia/bridge/next');
-            if (!result.paired) show('YODAWY · CTOPIA ready · Waiting for automatic Odoo connection', 'info');
+            if (!result.paired) show('YODAWY DEVELOPMENT · CTOPIA ready · Waiting for automatic Odoo connection', 'info');
             else {
                 if (result.request) await process(result.request);
-                else show('YODAWY · CTOPIA connected · Waiting for calls', 'success');
+                else show('YODAWY DEVELOPMENT · CTOPIA connected · Waiting for calls', 'success');
             }
         } catch (error) {
             const message = String(error?.message || error || 'CTOPIA connection failed.');
@@ -306,6 +306,6 @@
         state.expectedAgentCall = null;
         banner.remove();
     }, { once: true });
-    show('YODAWY · Connecting CTOPIA QCC · Automatic pairing enabled...', 'info');
+    show('YODAWY DEVELOPMENT · Connecting CTOPIA QCC · Automatic pairing enabled...', 'info');
     void poll();
 })(window, window.__YD_CTOPIA_DEVICE__);

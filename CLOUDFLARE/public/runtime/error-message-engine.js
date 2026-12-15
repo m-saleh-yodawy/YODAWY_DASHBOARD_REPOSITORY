@@ -103,7 +103,7 @@
                 color: #34303a;
                 border: 1px solid #e8dce7;
                 border-top: 5px solid ${CONFIG.BRAND};
-                border-radius: 14px;
+                border-radius: 16px;
                 box-shadow: 0 24px 75px rgba(0, 0, 0, 0.30);
                 animation: ydErrorEnter 160ms ease-out;
             }
@@ -155,7 +155,7 @@
             #${CONFIG.POPUP_ID} .yd-error-code {
                 margin-top: 14px;
                 color: #8a818c;
-                font-size: 10px;
+                font-size: 12px;
                 font-weight: 700;
                 letter-spacing: 0.8px;
                 overflow-wrap: anywhere;
@@ -172,7 +172,7 @@
                 min-width: 110px;
                 padding: 10px 20px;
                 border: 0;
-                border-radius: 7px;
+                border-radius: 8px;
                 background: ${CONFIG.BRAND};
                 color: #ffffff;
                 font-size: 12px;

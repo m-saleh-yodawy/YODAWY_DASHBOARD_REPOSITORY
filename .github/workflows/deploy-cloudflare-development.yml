@@ -119,30 +119,73 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/" -o /dev/null
           site_access="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/site-access.json")"
-          node -e 'const c=JSON.parse(process.argv[1]);const expected=["odoo.yodawy.com","portal.yodawy.com"];const hosts=(c.sites||[]).map(x=>x.host).sort();if(c.enabled!==true||JSON.stringify(hosts)!==JSON.stringify(expected)||c.sites.some(x=>x.enabled!==true||JSON.stringify(x.protocols)!==JSON.stringify(["https:"])||JSON.stringify(x.paths)!==JSON.stringify(["/*"])))process.exit(1)' "$site_access"
-          curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/health" | grep -q '"environment":"DEVELOPMENT"'
-          curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready" | grep -q '"success":true'
-          loader="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-dev-loader.user.js")"
-          printf '%s' "$loader" | grep -Fq 'YODAWY DEVELOPMENT CLOUD LOADER'
-          printf '%s' "$loader" | grep -Fq '// @match        https://odoo.yodawy.com/*'
-          printf '%s' "$loader" | grep -Fq '// @match        https://portal.yodawy.com/*'
-          if printf '%s' "$loader" | grep -Fq '// @match        *://*/*'; then echo "::error::Wildcard Loader match is not allowed."; exit 1; fi
-          project="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/yodawy-multi-provider-approval.user.js")"
-          printf '%s' "$project" | grep -Fq '// @name         Yodawy - Multi Provider Approval'
-          printf '%s' "$project" | grep -Fq "// @downloadURL   $CLOUDFLARE_DEV_WORKER_URL/yodawy-multi-provider-approval.user.js"
-          printf '%s' "$project" | grep -Fq "// @updateURL     $CLOUDFLARE_DEV_WORKER_URL/yodawy-multi-provider-approval.user.js"
-          printf '%s' "$project" | grep -Fq 'yd-mini-dashboard-link'
-          printf '%s' "$project" | grep -Fq "const DASHBOARD_URL = '$CLOUDFLARE_DEV_WORKER_URL'"
-          if printf '%s' "$project" | grep -Fq 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev'; then echo "::error::DEV project contains a Production Worker URL."; exit 1; fi
-          for origin in https://odoo.yodawy.com https://portal.yodawy.com; do
-            preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
-            printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Preflight CORS missing for $origin."; exit 1; }
-            api_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: $origin")"
-            printf '%s\n' "$api_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::API CORS missing for $origin."; exit 1; }
-            asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: $origin")"
-          printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: *" || printf '%s\n' "$asset_headers" | grep -Fqi "access-control-allow-origin: $origin" || { echo "::error::Public runtime asset CORS header missing."; exit 1; }
+          node - "$site_access" <<'NODE'
+          const config = JSON.parse(process.argv[2]);
+          const expected = new Map([
+            ["odoo.yodawy.com", ["/*"]],
+            ["portal.yodawy.com", ["/*"]],
+            ["mini-screens.yodawy.com", ["/approval-task-view/*"]],
+            ["nicedeer.net", ["/*"]],
+            ["pulse-egp.nextcarehealth.com", ["/*"]],
+            ["192.168.192.232", ["/QCC/QCC.php*", "/QCC/WebRTCPhone/*"]]
+          ]);
+          const sites = config.sites || [];
+          if (config.enabled !== true || sites.length !== expected.size) throw new Error("DEV site access count or enabled state is invalid: " + JSON.stringify(config));
+          for (const [host, paths] of expected) {
+            const site = sites.find(item => item.host === host);
+            if (!site || site.enabled !== true || site.protocols?.length !== 1 || site.protocols[0] !== "https:" || JSON.stringify(site.paths) !== JSON.stringify(paths)) throw new Error("DEV site access mismatch: " + host + " " + JSON.stringify(site));
+          }
+          NODE
+          echo "DEV site access verified."
+          health="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/health")"
+          printf '%s' "$health" | grep -Fq '"environment":"DEVELOPMENT"' || { printf 'Unexpected health response: %s\n' "$health"; exit 1; }
+          ready="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/ready")"
+          printf '%s' "$ready" | grep -Fq '"success":true' || { printf 'Unexpected readiness response: %s\n' "$ready"; exit 1; }
+          echo "DEV Worker health and readiness verified."
+          launcher="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/launcher.js?verify=$GITHUB_SHA")"
+          [[ "$launcher" == *"workerOrigin + '/bookmark-bootstrap.js"* ]] || { echo "::error::Launcher does not load bookmark bootstrap from its own Worker origin."; exit 1; }
+          [[ "$launcher" != *"yodawy-dashboard.m-saleh-yodawy.workers.dev"* ]] || { echo "::error::Production Worker reference found in the DEV launcher."; exit 1; }
+          bookmark_bootstrap="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/bookmark-bootstrap.js?verify=$GITHUB_SHA")"
+          [[ "$bookmark_bootstrap" == *"$CLOUDFLARE_DEV_WORKER_URL"* ]] || { echo "::error::DEV bookmark bootstrap does not use the DEV Worker."; exit 1; }
+          [[ "$bookmark_bootstrap" != *"yodawy-dashboard.m-saleh-yodawy.workers.dev"* ]] || { echo "::error::Production Worker reference found in the DEV bookmark bootstrap."; exit 1; }
+          echo "Bookmarklet launcher and isolated DEV bootstrap verified."
+          approval_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-approval.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-023'" 'YODAWY_SHARED_STORE' 'yd_provider_approval_pending_v3:' 'const keyRank =' 'const seen = new Set();' '[...payerSelect.options].find' 'page.HTMLSelectElement'; do
+            [[ "$approval_tool" == *"$expected"* ]] || { echo "Missing fresh Approval DEV asset content: $expected"; exit 1; }
           done
-          blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://nicedeer.net")"
-          printf 'Blocked origin response:\\n%s\\n' "$blocked_headers"
-          if printf '%s\\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then echo "::error::A non-approved origin received CORS access."; exit 1; fi
-          echo "DEV Worker, isolated D1, Odoo and Portal Loader matches, and both-site CORS verified."
+          echo "Fresh Multi Provider Approval DEV asset and unique Prescription Key to VCN extraction verified."
+          receipt_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/multi-provider-receipt-bridge.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-024'" 'YODAWY_SHARED_STORE' 'yd_multi_payer_receipt_bridge_v1:' '/apps/newpharmacy/report/printreceipt' 'RUNTIME_ENVIRONMENT !==' 'ssNumber'; do
+            [[ "$receipt_tool" == *"$expected"* ]] || { echo "Missing Multi-Payer Receipt Bridge DEV asset content: $expected"; exit 1; }
+          done
+          echo "Fresh Multi-Payer Receipt Bridge DEV asset verified; Development uploads are blocked."
+          ctopia_tool="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/api/tools/assets/ctopia-call.js?verify=$GITHUB_SHA")"
+          for expected in "const TOOL_ID = 'TOOL-025'" '/api/ctopia/device/auto-pair' '/api/ctopia/requests' 'pairDevice' 'Call via CTOPIA QCC' "const CALL_ICON = '<svg" "const END_ICON = '<svg" 'data-yd-ctopia-controls' 'data-yd-ctopia-timer' 'width:34px!important' 'height:24px!important' 'border-radius:6px!important' 'gap:20px!important' 'data-yd-ctopia-row' '[data-yd-ctopia-row] > :first-child' 'min-width:max-content!important' 'flex-wrap:nowrap!important' 'width:76px!important' 'background:transparent!important' 'font-variant-numeric:tabular-nums!important' '@keyframes yd-ctopia-ringing' 'data-calling=true' 'color:#000!important' 'data-yd-ctopia-cancel' 'formatDuration(active.connectedAt)' 'waitForCallState' 'cancelRequest' "phase === 'CONNECTED'" '/cancel'; do
+            [[ "$ctopia_tool" == *"$expected"* ]] || { echo "Missing fresh CTOPIA Call DEV asset content: $expected"; exit 1; }
+          done
+          [[ "$ctopia_tool" != *"PAGE.prompt"* && "$ctopia_tool" != *"pairingCode"* ]] || { echo "::error::Manual CTOPIA pairing code flow is still present."; exit 1; }
+          [[ "$ctopia_tool" != *"cancelButton.hidden"* ]] || { echo "::error::CTOPIA cancel button must never be hidden."; exit 1; }
+          [[ "$ctopia_tool" != *"textContent = 'CALL'"* && "$ctopia_tool" != *"textContent = 'CANCEL'"* && "$ctopia_tool" != *"textContent = 'END CALL'"* ]] || { echo "::error::Legacy CTOPIA text buttons are still present."; exit 1; }
+          bridge="$(curl --fail --silent --show-error "$CLOUDFLARE_DEV_WORKER_URL/runtime/ctopia-call-bridge.js?verify=$GITHUB_SHA")"
+          for expected in "/api/ctopia/bridge/next" "/api/ctopia/bridge/ack" "/api/ctopia/bridge/calls/" 'const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms))' "getNativePhonePage" "const getNativePhonePage = async () =>" "phonePage.frames.length" "const armNativeCall = async phone =>" "const terminateExpectedCall = async expected =>" "expected.phonePage.endSession(expected.line.LineNumber)" "expected.endRequested" "phonePage.DialByLine('audio', undefined, phone)" "phonePage.countSessions() > 0" "candidate.SipSession.data?.dst" "stateChange.addListener" "currentState === 'established'" "expected.customerAnswered = true" "expected.connectedAt = Date.now()" "expected.answerEvent = 'sip-established'" "currentState === 'terminated'" "expected.endedAt = Date.now()" "await session.cancel()" "waitForCustomerAnswer" "waitForCallEnd(item, expected)" "180000" "getElementById('regStatus')" "/registered/i.test(sipStatus)"; do
+            [[ "$bridge" == *"$expected"* ]] || { echo "Missing fresh CTOPIA bridge asset content: $expected"; exit 1; }
+          done
+          echo "Fresh CTOPIA Call tool and QCC bridge verified."
+          qcc_device_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device" --header "Origin: https://192.168.192.232" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          if ! printf '%s\\n' "$qcc_device_preflight" | grep -Fqi "access-control-allow-origin: https://192.168.192.232"; then printf 'CTOPIA device creation CORS failed:\\n%s\\n' "$qcc_device_preflight"; exit 1; fi
+          odoo_auto_pair_preflight="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/ctopia/device/auto-pair" --header "Origin: https://odoo.yodawy.com" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+          if ! printf '%s\\n' "$odoo_auto_pair_preflight" | grep -Fqi "access-control-allow-origin: https://odoo.yodawy.com"; then printf 'Odoo CTOPIA automatic pairing CORS failed:\\n%s\\n' "$odoo_auto_pair_preflight"; exit 1; fi
+          echo "CTOPIA Odoo/QCC automatic pairing CORS verified."
+          for origin in https://odoo.yodawy.com https://portal.yodawy.com https://mini-screens.yodawy.com https://nicedeer.net https://pulse-egp.nextcarehealth.com https://192.168.192.232; do
+            preflight_headers="$(curl --silent --show-error --dump-header - --output /dev/null --request OPTIONS "$CLOUDFLARE_DEV_WORKER_URL/api/auth/login" --header "Origin: $origin" --header "Access-Control-Request-Method: POST" --header "Access-Control-Request-Headers: authorization,content-type")"
+            if ! printf '%s\n' "$preflight_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'Preflight CORS failed for %s:\n%s\n' "$origin" "$preflight_headers"; exit 1; fi
+            api_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: $origin")"
+            if ! printf '%s\n' "$api_headers" | grep -Fqi "access-control-allow-origin: $origin"; then printf 'API CORS failed for %s:\n%s\n' "$origin" "$api_headers"; exit 1; fi
+            asset_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/runtime/fa-icons.css" --header "Origin: $origin")"
+            if ! printf '%s\n' "$asset_headers" | grep -Eqi "access-control-allow-origin: (\\*|$origin)"; then printf 'Asset CORS failed for %s:\n%s\n' "$origin" "$asset_headers"; exit 1; fi
+            echo "CORS verified: $origin"
+          done
+          blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null "$CLOUDFLARE_DEV_WORKER_URL/api/health" --header "Origin: https://example.com")"
+          if printf '%s\n' "$blocked_headers" | grep -Eqi '^access-control-allow-origin:'; then printf 'Unexpected CORS access for blocked origin:\n%s\n' "$blocked_headers"; exit 1; fi
+          echo "Unapproved CORS origin rejected."
+          echo "DEV Worker, isolated D1, six site scopes, integrated Approval and CTOPIA tools, and CORS verified."

@@ -1,8 +1,17 @@
 const encoder = new TextEncoder();
 const ACCESS_TTL = 900;
 const REFRESH_TTL = 2592000;
-const SITE_HOSTS = Object.freeze(["odoo.yodawy.com", "portal.yodawy.com"]);
-const SITE_HOST_SET = new Set(SITE_HOSTS);
+const CORE_SITE_CONFIGS = Object.freeze([
+  { host: "odoo.yodawy.com", paths: ["/*"] },
+  { host: "portal.yodawy.com", paths: ["/*"] }
+]);
+const DEVELOPMENT_SITE_CONFIGS = Object.freeze([
+  { host: "mini-screens.yodawy.com", paths: ["/approval-task-view/*"] },
+  { host: "nicedeer.net", paths: ["/*"] },
+  { host: "pulse-egp.nextcarehealth.com", paths: ["/*"] },
+  { host: "192.168.192.232", paths: ["/QCC/QCC.php*", "/QCC/WebRTCPhone/*"] }
+]);
+const getSiteConfigs = env => env?.YODAWY_ENVIRONMENT === "DEVELOPMENT" ? [...CORE_SITE_CONFIGS, ...DEVELOPMENT_SITE_CONFIGS] : [...CORE_SITE_CONFIGS];
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
 const hex = data => [...new Uint8Array(data)].map(value => value.toString(16).padStart(2, "0")).join("");
 const digest = async value => hex(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
@@ -56,9 +65,7 @@ const verifyAccess = async (token, secret) => {
 };
 const allowedOrigin = (request, env) => {
   const origin = request.headers.get("origin") || "";
-  const pathname = new URL(request.url).pathname;
-  if (origin === "https://192.168.192.232" && (pathname.startsWith("/api/ctopia/") || pathname === "/site-access.json")) return origin;
-  const origins = new Set(["https://odoo.yodawy.com", "https://portal.yodawy.com"]);
+  const origins = new Set(getSiteConfigs(env).map(site => "https://" + site.host));
   return origins.has(origin) ? origin : "";
 };
 const respond = (request, env, data, status = 200) => {
@@ -73,11 +80,7 @@ const respond = (request, env, data, status = 200) => {
   return new Response(JSON.stringify(data), { status, headers });
 };
 const readBody = async request => { try { const value = await request.json(); return value && typeof value === "object" ? value : {}; } catch { return {}; } };
-const readManagedSiteAccessConfig = async () => ({ version: 1, enabled: true, sites: SITE_HOSTS.map(host => ({ host, enabled: true, protocols: ["https:"], paths: ["/*"] })) });
-const readSiteAccessConfig = async () => {
-  const config = await readManagedSiteAccessConfig();
-  return { ...config, sites: [...config.sites, { host: "192.168.192.232", enabled: true, protocols: ["https:"], paths: ["/QCC/QCC.php*", "/QCC/WebRTCPhone/*"] }] };
-};
+const readSiteAccessConfig = async env => ({ version: 1, enabled: true, sites: getSiteConfigs(env).map(site => ({ host: site.host, enabled: true, protocols: ["https:"], paths: [...site.paths] })) });
 const issueSession = async (env, user, request) => {
   const now = Math.floor(Date.now() / 1000);
   const refresh = randomToken();
@@ -957,20 +960,21 @@ const dashboardRoutes = async (request, env, path) => {
   const forbidden = () => respond(request, env, { success: false, error: "FORBIDDEN" }, 403);
   if (path === "/api/dashboard/site-access" && request.method === "GET") {
     if (!isSuper) return forbidden();
-    return respond(request, env, { success: true, config: await readManagedSiteAccessConfig(request, env) });
+    return respond(request, env, { success: true, config: await readSiteAccessConfig(env) });
   }
   if (path === "/api/dashboard/site-access" && request.method === "PUT") {
     if (!isSuper) return forbidden();
-    if (body.enabled !== true || !Array.isArray(body.sites) || body.sites.length !== SITE_HOSTS.length) return respond(request, env, { success: false, error: "INVALID_SITE_ACCESS_CONFIG" }, 400);
+    const expectedSites = getSiteConfigs(env);
+    if (body.enabled !== true || !Array.isArray(body.sites) || body.sites.length !== expectedSites.length) return respond(request, env, { success: false, error: "INVALID_SITE_ACCESS_CONFIG" }, 400);
     const records = new Map(body.sites.map(site => [String(site?.host || "").trim().toLowerCase(), site]));
-    if (records.size !== SITE_HOSTS.length || SITE_HOSTS.some(host => {
-      const site = records.get(host);
-      return !site || site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]);
-    }) || [...records.keys()].some(host => !SITE_HOST_SET.has(host))) return respond(request, env, { success: false, error: "ONLY_ODOO_AND_PORTAL_ALLOWED" }, 400);
-    const config = await readManagedSiteAccessConfig();
+    if (records.size !== expectedSites.length || expectedSites.some(expected => {
+      const site = records.get(expected.host);
+      return !site || site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(expected.paths);
+    }) || [...records.keys()].some(host => !expectedSites.some(site => site.host === host))) return respond(request, env, { success: false, error: "INVALID_ENVIRONMENT_SITE_ACCESS_CONFIG" }, 400);
+    const config = await readSiteAccessConfig(env);
     const now = new Date().toISOString();
     await env.DB.prepare("INSERT INTO network_transactions (request_id, request_type, status, payload_json, result_json, created_at, updated_at) VALUES (?, 'SITE_ACCESS_CONFIG', 'COMPLETED', ?, '{}', ?, ?) ON CONFLICT(request_id) DO UPDATE SET request_type = excluded.request_type, status = excluded.status, payload_json = excluded.payload_json, updated_at = excluded.updated_at").bind("SITE_ACCESS_CONFIG_V1", JSON.stringify(config), now, now).run();
-    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UPDATE_SITE_ACCESS', 'DASHBOARD', 'SITE_ACCESS', ?, ?)").bind(actor.user_id, JSON.stringify({ enabled: true, siteCount: SITE_HOSTS.length }), now).run();
+    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UPDATE_SITE_ACCESS', 'DASHBOARD', 'SITE_ACCESS', ?, ?)").bind(actor.user_id, JSON.stringify({ enabled: true, siteCount: expectedSites.length }), now).run();
     return respond(request, env, { success: true, config });
   }
   if (path === "/api/dashboard/tools/manifest" && request.method === "GET") {
@@ -1102,23 +1106,31 @@ const dashboardRoutes = async (request, env, path) => {
       ]);
       const personal = new Map((personalResult.results || []).map(row => [row.provider, row]));
       const shared = new Map((sharedResult.results || []).map(row => [row.provider, row]));
-      const credentials = await Promise.all(INSURANCE_PASSWORD_PROVIDERS.map(async provider => {
+      const credentials = INSURANCE_PASSWORD_PROVIDERS.map(provider => {
         const override = personal.get(provider);
         const fallback = shared.get(provider);
         const row = override || fallback;
-        let password = "";
-        if (row?.encrypted_password && row?.encryption_iv) password = await decryptInsurancePassword(env, row.encrypted_password, row.encryption_iv);
-        return {
-          provider,
-          username: row?.username || "",
-          password,
-          source: override ? "PERSONAL" : fallback ? "SHARED" : "EMPTY",
-          hasSharedDefault: Boolean(fallback),
-          updatedAt: row?.updated_at || ""
-        };
-      }));
-      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'VIEW_INSURANCE_CREDENTIALS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, actor.user_id, JSON.stringify({ providers: INSURANCE_PASSWORD_PROVIDERS }), now).run();
+        return { provider, username: row?.username || "", hasPassword: Boolean(row?.encrypted_password && row?.encryption_iv), source: override ? "PERSONAL" : fallback ? "SHARED" : "EMPTY", hasSharedDefault: Boolean(fallback), updatedAt: row?.updated_at || "" };
+      });
+      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'VIEW_INSURANCE_CREDENTIAL_SETTINGS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, actor.user_id, JSON.stringify({ providers: INSURANCE_PASSWORD_PROVIDERS }), now).run();
       return respond(request, env, { success: true, credentials });
+    } catch {
+      return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_UNAVAILABLE" }, 503);
+    }
+  }
+  if (path === "/api/dashboard/insurance-passwords/retrieve" && request.method === "POST") {
+    const provider = String(body.provider || "").trim().toUpperCase();
+    if (!INSURANCE_PASSWORD_PROVIDERS.includes(provider)) return respond(request, env, { success: false, error: "INVALID_INSURANCE_PROVIDER" }, 400);
+    try {
+      const [personal, shared] = await Promise.all([
+        env.DB.prepare("SELECT username, encrypted_password, encryption_iv FROM insurance_password_overrides WHERE owner_user_id = ? AND provider = ?").bind(actor.user_id, provider).first(),
+        env.DB.prepare("SELECT username, encrypted_password, encryption_iv FROM insurance_password_defaults WHERE provider = ?").bind(provider).first()
+      ]);
+      const row = personal || shared;
+      if (!row?.encrypted_password || !row?.encryption_iv || !row?.username) return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_NOT_CONFIGURED" }, 404);
+      const password = await decryptInsurancePassword(env, row.encrypted_password, row.encryption_iv);
+      await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'RETRIEVE_INSURANCE_CREDENTIALS', 'INSURANCE_CREDENTIALS', ?, ?, ?)").bind(actor.user_id, provider, JSON.stringify({ provider, source: personal ? "PERSONAL" : "SHARED" }), now).run();
+      return respond(request, env, { success: true, credentials: { provider, username: row.username, password } });
     } catch {
       return respond(request, env, { success: false, error: "INSURANCE_CREDENTIALS_UNAVAILABLE" }, 503);
     }
@@ -1405,7 +1417,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/site-access.json") {
       if (request.method !== "GET") return new Response(null, { status: 405 });
-      const config = await readSiteAccessConfig(request, env);
+      const config = await readSiteAccessConfig(env);
       const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store, no-cache, must-revalidate, max-age=0", "x-content-type-options": "nosniff" });
       const origin = allowedOrigin(request, env);
       if (origin) headers.set("access-control-allow-origin", origin);

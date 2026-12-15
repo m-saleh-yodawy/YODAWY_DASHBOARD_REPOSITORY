@@ -9,8 +9,9 @@
     let lastCheck = 0;
     let lastError = '';
     const emit = (name, detail = {}) => global.dispatchEvent(new CustomEvent(name, { detail }));
+    const workerFetch = (...args) => (global.YODAWY_CLOUD_CONTEXT?.fetch || fetch)(...args);
     const request = async path => {
-        const response = await fetch(API + path, { cache: 'no-store', credentials: 'omit' });
+        const response = await workerFetch(API + path, { cache: 'no-store', credentials: 'omit' });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data || typeof data !== 'object') {
             const error = new Error(data.error || 'LIVE_UPDATE_REQUEST_FAILED');
@@ -75,20 +76,18 @@
         emit('yodawy-live-updated', { type: 'data', version });
         return true;
     };
-    const loadUI = nextVersion => new Promise((resolve, reject) => {
+    const loadUI = async nextVersion => {
+        const response = await workerFetch(API + '/runtime/dashboard-ui.js?v=' + encodeURIComponent(nextVersion) + '&t=' + Date.now(), { cache: 'no-store', credentials: 'omit' });
+        if (!response.ok) throw new Error('DASHBOARD_UI_UPDATE_FAILED');
         const script = document.createElement('script');
-        script.src = API + '/runtime/dashboard-ui.js?v=' + encodeURIComponent(nextVersion) + '&t=' + Date.now();
-        script.async = true;
-        script.onload = () => {
+        script.textContent = await response.text();
+        try {
+            (document.head || document.documentElement).append(script);
+        } finally {
             script.remove();
-            resolve(global.YODAWY_DASHBOARD_UI);
-        };
-        script.onerror = () => {
-            script.remove();
-            reject(new Error('DASHBOARD_UI_UPDATE_FAILED'));
-        };
-        (document.head || document.documentElement).append(script);
-    });
+        }
+        return global.YODAWY_DASHBOARD_UI;
+    };
     const hotSwapUI = async nextVersion => {
         const app = global.YODAWY;
         const previous = app?.ui;
