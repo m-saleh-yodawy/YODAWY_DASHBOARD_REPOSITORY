@@ -320,6 +320,57 @@ const captureCanvas=async()=>{
     }
 };
 
+// Yodawy Screenshot Helper extension (EXTENSIONS/screenshot-helper): when installed it marks the
+// page and captures the visible tab as an exact PNG with no permission prompt at all.
+const HELPER_ATTR='data-yd-screenshot-helper';
+const hasScreenshotHelper=()=>document.documentElement?.hasAttribute(HELPER_ATTR)===true;
+
+const dataUrlToBlob=dataUrl=>{
+    const match=/^data:([^;,]+);base64,(.*)$/.exec(String(dataUrl||''));
+    if(!match)throw new Error('SCREENSHOT_HELPER_BAD_IMAGE');
+    const binary=atob(match[2]);
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return new Blob([bytes],{type:match[1]});
+};
+
+const requestHelperCapture=()=>new Promise((resolve,reject)=>{
+    const id='yd-shot-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    const origin=location.origin;
+    let timer=null;
+    const onMessage=event=>{
+        if(event.source!==window||event.origin!==origin)return;
+        const data=event.data;
+        if(!data||data.type!=='yd-screenshot-helper:result'||data.id!==id)return;
+        window.removeEventListener('message',onMessage);
+        clearTimeout(timer);
+        if(data.ok&&data.dataUrl){
+            try{resolve(dataUrlToBlob(data.dataUrl));}catch(error){reject(error);}
+        }else{
+            reject(new Error(data.error||'SCREENSHOT_HELPER_FAILED'));
+        }
+    };
+    window.addEventListener('message',onMessage);
+    timer=setTimeout(()=>{
+        window.removeEventListener('message',onMessage);
+        reject(new Error('SCREENSHOT_HELPER_TIMEOUT'));
+    },8000);
+    window.postMessage({type:'yd-screenshot-helper:capture',id},origin);
+});
+
+// If the helper fails mid-capture (removed or updated while Odoo stayed open), html2canvas
+// still produces the image while the tools are hidden.
+const createHelperGrabber=()=>({
+    grab:async()=>{
+        try{
+            return await requestHelperCapture();
+        }catch{
+            return await captureCanvas();
+        }
+    },
+    release(){}
+});
+
 // Native tab capture (Chromium): the browser hands over the real pixels of this tab, so the
 // image is exactly what Odoo shows, with no re-rendering. It needs one "Allow" click per shot.
 // Anything else (no API, not Chromium, capture failure) falls back to html2canvas.
@@ -363,25 +414,24 @@ const createTabGrabber=async stream=>{
     video.playsInline=true;
     video.srcObject=stream;
     await video.play();
-    // Track every frame the tab sends, so a frame that already shows the clean page is used at once.
-    let latestFrame=0;
-    let waiter=null;
-    const onFrame=(now,meta)=>{
-        // captureTime is when the browser copied the tab; without it fall back to a safe margin.
-        latestFrame=Number.isFinite(meta?.captureTime)?meta.captureTime:now-40;
-        if(waiter&&latestFrame>=waiter.since)waiter.resolve();
+    // Frames reach the page a little after the browser captures them, so a frame delivered just
+    // after the tools were hidden can still show them. Wait SETTLE_MS after the clean paint and
+    // make sure at least one frame arrived after it; then the video shows the clean page.
+    const SETTLE_MS=150;
+    let lastDelivered=0;
+    const canTrack=typeof video.requestVideoFrameCallback==='function';
+    const onFrame=now=>{
+        lastDelivered=now;
         if(video.srcObject)video.requestVideoFrameCallback(onFrame);
     };
-    const canTrack=typeof video.requestVideoFrameCallback==='function';
     if(canTrack)video.requestVideoFrameCallback(onFrame);
-    const freshFrame=since=>new Promise(resolve=>{
-        if(!canTrack||latestFrame>=since){
-            if(canTrack)return resolve();
-            return setTimeout(resolve,120);
-        }
-        const timer=setTimeout(()=>{waiter=null;resolve();},250);
-        waiter={since,resolve:()=>{clearTimeout(timer);waiter=null;resolve();}};
-    });
+    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,Math.max(0,ms)));
+    const settle=async cleanSince=>{
+        const since=Number.isFinite(cleanSince)?cleanSince:performance.now();
+        await sleep(since+SETTLE_MS-performance.now());
+        const deadline=since+SETTLE_MS*2;
+        while(canTrack&&lastDelivered<since&&performance.now()<deadline)await sleep(16);
+    };
     const release=()=>{
         stopStream(stream);
         video.srcObject=null;
@@ -390,7 +440,7 @@ const createTabGrabber=async stream=>{
     // after it shows the clean page; anything earlier may still show a tool.
     const grab=async({cleanSince}={})=>{
         try{
-            await freshFrame(Number.isFinite(cleanSince)?cleanSince:performance.now());
+            await settle(cleanSince);
             const width=video.videoWidth,height=video.videoHeight;
             if(!width||!height)throw new Error('SCREENSHOT_EMPTY');
             const canvas=document.createElement('canvas');
@@ -430,7 +480,7 @@ const prepareGrabber=async(streamPromise,signal)=>{
 };
 
 const cleanCapture=async(signal,captureOptions={})=>{
-    const grabber=await prepareGrabber(captureOptions.tabStream,signal);
+    const grabber=captureOptions.useHelper?createHelperGrabber():await prepareGrabber(captureOptions.tabStream,signal);
     if(signal?.aborted){
         grabber?.release();
         throw new DOMException('Screenshot cancelled','AbortError');
@@ -565,7 +615,8 @@ const handleClick=(captureOptions={},triggerButton=null)=>{
 
     const abortController=new AbortController();
     state.captureAbortController=abortController;
-    const tabStream=requestTabStream();
+    const useHelper=hasScreenshotHelper();
+    const tabStream=useHelper?null:requestTabStream();
 
     showOverlay(()=>{
         abortController.abort();
@@ -573,7 +624,7 @@ const handleClick=(captureOptions={},triggerButton=null)=>{
         showToast('Screenshot cancelled','warning');
     });
 
-    runCapture(abortController.signal,{...captureOptions,tabStream}).catch(error=>{
+    runCapture(abortController.signal,{...captureOptions,tabStream,useHelper}).catch(error=>{
         if(abortController.signal.aborted||error?.name==='AbortError')return;
         const message=String(error?.message||'SCREENSHOT_FAILED');
         const detail=message==='SCREENSHOT_CAPTURE_IN_PROGRESS'?'A screenshot capture is already in progress.':message.startsWith('TOOL_BUSY:')?'A tool is currently running: '+message.slice(10)+'. Stop it and try again.':message.startsWith('RESTORE_FAILED:')?'Some tools did not resume: '+message.slice(15)+'. Refresh Odoo before continuing.':message;
@@ -656,5 +707,5 @@ registry[TOOL_ID]=instance;
 addStyle();
 watchNavbar();
 watchNoItemsModal();
-if(!supportsTabCapture())ensureLibrary().catch(()=>{});
+if(!supportsTabCapture()&&!hasScreenshotHelper())ensureLibrary().catch(()=>{});
 })();
