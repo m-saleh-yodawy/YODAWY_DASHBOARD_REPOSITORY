@@ -18,7 +18,7 @@
       "name": "Limited Drug Table",
       "description": "Limited Drug Accordion with alternative pricing and Log Note actions",
       "enabled": true,
-      "sha256": "9b19f0dd3165b2dd3daf808e046cb136ebf33360609745930543b497d57e3dbe",
+      "sha256": "c7d63c3e64541a574adfb43db8ac82aa5e9df43708d71fadf4dea02cd6add54d",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],

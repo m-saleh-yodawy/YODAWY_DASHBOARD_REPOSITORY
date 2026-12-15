@@ -45,7 +45,7 @@
 .o_Message_core{width:100%!important;max-width:100%!important;min-width:0!important;flex:1 1 auto!important;align-self:stretch!important;box-sizing:border-box!important}
 .o_Message_content,.o_Message_prettyBody{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
 .o_Message_prettyBody{flex:1 1 auto!important;align-self:stretch!important;overflow:hidden!important}
-${P}{display:flex!important;flex-direction:column!important;gap:8px!important;position:relative!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:6px 0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--yd-ui-text,#212529)!important;font-family:inherit!important}
+${P}{display:flex!important;flex-direction:column!important;gap:12px!important;position:relative!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:6px 0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--yd-ui-text,#212529)!important;font-family:inherit!important}
 ${P} .yodawy-copy-all,${P} .yodawy-accordion-item{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:8px!important;align-items:start!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;user-select:none!important}
 ${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{grid-column:1!important;position:relative!important;display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;min-height:32px!important;box-sizing:border-box!important;margin:0!important;padding:4px 12px 4px 16px!important;border:0!important;border-radius:16px!important;background:${PURPLE}!important;color:#fff!important;overflow:visible!important;transition:background-color .15s ease!important}
 ${P} .yodawy-copy-all-title,${P} .yodawy-copy-all-title:hover{cursor:default!important;background:${PURPLE}!important}
@@ -53,9 +53,7 @@ ${P} .yodawy-accordion-header{cursor:pointer!important}
 ${P} .yodawy-accordion-header:hover{background:${DARK}!important;color:#fff!important}
 ${P} .yodawy-accordion-header.open:hover,${P} .yodawy-accordion-header.yd-ldt-closing:hover{background:${PURPLE}!important;color:#fff!important}
 ${P} .yodawy-accordion-header:focus-visible{outline:2px solid #fff!important;outline-offset:-4px!important}
-${P} .yodawy-accordion-header.open,${P} .yodawy-accordion-header.yd-ldt-closing{border-radius:16px 16px 0 0!important}
-${P} .yodawy-accordion-header::after{content:""!important;display:none!important;position:absolute!important;right:-8px!important;bottom:0!important;width:8px!important;height:8px!important;background:radial-gradient(circle at 100% 0,transparent 7.5px,${PURPLE} 8px)!important;pointer-events:none!important;transition:background .15s ease!important}
-${P} .yodawy-accordion-header.open::after,${P} .yodawy-accordion-header.yd-ldt-closing::after{display:block!important}
+${P} .yodawy-accordion-header.open,${P} .yodawy-accordion-header.yd-ldt-closing{border-radius:16px 16px 4px 4px!important}
 ${P} .yodawy-copy-all-label,${P} .yodawy-drug-title{flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;background:transparent!important;color:#fff!important;font-size:13px!important;font-weight:700!important;line-height:1.35!important;letter-spacing:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
 ${P} .yodawy-copy-all-label{flex:0 1 auto!important}
 ${P} .yodawy-copy-all-count{flex:0 0 auto!important;min-width:20px!important;margin:0!important;padding:0 6px!important;border-radius:999px!important;background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:20px!important;text-align:center!important}
@@ -65,11 +63,12 @@ ${P} .yodawy-copy-all-actions,${P} .yodawy-header-actions{grid-column:2!importan
 ${P} .yodawy-copy-all-button,${P} .yodawy-copy-one,${P} .yodawy-without-alt{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 32px!important;width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:${PURPLE}!important;color:#fff!important;box-shadow:none!important;cursor:pointer!important;pointer-events:auto!important;transition:background-color .15s ease,transform .12s ease!important}
 ${P} .yodawy-copy-all-button:hover,${P} .yodawy-copy-one:hover,${P} .yodawy-without-alt:hover{background:${DARK}!important;color:#fff!important}
 ${P} .yodawy-copy-all-button:focus-visible,${P} .yodawy-copy-one:focus-visible,${P} .yodawy-without-alt:focus-visible{outline:2px solid #017E84!important;outline-offset:2px!important}
+${P} :is(button,[role="button"]):focus:not(:focus-visible){outline:none!important;box-shadow:none!important}
 ${P} .yodawy-copy-all-button:active,${P} .yodawy-copy-one:active,${P} .yodawy-without-alt:active{transform:scale(.94)!important}
 ${P} .yodawy-copy-all-button .yd-fa-icon,${P} .yodawy-copy-one .yd-fa-icon,${P} .yodawy-without-alt .yd-fa-icon{display:block!important;width:14px!important;height:14px!important;margin:0!important;padding:0!important;color:#fff!important;font-size:13px!important;line-height:14px!important;text-align:center!important}
-${P} .yodawy-accordion-body{grid-column:1/-1!important;display:none!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:hidden!important;transition:height .25s ease!important}
+${P} .yodawy-accordion-body{grid-column:1/-1!important;display:none!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:4px 0 0!important;border:0!important;background:transparent!important;overflow:hidden!important;transition:height .25s ease!important}
 ${P} .yodawy-accordion-body.open{display:block!important;opacity:1!important;transform:none!important}
-${P} .yodawy-table-wrapper{display:block!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:1px solid ${PURPLE}!important;border-top:0!important;border-radius:0 12px 8px 8px!important;background:var(--yd-ui-surface-parent,#fff)!important;overflow-x:auto!important;overflow-y:hidden!important}
+${P} .yodawy-table-wrapper{display:block!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:1px solid ${PURPLE}!important;border-radius:4px 12px 8px 8px!important;background:var(--yd-ui-surface-parent,#fff)!important;overflow-x:auto!important;overflow-y:hidden!important}
 ${P} .yodawy-accordion-body table{display:table!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;margin:0!important;border:0!important;border-collapse:collapse!important;border-spacing:0!important;table-layout:auto!important;background:transparent!important}
 ${P} .yodawy-accordion-body table th{padding:6px 12px!important;border:0!important;background:${PURPLE}!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;text-align:start!important;vertical-align:middle!important;white-space:nowrap!important}
 ${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 12px!important;border:0!important;border-bottom:1px solid #ebe6ea!important;background:var(--yd-ui-surface-parent,#fff)!important;color:#000!important;font-size:13px!important;line-height:1.35!important;vertical-align:middle!important}
@@ -79,7 +78,7 @@ ${P} .yodawy-accordion-body table tbody tr:hover td{background:#efe8ed!important
 ${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}{color:#000!important;font-weight:600!important}
 ${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}:hover{text-decoration:underline!important}
 @media (prefers-reduced-motion:reduce){${P} .yodawy-accordion-body,${P} .yodawy-chevron{transition:none!important}}
-@media (max-width:600px){${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{padding:4px 10px 4px 12px!important}${P} .yodawy-copy-all,${P} .yodawy-accordion-item{column-gap:6px!important}${P} .yodawy-accordion-header::after{right:-6px!important;width:6px!important;height:6px!important;background:radial-gradient(circle at 100% 0,transparent 5.5px,${PURPLE} 6px)!important}${P} .yodawy-accordion-body table th,${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 8px!important}}
+@media (max-width:600px){${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{padding:4px 10px 4px 12px!important}${P} .yodawy-copy-all,${P} .yodawy-accordion-item{column-gap:6px!important}${P} .yodawy-accordion-body table th,${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 8px!important}}
 .${ALT_CLASS}{cursor:pointer!important}
 .yodawy-price-loading{font-weight:600!important}
 .yodawy-price{font-weight:600!important;white-space:nowrap!important}
@@ -519,6 +518,13 @@ function askCallStatus() {
             }
         };
 
+        let downOnOverlay = false;
+        overlay.addEventListener('pointerdown', event => { downOnOverlay = event.target === overlay; });
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay && downOnOverlay) close(null);
+            downOnOverlay = false;
+        });
+
         withCall.onclick = () => close('WITH CALL');
         withoutCall.onclick = () => close('WITHOUT CALL');
         cancel.onclick = () => close(null);
@@ -796,7 +802,7 @@ function build(body){
             success(copied?'Limited Drug copied and added to Log Note':'Limited Drug added to Log Note');
         };
 
-        actions.append(copyOne,wout);
+        actions.append(wout,copyOne);
 
         const chevron=document.createElement('i');
         chevron.className='yd-fa-icon fa-solid fa-chevron-down yodawy-chevron';

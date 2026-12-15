@@ -6071,3 +6071,15 @@ html body div#tm-alt-call-popup .tm-alt-call-box button.tm-without-call:hover { 
 html body div#tm-alt-call-popup .tm-alt-call-box button.tm-cancel { width: auto !important; align-self: center !important; min-height: 36px !important; margin-top: 4px !important; background: transparent !important; border-color: transparent !important; color: #495057 !important; font-weight: 600 !important; }
 html body div#tm-alt-call-popup .tm-alt-call-box button.tm-cancel:hover { background: #F1F3F5 !important; border-color: transparent !important; color: #212529 !important; }
 html body div#tm-alt-call-popup .tm-alt-call-box button:focus-visible { outline: 2px solid #017E84 !important; outline-offset: 2px !important; }
+
+/* No focus ring, focus shadow or border flash when a control is pressed with mouse or touch.
+   Keyboard focus (:focus-visible) keeps its ring; text fields keep their focus border. */
+html body :is(button, [role="button"], a, summary, .btn, [tabindex]:not(input):not(select):not(textarea)):focus:not(:focus-visible) {
+    outline: none !important;
+}
+html body :is(button, [role="button"], .btn):focus:not(:focus-visible),
+html body :is(button, [role="button"], .btn):active:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+}
+

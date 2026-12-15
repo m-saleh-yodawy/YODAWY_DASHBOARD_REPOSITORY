@@ -71,6 +71,16 @@ const showOverlay=onCancel=>{
         e.stopPropagation();
         onCancel?.();
     });
+    let downOnOverlay=false;
+    overlay.addEventListener('pointerdown',e=>{downOnOverlay=e.target===overlay;});
+    overlay.addEventListener('click',e=>{
+        if(e.target===overlay&&downOnOverlay){
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel?.();
+        }
+        downOnOverlay=false;
+    });
     document.body.appendChild(overlay);
     state.overlay=overlay;
 };
