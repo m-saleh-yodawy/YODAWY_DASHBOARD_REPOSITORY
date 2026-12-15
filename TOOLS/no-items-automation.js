@@ -21,6 +21,8 @@ const state={
     controller:new AbortController(),
     running:false,
     paused:false,
+    stopRequested:false,
+    wasOpenBeforePause:false,
     noItems:0,
     deletedLogs:0,
     total:0,
@@ -34,12 +36,12 @@ const state={
 };
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const ensureActive=()=>{if(state.destroyed)throw new DOMException('Tool stopped','AbortError');};
+const ensureActive=()=>{if(state.destroyed||state.stopRequested)throw new DOMException('Tool stopped','AbortError');};
 
 const waitFor=async(fn,timeout=5000,interval=25)=>{
     const end=Date.now()+timeout;
     while(Date.now()<end){
-        if(state.destroyed)return null;
+        if(state.destroyed||state.stopRequested)return null;
         if(state.paused){
             await sleep(100);
             continue;
@@ -685,22 +687,22 @@ const style=document.createElement('style');
 style.id='noitems-style';
 
 style.textContent=`
-#noitems-panel{display:none;position:fixed;right:20px;bottom:20px;width:430px;z-index:999999;background:#fff;color:#666;border:1px solid #68465f;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+#noitems-panel{display:none;position:fixed;right:20px;bottom:20px;width:430px;z-index:999999;background:#fff;color:#666;border:1px solid #68465f;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.15);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
 #noitems-panel.open{display:block}
 #noitems-header{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#875A7B;color:#fff}
 #noitems-title{display:flex;align-items:center;gap:9px}
 #noitems-logo{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;background:#68465f;font-size:13px;font-weight:700}
 #noitems-name{display:flex;flex-direction:column;line-height:1.2}
 #noitems-name strong{font-size:13px}
-#noitems-name span{margin-top:2px;font-size:10px;color:rgba(255,255,255,.75)}
+#noitems-name span{margin-top:2px;font-size:12px;color:rgba(255,255,255,.75)}
 #noitems-close{width:28px;height:28px;border:1px solid rgba(255,255,255,.35);border-radius:4px;background:transparent;color:#fff;cursor:pointer;font-size:17px}
 #noitems-body{padding:12px}
 #noitems-info,#noitems-confirm{display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:7px 9px;margin-bottom:10px;border:1px solid #d9d9d9;border-radius:4px}
-#noitems-info-label{font-size:11px;font-weight:600}
-#noitems-info strong{color:#875A7B;font-size:11px}
+#noitems-info-label{font-size:12px;font-weight:600}
+#noitems-info strong{color:#875A7B;font-size:12px}
 #noitems-confirm-text-box{min-width:0;display:flex;flex-direction:column;line-height:1.2}
-#noitems-confirm-text-box strong{font-size:11px;font-weight:600}
-#noitems-confirm-text{margin-top:3px;font-size:9px;color:#888;font-weight:600}
+#noitems-confirm-text-box strong{font-size:12px;font-weight:600}
+#noitems-confirm-text{margin-top:3px;font-size:12px;color:#888;font-weight:600}
 #noitems-switch{position:relative;width:38px;height:20px;flex:0 0 38px;cursor:pointer}
 #noitems-switch input{display:none}
 #noitems-switch span{position:absolute;inset:0;background:#aaa;border-radius:12px}
@@ -709,27 +711,27 @@ style.textContent=`
 #noitems-switch input:checked+span:before{transform:translateX(18px)}
 #noitems-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
 .noitems-stat{min-height:52px;padding:7px 9px;border:1px solid #d9d9d9;border-radius:4px}
-.noitems-stat-label{font-size:9px;font-weight:600;color:#777}
+.noitems-stat-label{font-size:12px;font-weight:600;color:#777}
 .noitems-stat-value{margin-top:4px;color:#875A7B;font-size:15px;font-weight:700}
 .noitems-progress-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
-.noitems-progress-label,.noitems-progress-value{font-size:9px;font-weight:600}
+.noitems-progress-label,.noitems-progress-value{font-size:12px;font-weight:600}
 .noitems-progress-value{color:#875A7B}
-.noitems-progress{height:4px;margin-bottom:9px;background:#eee;border-radius:3px;overflow:hidden}
+.noitems-progress{height:4px;margin-bottom:9px;background:#eee;border-radius:4px;overflow:hidden}
 .noitems-progress-bar{width:0;height:100%;background:#875A7B}
 #noitems-status{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;margin-bottom:10px;background:#f8f8f8;border:1px solid #e3e3e3;border-radius:4px}
 #noitems-status-dot{width:7px;height:7px;border-radius:50%;background:#666}
-#noitems-status-text{font-size:11px;font-weight:600}
+#noitems-status-text{font-size:12px;font-weight:600}
 #noitems-controls{display:flex;gap:7px}
-.noitems-btn{height:36px;flex:1;border:1px solid #68465f;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer}
+.noitems-btn{height:36px;flex:1;border:1px solid #68465f;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer}
 #noitems-start,#noitems-resume{background:#875A7B;color:#fff}
 #noitems-pause{background:#fff;color:#875A7B}
 .noitems-btn:hover{opacity:.9}
 .noitems-btn:disabled{background:#aaa!important;border-color:#aaa!important;color:#fff!important;opacity:1;cursor:not-allowed}
-#noitems-footer{height:26px;display:flex;align-items:center;justify-content:center;border-top:1px solid #e6e6e6;background:#fafafa;color:#999;font-size:9px}
+#noitems-footer{height:26px;display:flex;align-items:center;justify-content:center;border-top:1px solid #e6e6e6;background:#fafafa;color:#5c636a;font-size:12px}
 #noitems-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important;order:-999!important}
 #noitems-systray-button{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important}
 #noitems-systray-button .yd-tool-icon-svg{width:18px!important;height:18px!important}
-#noitems-counter{position:absolute;top:6px;right:4px;min-width:14px;height:14px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#875A7B;color:#fff;font:700 8px/14px Arial,sans-serif;pointer-events:none}
+#noitems-counter{position:absolute;top:6px;right:4px;min-width:14px;height:14px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#875A7B;color:#fff;font:700 12px/14px Arial,sans-serif;pointer-events:none}
 @media(max-width:600px){#noitems-panel{right:10px;bottom:10px;width:calc(100vw - 20px)}}
 `;
 
@@ -888,13 +890,7 @@ const processCurrentTicket=async()=>{
 
     setStatus('CAPTURING SCREEN');
 
-    const suspended=await suspendTools();
-    let blob=null;
-    try{
-        blob=await takeScreenshot();
-    }finally{
-        await resumeTools(suspended);
-    }
+    const blob=await takeScreenshot();
 
     await closePopup(popup);
 
@@ -952,24 +948,6 @@ const processCurrentTicket=async()=>{
     return confirmed;
 };
 
-const suspendTools=async()=>{
-    const registry=window.YODAWY_TOOL_INSTANCES||{};
-    const suspended=[];
-    for(const [id,instance] of Object.entries(registry)){
-        if(id===TOOL_ID||instance?.screenshotBehavior!=='pause-required')continue;
-        const fn=typeof instance?.pause==='function'?instance.pause.bind(instance):typeof instance?.suspend==='function'?instance.suspend.bind(instance):null;
-        if(!fn)continue;
-        try{if(await fn()!==false)suspended.push(instance);}catch{}
-    }
-    return suspended;
-};
-
-const resumeTools=async suspended=>{
-    for(const instance of suspended.reverse()){
-        try{await instance.resume?.();}catch{}
-    }
-};
-
 const processTicketAttempt=async(ticketId,index,totalTargets,attempt)=>{
     let opened=false;
     let popup=null;
@@ -978,8 +956,10 @@ const processTicketAttempt=async(ticketId,index,totalTargets,attempt)=>{
     try{
         setStatus(`FETCHING #${ticketId} • ${index}/${totalTargets}`);
         baseline=await getMessageBaseline(ticketId);
+        ensureActive();
         if(!baseline)throw new Error('FETCH BASELINE FAILED');
         const result=await fetchTicket(ticketId);
+        ensureActive();
         const noItems=hasNoItems(result);
         if(result?.error&&!noItems)throw new Error(getRpcErrorMessage(result));
         state.fetchProgress++;
@@ -994,12 +974,16 @@ const processTicketAttempt=async(ticketId,index,totalTargets,attempt)=>{
             updateStats();
         }
         opened=await openTicket(ticketId);
+        ensureActive();
         if(!opened||getCurrentTicketId()!==ticketId)throw new Error('OPEN NO-ITEM TICKET FAILED');
         setStatus(`CAPTURING • NO ITEM #${ticketId}`);
         if(!await clickFetch())throw new Error('NO-ITEM FETCH DISPLAY FAILED');
+        ensureActive();
         popup=await waitForPopup();
+        ensureActive();
         if(!popup)throw new Error('NO-ITEM FETCH RESULT NOT FOUND');
         const blob=await takeScreenshot();
+        ensureActive();
         if(!blob)throw new Error('FULL PAGE SCREENSHOT FAILED');
         await closePopup(popup);
         popupClosed=true;
@@ -1014,15 +998,20 @@ const processTicketAttempt=async(ticketId,index,totalTargets,attempt)=>{
         const confirmed=await confirmSaleOrder();
         addReport(ticketId,confirmed?'FULL PAGE SCREENSHOT + LOG NOTE + CONFIRMED':'FULL PAGE SCREENSHOT + LOG NOTE + CONFIRM FAILED');
     }finally{
-        if(popup&&!popupClosed)await closePopup(popup);
-        if(baseline){
-            const deleted=await deleteGeneratedLogs(ticketId,baseline);
-            if(deleted){
-                state.deletedLogs+=deleted;
-                updateStats();
-            }
+        if(popup&&!popupClosed){try{await closePopup(popup);}catch{}}
+        if(baseline&&!state.destroyed){
+            try{
+                const deleted=await deleteGeneratedLogs(ticketId,baseline);
+                if(deleted){
+                    state.deletedLogs+=deleted;
+                    updateStats();
+                }
+            }catch(error){if(!state.stopRequested)throw error;}
         }
-        if(opened)await backToList();
+        if(opened){
+            if(state.destroyed||state.stopRequested)history.back();
+            else await backToList();
+        }
     }
 };
 
@@ -1031,7 +1020,9 @@ const captureFailureEvidence=async(ticketId,error)=>{
     try{
         opened=await openTicket(ticketId);
         if(!opened)return false;
+        ensureActive();
         const blob=await takeScreenshot();
+        ensureActive();
         if(!blob)return false;
         const message=`Automation error after retry: ${String(error?.message||error||'Unknown error').slice(0,500)}`;
         return await saveScreenshotManual(blob,message);
@@ -1054,7 +1045,7 @@ const processTicket=async(ticketId,index,totalTargets)=>{
             updateStats();
             return;
         }catch(error){
-            if(state.destroyed||error?.name==='AbortError')return;
+            if(state.destroyed||state.stopRequested||error?.name==='AbortError')return;
             lastError=error;
             if(attempt===1){
                 setStatus(`RETRY #${ticketId} • 2/2`);
@@ -1078,7 +1069,7 @@ const runListAutomation=async tickets=>{
     updateStats();
     for(let index=0;index<tickets.length;index++){
         ensureActive();
-        while(state.paused&&!state.destroyed)await sleep(100);
+        while(state.paused&&!state.destroyed&&!state.stopRequested)await sleep(100);
         ensureActive();
         await processTicket(tickets[index],index+1,tickets.length);
     }
@@ -1103,6 +1094,7 @@ const run=async()=>{
 
     state.running=true;
     state.paused=false;
+    state.stopRequested=false;
     state.pausedStatus='';
     state.noItems=0;
     state.deletedLogs=0;
@@ -1147,7 +1139,7 @@ const run=async()=>{
         );
         downloadExcelReport();
     }catch(error){
-        if(!state.destroyed)setStatus('AUTOMATION FAILED • '+String(error?.message||error||'Unknown error').slice(0,180));
+        if(!state.destroyed&&!state.stopRequested)setStatus('AUTOMATION FAILED • '+String(error?.message||error||'Unknown error').slice(0,180));
     }finally{
         if(!state.destroyed)finish();
     }
@@ -1163,14 +1155,12 @@ const instance={
     supportsPause:true,
     pause(){
         if(state.destroyed)return true;
-        if(state.running){
-            state.paused=true;
-            updatePauseUI();
-            return true;
-        }
-        state.suspended=true;
+        state.wasOpenBeforePause=panel.classList.contains('open');
+        state.paused=state.running;
+        state.suspended=!state.running;
         panel.classList.remove('open');
         systray.style.setProperty('display','none','important');
+        updatePauseUI();
         return true;
     },
     suspend(){
@@ -1179,6 +1169,7 @@ const instance={
     resume(){
         if(state.destroyed)return false;
         state.suspended=false;
+        state.stopRequested=false;
         if(state.running){
             state.paused=false;
             updatePauseUI();
@@ -1186,6 +1177,8 @@ const instance={
         systray.style.removeProperty('display');
         placeSystrayFirst();
         startSystrayTimer();
+        if(state.wasOpenBeforePause)panel.classList.add('open');
+        state.wasOpenBeforePause=false;
         return true;
     },
     refresh(){
@@ -1197,8 +1190,15 @@ const instance={
     },
     destroy(){
         if(state.destroyed)return true;
-        if(state.running)return false;
+        if(state.running){
+            state.stopRequested=true;
+            state.paused=false;
+            panel.classList.remove('open');
+            systray.style.setProperty('display','none','important');
+            return false;
+        }
         state.destroyed=true;
+        state.stopRequested=false;
         state.paused=false;
         state.running=false;
         try{unregisterNoItemsPanel?.();}catch{}

@@ -585,81 +585,81 @@ function createUI(){
 #ms-stock-panel.open{display:flex!important}
 #ms-stock-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex:0 0 62px!important;min-height:62px!important;padding:0 18px!important;border-bottom:1px solid #e8e4ea!important;background:#fff!important}
 #ms-stock-title{display:flex!important;align-items:center!important;gap:11px!important;min-width:0!important}
-#ms-stock-logo{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;flex:0 0 36px!important;border:1px solid #875a7b!important;border-radius:10px!important;background:#875a7b!important;color:#fff!important;font-size:15px!important}
+#ms-stock-logo{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;flex:0 0 36px!important;border:1px solid #875a7b!important;border-radius:12px!important;background:#875a7b!important;color:#fff!important;font-size:15px!important}
 #ms-stock-logo .fa-solid,#ms-stock-search-icon .fa-solid,#ms-stock-close .fa-solid,.ms-stock-status-icon .fa-solid{font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-style:normal!important;line-height:1!important}
 #ms-stock-name{display:flex!important;flex-direction:column!important;min-width:0!important;line-height:1.2!important}
 #ms-stock-name strong{overflow:hidden!important;color:#18181b!important;font-size:14px!important;font-weight:700!important;letter-spacing:-.01em!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-#ms-stock-name span{margin-top:4px!important;color:#71717a!important;font-size:10.5px!important;font-weight:500!important}
+#ms-stock-name span{margin-top:4px!important;color:#71717a!important;font-size:12px!important;font-weight:500!important}
 #ms-stock-header-actions{display:flex!important;align-items:center!important;gap:12px!important;flex:0 0 auto!important}
-#ms-stock-live{display:inline-flex!important;align-items:center!important;gap:6px!important;padding:5px 9px!important;border:1px solid #d7eadf!important;border-radius:20px!important;background:#eef8f2!important;color:#247a53!important;font-size:9px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important}
+#ms-stock-live{display:inline-flex!important;align-items:center!important;gap:6px!important;padding:5px 9px!important;border:1px solid #d7eadf!important;border-radius:16px!important;background:#eef8f2!important;color:#247a53!important;font-size:12px!important;font-weight:700!important;letter-spacing:.04em!important;white-space:nowrap!important}
 #ms-stock-live-dot{width:6px!important;height:6px!important;flex:0 0 6px!important;border-radius:50%!important;background:#247a53!important}
 #ms-stock-close{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;padding:0!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:8px!important;background:#fff!important;color:#71717a!important;cursor:pointer!important;font-size:13px!important;outline:0!important;transition:background .15s,border-color .15s,color .15s!important}
 #ms-stock-close:hover{border-color:#d8c7d7!important;background:#f4eff2!important;color:#68465f!important}
 #ms-stock-body{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:12px!important;min-height:0!important;padding:14px!important;background:#f7f6f8!important}
 #ms-stock-form{flex:0 0 auto!important;margin:0!important;padding:0!important}
-#ms-stock-search-box{position:relative!important;display:flex!important;align-items:center!important;gap:0!important;padding:10px 12px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
+#ms-stock-search-box{position:relative!important;display:flex!important;align-items:center!important;gap:0!important;padding:10px 12px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:12px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
 
 
 
 
 
 #ms-stock-search-field{position:relative!important;display:flex!important;flex:1 1 auto!important;align-items:center!important;gap:8px!important;width:100%!important;min-width:0!important}
-#ms-stock-search-icon{display:grid!important;place-items:center!important;width:18px!important;height:18px!important;flex:0 0 18px!important;color:#9b949f!important;font-size:13px!important}
+#ms-stock-search-icon{display:grid!important;place-items:center!important;width:18px!important;height:18px!important;flex:0 0 18px!important;color:#5c636a!important;font-size:13px!important}
 #ms-stock-input-wrap{position:relative!important;flex:1 1 auto!important;min-width:0!important}
 #ms-stock-input{display:block!important;width:100%!important;height:36px!important;min-height:36px!important;padding:0 11px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:8px!important;outline:0!important;background:#fff!important;color:#18181b!important;font-size:12px!important;font-weight:600!important;line-height:36px!important;box-shadow:none!important;appearance:none!important;-webkit-appearance:none!important;transition:border-color .15s,box-shadow .15s!important}
 #ms-stock-input:focus{border-color:#875a7b!important;box-shadow:0 0 0 3px rgba(135,90,123,.12)!important}
 #ms-stock-input::placeholder{color:#a29ca7!important;font-weight:400!important;opacity:1!important}
-#ms-stock-search{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:36px!important;min-height:36px!important;flex:0 0 auto!important;padding:0 16px!important;margin:0!important;border:1px solid #875a7b!important;border-radius:8px!important;background:#875a7b!important;color:#fff!important;font-size:10.5px!important;font-weight:700!important;letter-spacing:.025em!important;cursor:pointer!important;outline:0!important;transition:background .15s,border-color .15s,box-shadow .15s!important}
+#ms-stock-search{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:36px!important;min-height:36px!important;flex:0 0 auto!important;padding:0 16px!important;margin:0!important;border:1px solid #875a7b!important;border-radius:8px!important;background:#875a7b!important;color:#fff!important;font-size:12px!important;font-weight:700!important;letter-spacing:.025em!important;cursor:pointer!important;outline:0!important;transition:background .15s,border-color .15s,box-shadow .15s!important}
 #ms-stock-search:hover{border-color:#68465f!important;background:#68465f!important;box-shadow:0 2px 6px rgba(104,70,95,.16)!important}
 #ms-stock-search:disabled{border-color:#b9adb9!important;background:#b9adb9!important;cursor:not-allowed!important;box-shadow:none!important}
-#ms-stock-dropdown{display:none!important;position:absolute!important;top:calc(100% + 6px)!important;left:0!important;right:0!important;max-height:280px!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:2147483647!important;border:1px solid #d9d9de!important;border-radius:10px!important;background:#fff!important;box-shadow:0 12px 28px rgba(23,19,28,.14)!important}
+#ms-stock-dropdown{display:none!important;position:absolute!important;top:calc(100% + 6px)!important;left:0!important;right:0!important;max-height:280px!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:2147483647!important;border:1px solid #d9d9de!important;border-radius:12px!important;background:#fff!important;box-shadow:0 12px 28px rgba(23,19,28,.14)!important}
 #ms-stock-dropdown.open{display:block!important}
-.ms-stock-product{display:block!important;width:100%!important;padding:10px 12px!important;margin:0!important;border:0!important;border-bottom:1px solid #efedf1!important;background:#fff!important;color:#514a56!important;cursor:pointer!important;font-size:10px!important;line-height:1.4!important;text-align:left!important;transition:background .12s!important}
+.ms-stock-product{display:block!important;width:100%!important;padding:10px 12px!important;margin:0!important;border:0!important;border-bottom:1px solid #efedf1!important;background:#fff!important;color:#514a56!important;cursor:pointer!important;font-size:12px!important;line-height:1.4!important;text-align:left!important;transition:background .12s!important}
 .ms-stock-product:last-child{border-bottom:0!important}
 .ms-stock-product:hover,.ms-stock-product.active{background:#f7f2f7!important}
 .ms-stock-product-name{display:block!important;color:#18181b!important;font-size:12px!important;font-weight:700!important}
-.ms-stock-product-hzb{display:inline-flex!important;margin-top:5px!important;padding:2px 6px!important;border-radius:5px!important;background:#f4eff2!important;color:#68465f!important;font-size:9px!important;font-weight:700!important}
-.ms-stock-product-price{display:block!important;margin-top:5px!important;color:#875a7b!important;font-size:10px!important;font-weight:700!important}
-.ms-stock-dropdown-status{display:block!important;padding:13px!important;color:#71717a!important;font-size:10.5px!important;text-align:center!important}
+.ms-stock-product-hzb{display:inline-flex!important;margin-top:5px!important;padding:2px 6px!important;border-radius:4px!important;background:#f4eff2!important;color:#68465f!important;font-size:12px!important;font-weight:700!important}
+.ms-stock-product-price{display:block!important;margin-top:5px!important;color:#875a7b!important;font-size:12px!important;font-weight:700!important}
+.ms-stock-dropdown-status{display:block!important;padding:13px!important;color:#71717a!important;font-size:12px!important;text-align:center!important}
 .ms-stock-dropdown-status.error{color:#dc2626!important;font-weight:600!important}
 #ms-stock-result{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:10px!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}
 .ms-stock-status{display:flex!important;flex:1 1 auto!important;align-items:center!important;justify-content:center!important;gap:12px!important;min-height:180px!important;padding:24px!important;border:1px dashed #d9d9de!important;border-radius:12px!important;background:#fff!important;color:#71717a!important}
 .ms-stock-status.error{border-color:#f0d7d9!important;background:#fff!important;color:#dc2626!important}
-.ms-stock-status-icon{display:grid!important;place-items:center!important;width:42px!important;height:42px!important;flex:0 0 42px!important;border:1px solid #e6dce7!important;border-radius:11px!important;background:#f4eff2!important;color:#875a7b!important;font-size:17px!important}
-.ms-stock-status.error .ms-stock-status-icon{border-color:#f0d7d9!important;background:#fee2e2!important;color:#dc2626!important}
+.ms-stock-status-icon{display:grid!important;place-items:center!important;width:42px!important;height:42px!important;flex:0 0 42px!important;border:1px solid #e6dce7!important;border-radius:12px!important;background:#f4eff2!important;color:#875a7b!important;font-size:17px!important}
+.ms-stock-status.error .ms-stock-status-icon{border-color:#f0d7d9!important;background:#fee2e2!important;color:#b42318!important}
 .ms-stock-status-copy{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important}
 .ms-stock-status-copy strong{color:#514a56!important;font-size:12px!important;font-weight:700!important}
-.ms-stock-status-copy span{color:#71717a!important;font-size:10.5px!important;font-weight:500!important;line-height:1.5!important}
-.ms-stock-result-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;min-width:0!important;padding:12px 14px!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
+.ms-stock-status-copy span{color:#71717a!important;font-size:12px!important;font-weight:500!important;line-height:1.5!important}
+.ms-stock-result-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;min-width:0!important;padding:12px 14px!important;border:1px solid #d9d9de!important;border-radius:12px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.035)!important}
 .ms-stock-product-identity{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:5px!important;min-width:0!important}
 .ms-stock-product-name{display:block!important;overflow:hidden!important;color:#18181b!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;text-overflow:ellipsis!important}
-.ms-stock-result-hzb{display:inline-flex!important;align-items:center!important;width:max-content!important;max-width:100%!important;padding:3px 7px!important;border:1px solid #e6dce7!important;border-radius:5px!important;background:#f7f2f7!important;color:#68465f!important;font-size:9px!important;font-weight:700!important;white-space:nowrap!important}
-.ms-stock-result-price{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;gap:4px!important;max-width:48%!important;padding-left:10px!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;text-align:right!important;white-space:normal!important}
-.ms-stock-result-price::before{content:"PRICE";color:#9b949f!important;font-size:8px!important;font-weight:700!important;letter-spacing:.06em!important}
-.ms-stock-price-values{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:9px!important;max-width:100%!important;color:#875a7b!important;font-size:11px!important;font-weight:700!important;line-height:1.25!important;white-space:nowrap!important}
-.ms-stock-price-divider{color:#999!important;font-weight:500!important}
+.ms-stock-result-hzb{display:inline-flex!important;align-items:center!important;width:max-content!important;max-width:100%!important;padding:3px 7px!important;border:1px solid #e6dce7!important;border-radius:4px!important;background:#f7f2f7!important;color:#68465f!important;font-size:12px!important;font-weight:700!important;white-space:nowrap!important}
+.ms-stock-result-price{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;gap:4px!important;max-width:48%!important;padding-left:10px!important;color:#875a7b!important;font-size:12px!important;font-weight:700!important;text-align:right!important;white-space:normal!important}
+.ms-stock-result-price::before{content:"PRICE";color:#5c636a!important;font-size:12px!important;font-weight:700!important;letter-spacing:.06em!important}
+.ms-stock-price-values{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:9px!important;max-width:100%!important;color:#875a7b!important;font-size:12px!important;font-weight:700!important;line-height:1.25!important;white-space:nowrap!important}
+.ms-stock-price-divider{color:#5c636a!important;font-weight:500!important}
 .ms-stock-groups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:10px!important}
-.ms-stock-group{display:flex!important;flex-direction:column!important;height:100%!important;min-width:0!important;padding:10px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:11px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.025)!important}
-.ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:0 1px 9px!important;margin:0 0 8px!important;border-bottom:1px solid #efedf1!important;color:#18181b!important;font-size:11px!important;font-weight:700!important;letter-spacing:0!important}
+.ms-stock-group{display:flex!important;flex-direction:column!important;height:100%!important;min-width:0!important;padding:10px!important;margin:0!important;border:1px solid #d9d9de!important;border-radius:12px!important;background:#fff!important;box-shadow:0 2px 5px rgba(41,36,46,.025)!important}
+.ms-stock-group-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:0 1px 9px!important;margin:0 0 8px!important;border-bottom:1px solid #efedf1!important;color:#18181b!important;font-size:12px!important;font-weight:700!important;letter-spacing:0!important}
 .ms-stock-group-name{display:inline-flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
 .ms-stock-group-name::before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#875a7b}
-.ms-stock-group-count{flex:0 0 auto!important;color:#9b949f!important;font-size:8.5px!important;font-weight:700!important;letter-spacing:.035em!important;white-space:nowrap!important}
+.ms-stock-group-count{flex:0 0 auto!important;color:#5c636a!important;font-size:12px!important;font-weight:700!important;letter-spacing:.035em!important;white-space:nowrap!important}
 .ms-stock-group-rows{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:7px!important}
-.ms-stock-row{display:flex!important;flex:1 1 0!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;min-height:54px!important;padding:8px 9px!important;margin:0!important;border:1px solid #e9e6ec!important;border-radius:9px!important;background:#fff!important;transition:border-color .12s,background .12s!important}
+.ms-stock-row{display:flex!important;flex:1 1 0!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;min-height:54px!important;padding:8px 9px!important;margin:0!important;border:1px solid #e9e6ec!important;border-radius:8px!important;background:#fff!important;transition:border-color .12s,background .12s!important}
 .ms-stock-row.combined{min-height:54px!important;background:#fcfbfd!important}
 .ms-stock-row-left{display:flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
-.ms-stock-row-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:67px!important;flex:0 0 auto!important;padding:5px 7px!important;border-radius:6px!important;color:#3f3f46!important;font-size:9px!important;font-weight:700!important;letter-spacing:.025em!important}
+.ms-stock-row-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:67px!important;flex:0 0 auto!important;padding:5px 7px!important;border-radius:8px!important;color:#3f3f46!important;font-size:12px!important;font-weight:700!important;letter-spacing:.025em!important}
 .ms-stock-row-badge.platinum{border:1px solid #e1dfe4!important;background:#f1f0f3!important;color:#44404a!important}
-.ms-stock-row-badge.gold{border:1px solid #efe2bd!important;background:#fbf6e9!important;color:#926b22!important}
+.ms-stock-row-badge.gold{border:1px solid #efe2bd!important;background:#fbf6e9!important;color:#8a5a00!important}
 .ms-stock-row-badge.silver{border:1px solid #d9e1e8!important;background:#eef3f7!important;color:#56616b!important}
-.ms-stock-row-location{display:block!important;overflow:hidden!important;min-width:0!important;color:#9b949f!important;font-size:8.5px!important;font-weight:600!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.ms-stock-row-location{display:block!important;overflow:hidden!important;min-width:0!important;color:#5c636a!important;font-size:12px!important;font-weight:600!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 .ms-stock-row-right{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;min-width:0!important;text-align:right!important}
 .ms-stock-row-qty{display:flex!important;align-items:baseline!important;justify-content:flex-end!important;gap:4px!important;color:#875a7b!important;font-size:16px!important;font-weight:800!important;line-height:1.15!important;white-space:nowrap!important}
-.ms-stock-row-qty.oos{color:#9b949f!important}
-.ms-stock-row-uom{color:#71717a!important;font-size:9px!important;font-weight:600!important}
-.ms-stock-row-oos{padding:2px 5px!important;border:1px solid #f0d7d9!important;border-radius:5px!important;background:#fee2e2!important;color:#dc2626!important;font-size:8px!important;font-weight:700!important;text-transform:uppercase!important}
-.ms-stock-row-breakdown{display:block!important;max-width:220px!important;margin-top:4px!important;color:#71717a!important;font-size:8px!important;font-weight:600!important;line-height:1.35!important;white-space:normal!important}
-#ms-stock-footer{display:flex!important;flex:0 0 28px!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;height:28px!important;padding:0 16px!important;border-top:1px solid #e8e4ea!important;background:#fff!important;color:#9b949f!important;font-size:8.5px!important;font-weight:600!important;letter-spacing:.035em!important}
+.ms-stock-row-qty.oos{color:#5c636a!important}
+.ms-stock-row-uom{color:#71717a!important;font-size:12px!important;font-weight:600!important}
+.ms-stock-row-oos{padding:2px 5px!important;border:1px solid #f0d7d9!important;border-radius:4px!important;background:#fee2e2!important;color:#b42318!important;font-size:12px!important;font-weight:700!important;text-transform:uppercase!important}
+.ms-stock-row-breakdown{display:block!important;max-width:220px!important;margin-top:4px!important;color:#71717a!important;font-size:12px!important;font-weight:600!important;line-height:1.35!important;white-space:normal!important}
+#ms-stock-footer{display:flex!important;flex:0 0 28px!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;height:28px!important;padding:0 16px!important;border-top:1px solid #e8e4ea!important;background:#fff!important;color:#5c636a!important;font-size:12px!important;font-weight:600!important;letter-spacing:.035em!important}
 #ms-stock-footer strong{color:#68465f!important;font-weight:700!important}
 #ms-stock-hzb-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important}
 #ms-stock-hzb-systray-button{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;outline:0!important}
@@ -681,7 +681,7 @@ function createUI(){
 #ms-stock-search{padding:0 11px!important}
 .ms-stock-result-title{flex-direction:column!important;gap:8px!important}
 .ms-stock-result-price{max-width:100%!important;align-items:flex-start!important;padding-left:0!important;text-align:left!important}
-.ms-stock-price-values{justify-content:flex-start!important;gap:7px!important;font-size:10px!important}
+.ms-stock-price-values{justify-content:flex-start!important;gap:7px!important;font-size:12px!important}
 .ms-stock-groups{align-items:stretch!important}
 .ms-stock-group{height:auto!important}
 .ms-stock-row{flex:0 0 auto!important;padding:7px!important}

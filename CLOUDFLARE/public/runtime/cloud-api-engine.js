@@ -117,7 +117,7 @@
             const hash = String(options.sha256 || '').trim().toLowerCase();
             const version = /^[a-f0-9]{64}$/.test(hash) ? hash : 'latest';
             const deployment = encodeURIComponent(String(context()?.assetVersion || 'latest'));
-            const response = await fetch('https://yodawy-dashboard.m-saleh-yodawy.workers.dev/api/tools/assets/' + encodeURIComponent(name) + '?v=' + version + '&d=' + deployment, { cache: 'no-store', credentials: 'omit' });
+            const response = await (context()?.fetch || fetch)('https://yodawy-dashboard.m-saleh-yodawy.workers.dev/api/tools/assets/' + encodeURIComponent(name) + '?v=' + version + '&d=' + deployment, { cache: 'no-store', credentials: 'omit' });
             if (!response.ok) throw fail('Tool asset unavailable: ' + name, response.status);
             return response.text();
         }
@@ -125,7 +125,7 @@
             const name = clean.split('/').pop();
             if (!/^[a-z0-9-]+\.js$/i.test(name)) throw fail('Invalid runtime asset path', 400);
             const version = encodeURIComponent(String(context()?.assetVersion || 'latest'));
-            const response = await fetch(RUNTIME_ASSETS + encodeURIComponent(name) + '?v=' + version, { cache: 'no-store', credentials: 'omit' });
+            const response = await (context()?.fetch || fetch)(RUNTIME_ASSETS + encodeURIComponent(name) + '?v=' + version, { cache: 'no-store', credentials: 'omit' });
             if (!response.ok) throw fail('Runtime asset unavailable: ' + name, response.status);
             return response.text();
         }
@@ -195,6 +195,7 @@
     const importPortalAccounts = async payload => { const result = await call('/api/portal-accounts/import', 'POST', payload); if (result?.success) { portalAccountsCache = null; portalAccountsRequest = null; } return result; };
     const cleanupUsers = async () => call('/api/dashboard/users/cleanup', 'POST', {});
     const getInsurancePasswords = async () => call('/api/dashboard/insurance-passwords');
+    const getInsurancePassword = async provider => call('/api/dashboard/insurance-passwords/retrieve', 'POST', { provider: String(provider || '') });
     const saveInsurancePassword = async payload => call('/api/dashboard/insurance-passwords', 'PUT', payload);
     const resetInsurancePasswordToShared = async provider => call('/api/dashboard/insurance-passwords/' + encodeURIComponent(provider), 'DELETE');
     const recordActivity = async activity => call('/api/dashboard/activity', 'POST', activity);
@@ -202,5 +203,5 @@
     const getUserPassword = async userId => call('/api/dashboard/users/' + encodeURIComponent(userId) + '/password');
     const getRepository = async () => ({ default_branch: 'cloudflare' });
     const getConfig = () => Object.freeze({ owner: 'cloudflare', repo: 'yodawy-dashboard', branch: 'cloudflare', configured: true });
-    global.YODAWY_API_ENGINE = Object.freeze({ version: 3, configure: () => true, request, get, post, put, patch, delete: remove, getFile, getFileContent, getRepository, refresh, recordActivity, cleanupUsers, getPortalAccounts, getOpenErxAccounts, runSplitGraphQL, runOpenErx, editOpenErx, getPortalAccountsForUser, deletePortalAccountsForUser, savePortalAccount, savePortalAccountsForAll, getPortalCredentials, deletePortalAccount, importPortalAccounts, getInsurancePasswords, saveInsurancePassword, resetInsurancePasswordToShared, setUserPassword, getUserPassword, clearToken: () => true, getConfig });
+    global.YODAWY_API_ENGINE = Object.freeze({ version: 3, configure: () => true, request, get, post, put, patch, delete: remove, getFile, getFileContent, getRepository, refresh, recordActivity, cleanupUsers, getPortalAccounts, getOpenErxAccounts, runSplitGraphQL, runOpenErx, editOpenErx, getPortalAccountsForUser, deletePortalAccountsForUser, savePortalAccount, savePortalAccountsForAll, getPortalCredentials, deletePortalAccount, importPortalAccounts, getInsurancePasswords, getInsurancePassword, saveInsurancePassword, resetInsurancePasswordToShared, setUserPassword, getUserPassword, clearToken: () => true, getConfig });
 })(window);

@@ -1,4 +1,5 @@
-return (async function (PAGE, STORE) {
+if (PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__) return PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__;
+const bootstrapPromise = (async function (PAGE, STORE) {
     'use strict';
     PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'STARTING', timestamp: Date.now() };
     try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
@@ -93,70 +94,9 @@ return (async function (PAGE, STORE) {
     Object.defineProperty(PAGE, 'YODAWY_SHARED_STORE', { value: sharedStore, configurable: true });
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const ENVIRONMENT = new URL(API).hostname.startsWith('yodawy-dashboard-dev.') ? 'DEVELOPMENT' : 'PRODUCTION';
-    const installDevelopmentMutationGuard = () => {
-        if (PAGE.__YD_DEV_MUTATION_GUARD__) return;
-        const safeMethods = new Set(['search', 'search_read', 'read', 'web_read', 'web_search_read', 'web_read_group', 'read_group', 'fields_get', 'name_search', 'default_get', 'check_access_rights', 'check_access_rule', 'has_group', 'get_views', 'get_view', 'load_views', 'search_count', 'search_panel_select_range', 'search_panel_select_multi_range', 'message_fetch', 'get_activity_data']);
-        const externalHosts = new Set(['portal.yodawy.com', 'chronicapi.yodawy.com', 'aws.yodawy.com']);
-        const blockReason = (url, method, body) => {
-            let target;
-            try { target = new URL(url, PAGE.location.href); } catch { return ''; }
-            const verb = String(method || 'GET').toUpperCase();
-            if (['GET', 'HEAD', 'OPTIONS'].includes(verb)) return '';
-            if (externalHosts.has(target.hostname)) return 'DEV_EXTERNAL_MUTATION_BLOCKED';
-            if (target.origin !== PAGE.location.origin) return '';
-            if (/\/web\/dataset\/call_button(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_ACTION_BLOCKED';
-            if (/\/web\/binary\/(?:upload_attachment|saveas_ajax)(?:\/|$)/.test(target.pathname)) return 'DEV_ODOO_UPLOAD_BLOCKED';
-            if (/\/web\/dataset\/call_kw(?:\/|$)/.test(target.pathname)) {
-                let payload = body;
-                if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch { payload = null; } }
-                const routeMethod = target.pathname.match(/\/call_kw\/[^/]+\/([^/]+)$/)?.[1] || '';
-                const rpcMethod = String(payload?.params?.method || routeMethod).toLowerCase();
-                if (!safeMethods.has(rpcMethod)) return 'DEV_ODOO_MUTATION_BLOCKED';
-            }
-            return '';
-        };
-        const blockedBody = reason => JSON.stringify({ error: { code: 403, message: reason, data: { message: 'Development safety mode blocked a live Odoo or Portal mutation.' } } });
-        const originalFetch = PAGE.fetch.bind(PAGE);
-        PAGE.fetch = async (input, init = {}) => {
-            const url = typeof input === 'string' ? input : input?.url || String(input);
-            const method = init.method || input?.method || 'GET';
-            let body = init.body;
-            if (body === undefined && typeof input?.clone === 'function') {
-                try { body = await input.clone().text(); } catch {}
-            }
-            const reason = blockReason(url, method, body);
-            if (reason) return new PAGE.Response(blockedBody(reason), { status: 403, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
-            return originalFetch(input, init);
-        };
-        const xhr = PAGE.XMLHttpRequest?.prototype;
-        if (!xhr || typeof xhr.open !== 'function' || typeof xhr.send !== 'function') throw new Error('DEV_MUTATION_GUARD_XHR_UNAVAILABLE');
-        if (!xhr.__ydDevGuardInstalled) {
-            const originalOpen = xhr.open;
-            const originalSend = xhr.send;
-            xhr.open = function (method, url) {
-                this.__ydDevRequest = { method, url };
-                return originalOpen.apply(this, arguments);
-            };
-            xhr.send = function (body) {
-                const request = this.__ydDevRequest;
-                const reason = request ? blockReason(request.url, request.method, body) : '';
-                if (!reason) return originalSend.apply(this, arguments);
-                const responseText = blockedBody(reason);
-                const setValue = (key, value) => { try { Object.defineProperty(this, key, { configurable: true, get: () => value }); } catch {} };
-                setValue('readyState', 4);
-                setValue('status', 403);
-                setValue('statusText', 'Forbidden');
-                setValue('responseText', responseText);
-                setValue('response', responseText);
-                PAGE.queueMicrotask(() => {
-                    try { this.dispatchEvent(new PAGE.Event('readystatechange')); } catch {}
-                    try { this.dispatchEvent(new PAGE.Event('error')); } catch {}
-                    try { this.dispatchEvent(new PAGE.Event('loadend')); } catch {}
-                });
-                return undefined;
-            };
-            Object.defineProperty(xhr, '__ydDevGuardInstalled', { value: true });
-        }
+    PAGE.__YD_CLOUD_ENVIRONMENT__ = ENVIRONMENT;
+    const installDevelopmentStorageIsolation = () => {
+        if (PAGE.__YD_DEV_STORAGE_ISOLATION__) return;
         const isolateStorage = (name, prefix) => {
             const storage = PAGE[name];
             if (!storage) throw new Error('DEV_STORAGE_UNAVAILABLE_' + name);
@@ -192,11 +132,139 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         };
         isolateStorage('localStorage', '__YD_DEV__:local:');
         isolateStorage('sessionStorage', '__YD_DEV__:session:');
-        PAGE.__YD_DEV_MUTATION_GUARD__ = true;
+        PAGE.__YD_DEV_STORAGE_ISOLATION__ = true;
     };
-    if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentMutationGuard();
+    if (ENVIRONMENT === 'DEVELOPMENT') installDevelopmentStorageIsolation();
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261201-page-context-fetch-v33';
+    const ASSET_VERSION = '20261212-role-engine-fix-v1';
+
+    const DEV_WORKER_ORIGIN = new URL(API).origin;
+    const DEV_WORKER_PATH_ALLOWED = target => target.origin === DEV_WORKER_ORIGIN && (target.pathname.startsWith('/api/') || target.pathname.startsWith('/runtime/') || target.pathname === '/system-messages.json');
+    const DEV_WORKER_REQUEST_HEADERS = new Set(['accept', 'authorization', 'content-type']);
+    const DEV_WORKER_BODY_LIMIT = 1048576;
+    const DEV_WORKER_RESPONSE_LIMIT = 4194304;
+    const DEV_PROVIDER_SESSION_VALID = value => /^[a-z0-9-]{8,60}$/i.test(String(value || ''));
+    const delay = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
+    const randomId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+
+    const normalizeRequestHeaders = source => {
+        const result = {};
+        if (source instanceof PAGE.Headers) {
+            source.forEach((value, key) => {
+                if (DEV_WORKER_REQUEST_HEADERS.has(key.toLowerCase())) result[key] = value;
+            });
+        } else if (Array.isArray(source)) {
+            for (const [key, value] of source) {
+                if (DEV_WORKER_REQUEST_HEADERS.has(String(key).toLowerCase())) result[key] = String(value);
+            }
+        } else if (source && typeof source === 'object') {
+            for (const [key, value] of Object.entries(source)) {
+                if (DEV_WORKER_REQUEST_HEADERS.has(key.toLowerCase())) result[key] = String(value);
+            }
+        }
+        return result;
+    };
+
+    const getProviderSessionId = () => {
+        let value = '';
+        try { value = new URLSearchParams(PAGE.location.search).get('yd_session') || ''; } catch {}
+        if (!DEV_PROVIDER_SESSION_VALID(value)) {
+            try { value = PAGE.sessionStorage.getItem('yd_provider_approval_session_v3') || ''; } catch {}
+        } else {
+            try { PAGE.sessionStorage.setItem('yd_provider_approval_session_v3', value); } catch {}
+        }
+        return DEV_PROVIDER_SESSION_VALID(value) ? value : '';
+    };
+
+    const installProviderSessionPropagation = () => {
+        const sessionId = getProviderSessionId();
+        if (!sessionId) return false;
+        const decorate = element => {
+            if (!element || element.nodeType !== 1) return;
+            const attribute = element.matches('a[href],area[href]') ? 'href' : element.matches('form') ? 'action' : element.matches('button[formaction],input[formaction]') ? 'formaction' : '';
+            if (!attribute) return;
+            const value = element.getAttribute(attribute) || (attribute === 'action' ? PAGE.location.href : '');
+            if (!value || /^\s*(?:#|javascript:|mailto:|tel:)/i.test(value)) return;
+            try {
+                const target = new PAGE.URL(value, PAGE.location.href);
+                if (target.origin !== PAGE.location.origin) return;
+                target.searchParams.set('yd_session', sessionId);
+                element.setAttribute(attribute, target.href);
+            } catch {}
+        };
+        const decorateTree = root => {
+            decorate(root);
+            root.querySelectorAll?.('a[href],area[href],form,button[formaction],input[formaction]').forEach(decorate);
+        };
+        const decorateEvent = event => {
+            const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+            decorate(target?.closest?.('a[href],area[href],button[formaction],input[formaction]'));
+            if (event.type === 'submit') {
+                decorate(event.target);
+                decorate(event.submitter);
+            }
+        };
+        decorateTree(PAGE.document);
+        PAGE.document.addEventListener('click', decorateEvent, true);
+        PAGE.document.addEventListener('auxclick', decorateEvent, true);
+        PAGE.document.addEventListener('submit', decorateEvent, true);
+        const observer = new PAGE.MutationObserver(records => {
+            for (const record of records) for (const node of record.addedNodes) decorateTree(node);
+        });
+        observer.observe(PAGE.document.documentElement, { childList: true, subtree: true });
+        return true;
+    };
+
+    if (ENVIRONMENT === 'DEVELOPMENT' && PAGE.location.hostname.toLowerCase() === 'nicedeer.net') installProviderSessionPropagation();
+
+    const workerFetch = async (input, init = {}) => {
+        const url = typeof input === 'string' ? input : input?.url || String(input);
+        const target = new URL(url, API);
+        if (!DEV_WORKER_PATH_ALLOWED(target)) throw new Error('WORKER_NETWORK_ORIGIN_BLOCKED');
+        if (ENVIRONMENT !== 'DEVELOPMENT') return PAGE.fetch(input, init);
+        if (typeof GM_xmlhttpRequest !== 'function') {
+            if (PAGE.location.hostname.toLowerCase() === 'nicedeer.net') throw new Error('DEV_GM_NETWORK_UNAVAILABLE: refresh the Yodawy Development Loader and allow its Worker connection.');
+            return PAGE.fetch(input, init);
+        }
+        const method = String(init.method || input?.method || 'GET').toUpperCase();
+        const body = init.body;
+        if (typeof body === 'string' && body.length > DEV_WORKER_BODY_LIMIT) throw new Error('DEV_WORKER_REQUEST_TOO_LARGE');
+        const requestHeaders = normalizeRequestHeaders(init.headers);
+        const raw = await new Promise((resolve, reject) => {
+            try {
+                GM_xmlhttpRequest({
+                    method,
+                    url: target.href,
+                    headers: requestHeaders,
+                    data: body,
+                    responseType: 'arraybuffer',
+                    anonymous: true,
+                    nocache: true,
+                    timeout: 30000,
+                    onload: resolve,
+                    onerror: () => reject(new Error('DEV_GM_NETWORK_ERROR: ' + target.pathname)),
+                    ontimeout: () => reject(new Error('DEV_GM_NETWORK_TIMEOUT: ' + target.pathname)),
+                    onabort: () => reject(new Error('DEV_GM_NETWORK_ABORTED: ' + target.pathname))
+                });
+            } catch (error) {
+                reject(error);
+            }
+        });
+        const status = Number(raw.status);
+        if (!status) throw new Error('DEV_GM_NETWORK_EMPTY_RESPONSE: ' + target.pathname);
+        const responseBody = raw.response ?? raw.responseText ?? '';
+        if (Number(responseBody?.byteLength || 0) > DEV_WORKER_RESPONSE_LIMIT) throw new Error('DEV_GM_RESPONSE_TOO_LARGE: ' + target.pathname);
+        const headers = new PAGE.Headers();
+        for (const line of String(raw.responseHeaders || '').split(/\r?\n/)) {
+            const index = line.indexOf(':');
+            if (index <= 0) continue;
+            const name = line.slice(0, index).trim();
+            if (!name || /^(?:set-cookie|set-cookie2|content-length|content-encoding|transfer-encoding|connection)$/i.test(name)) continue;
+            try { headers.append(name, line.slice(index + 1).trim()); } catch {}
+        }
+        const response = [204, 205, 304].includes(status) ? null : responseBody;
+        return new PAGE.Response(response, { status, statusText: raw.statusText || '', headers });
+    };
     const installToolBoxSizing = () => {
         const id = 'yd-tools-box-sizing';
         if (PAGE.document.getElementById(id)) return;
@@ -207,7 +275,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         (PAGE.document.head || PAGE.document.documentElement).appendChild(style);
     };
     installToolBoxSizing();
-    const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
+    const messages = await workerFetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
     const showError = failure => {
         if (PAGE.document.getElementById('yd-cloud-error')) return;
         const detail = String(failure?.message || failure || '').trim();
@@ -216,9 +284,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         const root = PAGE.document.createElement('div');
         root.id = 'yd-cloud-error';
         root.setAttribute('data-yd-screenshot-exclude', 'true');
-        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:rgba(33,37,41,.56);font:13px/1.5 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif';
         const card = PAGE.document.createElement('section');
-        card.style.cssText = 'width:min(420px,calc(100% - 32px));padding:26px;border-radius:14px;background:#fff;color:#302833;border-top:5px solid #875A7B;box-shadow:0 18px 60px #0005';
+        card.setAttribute('role', 'alertdialog');
+        card.style.cssText = 'width:min(440px,100%);box-sizing:border-box;padding:24px;border-radius:16px;background:#fff;color:#212529;border-top:4px solid #b42318;box-shadow:0 12px 40px rgba(33,37,41,.22)';
         const title = PAGE.document.createElement('h3');
         title.textContent = item.title || 'SYSTEM ERROR';
         const message = PAGE.document.createElement('p');
@@ -226,7 +295,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         message.textContent = (item.message || 'AN UNEXPECTED ERROR OCCURRED.') + (detail && detail !== code && detail !== item.message ? '\n\nDETAIL: ' + detail : '') + '\nERROR CODE: ' + code;
         const button = PAGE.document.createElement('button');
         button.textContent = 'CLOSE';
-        button.style.cssText = 'padding:10px 22px;border:0;border-radius:7px;background:#875A7B;color:#fff;cursor:pointer';
+        button.style.cssText = 'height:36px;padding:0 16px;border:1px solid #8c959f;border-radius:8px;background:#fff;color:#017e84;font:inherit;font-weight:700;cursor:pointer';
         button.onclick = () => root.remove();
         card.append(title, message, button);
         root.append(card);
@@ -235,7 +304,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const request = async (path, options = {}) => {
         let response;
         try {
-            response = await PAGE.fetch(API + path, {
+            response = await workerFetch(API + path, {
                 method: options.method || 'GET',
                 headers: { 'content-type': 'application/json', ...(options.token ? { authorization: 'Bearer ' + options.token } : {}) },
                 body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -258,50 +327,140 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         }
         return data;
     };
-    const loadStyle = path => new Promise(resolve => {
+    const loadStyle = async path => {
         const id = 'yd-fa-icons-style';
         const href = runtime + path + '?v=' + ASSET_VERSION;
-        const existing = PAGE.document.getElementById(id);
-        if (existing?.href === href && existing.sheet) return resolve(true);
-        const link = existing || PAGE.document.createElement('link');
-        link.id = id;
-        link.rel = 'stylesheet';
-        link.crossOrigin = 'anonymous';
-        link.href = href;
-        link.onload = () => resolve(true);
-        link.onerror = () => resolve(false);
-        if (!existing) (PAGE.document.head || PAGE.document.documentElement).append(link);
-    });
-    const loadScript = path => new Promise((resolve, reject) => {
+        try {
+            const existing = PAGE.document.getElementById(id);
+            if (existing?.dataset.workerHref === href && existing.sheet) return true;
+            const response = await workerFetch(href, { cache: 'no-store', credentials: 'omit' });
+            if (!response.ok) return false;
+            const style = existing?.tagName === 'STYLE' ? existing : PAGE.document.createElement('style');
+            style.id = id;
+            style.dataset.workerHref = href;
+            style.textContent = (await response.text()).replace(/@font-face\{[^}]*\}/g, '');
+            if (!style.isConnected) (PAGE.document.head || PAGE.document.documentElement).append(style);
+            return Boolean(style.sheet);
+        } catch {
+            return false;
+        }
+    };
+    const loadScript = async path => {
+        const response = await workerFetch(runtime + path + '?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
+        if (!response.ok) {
+            const error = new Error('RUNTIME_ASSET_UNAVAILABLE: ' + path + ' (HTTP ' + response.status + ')');
+            error.code = 'RUNTIME_ASSET_UNAVAILABLE';
+            throw error;
+        }
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        const source = await response.text();
+        if (!/(?:java|ecma)script/i.test(contentType) || !source.trim() || /^\s*(?:<!doctype\s+html|<html\b)/i.test(source)) {
+            const error = new Error('RUNTIME_ASSET_INVALID: ' + path + ' (Content-Type: ' + (contentType || 'missing') + ')');
+            error.code = 'RUNTIME_ASSET_INVALID';
+            throw error;
+        }
         const script = PAGE.document.createElement('script');
-        script.src = runtime + path + '?v=' + ASSET_VERSION;
-        script.async = false;
-        script.onload = () => { script.remove(); resolve(true); };
-        script.onerror = () => { script.remove(); reject(new Error('RUNTIME_ASSET_FAILED: ' + path)); };
-        (PAGE.document.head || PAGE.document.documentElement).append(script);
-    });
+        script.textContent = source;
+        try {
+            (PAGE.document.head || PAGE.document.documentElement).append(script);
+        } finally {
+            script.remove();
+        }
+        return true;
+    };
     let accessToken = '';
     let user = null;
     let context = null;
-    const save = async token => token ? STORE.set('yd-cloud-refresh-v1', token) : STORE.remove('yd-cloud-refresh-v1');
+    const AUTH_REFRESH_KEY = 'yd-cloud-refresh-v1';
+    const AUTH_SESSION_KEY = 'yd-cloud-session-v1';
+    const AUTH_REFRESH_LOCK_KEY = 'yd-cloud-refresh-lock-v1';
+    const AUTH_ACCESS_SKEW = 15000;
+    const AUTH_REFRESH_LOCK_TTL = 30000;
+    const AUTH_REFRESH_LOCK_TIMEOUT = 45000;
+    const authTabId = randomId();
+    const save = async token => {
+        if (token) await STORE.set(AUTH_REFRESH_KEY, token);
+        else {
+            await STORE.remove(AUTH_REFRESH_KEY);
+            await STORE.remove(AUTH_SESSION_KEY);
+        }
+    };
     const apply = async data => {
-        accessToken = data.accessToken;
-        user = Object.freeze(data.user);
+        if (!data?.accessToken || !data?.refreshToken || !data?.user?.id) throw new Error('Invalid cloud authentication response');
+        accessToken = String(data.accessToken);
+        user = Object.freeze({ ...data.user });
+        const expiresIn = Math.max(60, Number(data.expiresIn) || 900);
         await save(data.refreshToken);
+        await STORE.set(AUTH_SESSION_KEY, {
+            accessToken,
+            refreshToken: data.refreshToken,
+            user: { ...user },
+            expiresAt: Date.now() + expiresIn * 1000 - AUTH_ACCESS_SKEW
+        });
+    };
+    const adoptSharedSession = async differentOnly => {
+        const state = await STORE.get(AUTH_SESSION_KEY, null);
+        const refreshToken = String(await STORE.get(AUTH_REFRESH_KEY) || '');
+        if (!state?.accessToken || !state?.user?.id || !state.refreshToken || state.refreshToken !== refreshToken || Number(state.expiresAt) <= Date.now() + AUTH_ACCESS_SKEW) return false;
+        if (differentOnly && state.accessToken === accessToken) return false;
+        accessToken = String(state.accessToken);
+        user = Object.freeze({ ...state.user });
+        return true;
+    };
+    const acquireRefreshLock = async () => {
+        const deadline = Date.now() + AUTH_REFRESH_LOCK_TIMEOUT;
+        while (Date.now() < deadline) {
+            const active = await STORE.get(AUTH_REFRESH_LOCK_KEY, null);
+            if (active && Number(active.expiresAt) > Date.now()) {
+                await delay(150);
+                continue;
+            }
+            await STORE.set(AUTH_REFRESH_LOCK_KEY, { owner: authTabId, expiresAt: Date.now() + AUTH_REFRESH_LOCK_TTL });
+            await delay(300);
+            const confirmed = await STORE.get(AUTH_REFRESH_LOCK_KEY, null);
+            if (confirmed?.owner === authTabId) return authTabId;
+        }
+        throw new Error('AUTH_REFRESH_LOCK_TIMEOUT');
+    };
+    const releaseRefreshLock = async owner => {
+        try {
+            const active = await STORE.get(AUTH_REFRESH_LOCK_KEY, null);
+            if (active?.owner === owner) await STORE.remove(AUTH_REFRESH_LOCK_KEY);
+        } catch {}
     };
     let refreshTask = null;
-    const refresh = async () => {
+    const refresh = async (force = false) => {
         if (refreshTask) return refreshTask;
         refreshTask = (async () => {
-            const token = await STORE.get('yd-cloud-refresh-v1');
-            if (!token) return false;
+            if (await adoptSharedSession(force)) return true;
+            const owner = await acquireRefreshLock();
             try {
-                await apply(await request('/api/auth/refresh', { method: 'POST', body: { refreshToken: token } }));
-                return true;
-            } catch (error) {
-                await save('');
-                if (error.status === 401) return false;
-                throw error;
+                if (await adoptSharedSession(force)) return true;
+                const token = String(await STORE.get(AUTH_REFRESH_KEY) || '');
+                if (!token) return false;
+                try {
+                    await apply(await request('/api/auth/refresh', { method: 'POST', body: { refreshToken: token } }));
+                    return true;
+                } catch (error) {
+                    if (error.status !== 401) throw error;
+                    const latest = String(await STORE.get(AUTH_REFRESH_KEY) || '');
+                    if (latest && latest !== token) {
+                        if (await adoptSharedSession(true)) return true;
+                        try {
+                            await apply(await request('/api/auth/refresh', { method: 'POST', body: { refreshToken: latest } }));
+                            return true;
+                        } catch (retryError) {
+                            if (retryError.status !== 401) throw retryError;
+                            if (await adoptSharedSession(true)) return true;
+                            if (String(await STORE.get(AUTH_REFRESH_KEY) || '') === latest) await save('');
+                            return false;
+                        }
+                    }
+                    if (latest === token) await save('');
+                    return false;
+                }
+            } finally {
+                await releaseRefreshLock(owner);
             }
         })();
         try { return await refreshTask; }
@@ -311,33 +470,61 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         try {
             return await request(path, { ...options, token: accessToken });
         } catch (error) {
-            if (error.status !== 401 || !await refresh()) throw error;
+            if (error.status !== 401 || !await refresh(true)) throw error;
             return request(path, { ...options, token: accessToken });
         }
     };
     const mountLogin = () => new Promise(resolve => {
         const root = PAGE.document.createElement('div');
-        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        root.id = 'yd-cloud-login';
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:rgba(33,37,41,.56);font:13px/1.5 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif;color:#212529';
+        const style = PAGE.document.createElement('style');
+        style.textContent = '#yd-cloud-login form{width:min(400px,100%);box-sizing:border-box;padding:32px;border-radius:16px;background:#fff;display:grid;gap:16px;box-shadow:0 12px 40px rgba(33,37,41,.22);border-top:4px solid #875A7B}' +
+            '#yd-cloud-login h2{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:#212529}' +
+            '#yd-cloud-login .yd-login-sub{margin:-12px 0 0;font-size:13px;color:#5c636a}' +
+            '#yd-cloud-login label{display:grid;gap:4px;font-size:12px;font-weight:600;color:#495057}' +
+            '#yd-cloud-login input{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid #8c959f;border-radius:8px;background:#fff;color:#212529;font:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}' +
+            '#yd-cloud-login input:hover{border-color:#495057}' +
+            '#yd-cloud-login input:focus{border-color:#017e84;box-shadow:0 0 0 3px rgba(1,126,132,.32)}' +
+            '#yd-cloud-login input::placeholder{color:#5c636a;opacity:1}' +
+            '#yd-cloud-login button{height:40px;margin-top:4px;border:0;border-radius:8px;background:#017e84;color:#fff;font:inherit;font-size:14px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:background-color .15s,box-shadow .15s}' +
+            '#yd-cloud-login button:hover:not(:disabled){background:#01666b;box-shadow:0 1px 3px rgba(33,37,41,.2)}' +
+            '#yd-cloud-login button:active:not(:disabled){background:#015a5e}' +
+            '#yd-cloud-login button:focus-visible{outline:2px solid #017e84;outline-offset:2px}' +
+            '#yd-cloud-login button:disabled{opacity:.6;cursor:progress}' +
+            '#yd-cloud-login .yd-login-error{margin:0;min-height:20px;font-size:13px;color:#b42318}' +
+            '#yd-cloud-login .yd-login-error:not(:empty){padding:8px 12px;border-radius:8px;background:#fdecea}';
         const form = PAGE.document.createElement('form');
-        form.style.cssText = 'width:min(380px,calc(100% - 32px));padding:28px;border-radius:16px;background:#fff;color:#302833;display:grid;gap:14px;box-shadow:0 18px 60px #0005';
+        form.setAttribute('aria-labelledby', 'yd-cloud-login-title');
         const heading = PAGE.document.createElement('h2');
+        heading.id = 'yd-cloud-login-title';
         heading.textContent = 'YODAWY Dashboard';
+        const subtitle = PAGE.document.createElement('p');
+        subtitle.className = 'yd-login-sub';
+        subtitle.textContent = 'Sign in to your workspace';
         const username = PAGE.document.createElement('input');
         username.placeholder = 'User ID';
         username.autocomplete = 'username';
         username.required = true;
+        username.spellcheck = false;
         const password = PAGE.document.createElement('input');
         password.placeholder = 'Password';
         password.type = 'password';
         password.autocomplete = 'current-password';
         password.required = true;
+        const field = (text, input) => {
+            const label = PAGE.document.createElement('label');
+            label.append(text, input);
+            return label;
+        };
         const button = PAGE.document.createElement('button');
+        button.type = 'submit';
         button.textContent = 'SIGN IN';
-        button.style.cssText = 'padding:12px;border:0;border-radius:7px;background:#875A7B;color:#fff;font-weight:700;cursor:pointer';
         const error = PAGE.document.createElement('p');
-        error.style.cssText = 'margin:0;color:#a22;min-height:18px';
-        form.append(heading, username, password, button, error);
-        root.append(form);
+        error.className = 'yd-login-error';
+        error.setAttribute('role', 'alert');
+        form.append(heading, subtitle, field('User ID', username), field('Password', password), button, error);
+        root.append(style, form);
         PAGE.document.body.append(root);
         form.onsubmit = async event => {
             event.preventDefault();
@@ -363,6 +550,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             data,
             assetVersion: ASSET_VERSION,
             request: authorizedRequest,
+            fetch: workerFetch,
             logout: async () => {
                 try { await request('/api/auth/logout', { method: 'POST', token: accessToken }); }
                 finally { accessToken = ''; user = null; await save(''); PAGE.location.reload(); }
@@ -381,6 +569,13 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             error.code = 'FONT_AWESOME_STYLESHEET_UNAVAILABLE';
             throw error;
         }
+        const themeResponse = await workerFetch(runtime + 'material-theme.css?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
+        if (!themeResponse.ok) throw new Error('MATERIAL_THEME_UNAVAILABLE: HTTP ' + themeResponse.status);
+        const themeStyle = PAGE.document.getElementById('yd-material-theme-style') || PAGE.document.createElement('style');
+        themeStyle.id = 'yd-material-theme-style';
+        themeStyle.textContent = await themeResponse.text();
+        if (!themeStyle.isConnected) (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
+        if (!themeStyle.sheet) throw new Error('MATERIAL_THEME_STYLESHEET_NOT_APPLIED');
         const fontAssets = [
             { path: 'webfonts/6.7.2/fa-solid-900.woff2', family: 'YD Font Awesome 6 Free', weight: '900' },
             { path: 'webfonts/6.7.2/fa-regular-400.woff2', family: 'YD Font Awesome 6 Free', weight: '400' },
@@ -388,7 +583,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         ];
         await Promise.all(fontAssets.map(async asset => {
             try {
-                const response = await PAGE.fetch(runtime + asset.path + '?v=' + ASSET_VERSION, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
+                const response = await workerFetch(runtime + asset.path + '?v=' + ASSET_VERSION, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.arrayBuffer();
                 const signature = new Uint8Array(data).slice(0, 4).reduce((value, byte) => value + byte.toString(16).padStart(2, '0'), '');
@@ -452,11 +647,27 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             YODAWY.announcements.load()
         ]);
         const roleAsset = user.role === 'SUPER_ADMIN' ? 'super-admin-engine.js' : user.role === 'ADMIN' ? 'admin-engine.js' : 'user-engine.js';
+        const roleEngineKey = user.role === 'SUPER_ADMIN' ? 'YODAWY_SUPER_ADMIN_ENGINE' : user.role === 'ADMIN' ? 'YODAWY_ADMIN_ENGINE' : 'YODAWY_USER_ENGINE';
         await loadScript(roleAsset);
-        const engine = user.role === 'SUPER_ADMIN' ? PAGE.YODAWY_SUPER_ADMIN_ENGINE : user.role === 'ADMIN' ? PAGE.YODAWY_ADMIN_ENGINE : PAGE.YODAWY_USER_ENGINE;
-        if (!engine || typeof YODAWY.init !== 'function') throw new Error('ROLE_ENGINE_UNAVAILABLE');
-        await YODAWY.init();
+        const engine = PAGE[roleEngineKey];
+        if (!engine || typeof engine.initialize !== 'function') {
+            const error = new Error('The role engine asset did not register: ' + roleAsset + ' (' + user.role + ')');
+            error.code = 'ROLE_ENGINE_NOT_REGISTERED';
+            throw error;
+        }
+        if (typeof YODAWY.init !== 'function') {
+            const error = new Error('The role engine did not expose YODAWY.init(): ' + roleAsset);
+            error.code = 'ROLE_ENGINE_INIT_MISSING';
+            throw error;
+        }
+        const roleInitialized = await YODAWY.init();
+        if (roleInitialized !== true) {
+            const error = new Error('The role engine returned an invalid initialization result: ' + roleAsset);
+            error.code = 'ROLE_ENGINE_INIT_FAILED';
+            throw error;
+        }
         await YODAWY.tools.sync();
+        (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
         await loadScript('live-update-engine.js');
         await PAGE.YODAWY_LIVE_UPDATE_ENGINE?.start?.();
         const toolSyncFailures = YODAWY.tools.getSyncFailures?.() || [];
@@ -468,7 +679,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         showError(error);
         throw error;
     }
-})(PAGE, STORE).catch(error => {
+})(PAGE, STORE);
+Object.defineProperty(PAGE, '__YD_CLOUD_BOOTSTRAP_PROMISE__', { value: bootstrapPromise, configurable: true });
+return bootstrapPromise.catch(error => {
+    if (PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__ === bootstrapPromise) delete PAGE.__YD_CLOUD_BOOTSTRAP_PROMISE__;
     const message = String(error?.message || error || 'Unknown bootstrap error');
     try {
         PAGE.__YD_CLOUD_BOOTSTRAP_STATUS__ = { state: 'FAILED', timestamp: Date.now(), message };

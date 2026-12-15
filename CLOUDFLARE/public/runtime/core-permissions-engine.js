@@ -88,7 +88,7 @@
         const { AUTH } = getDependencies();
 
         if (
-            (toolId === 'TOOL-019' || toolId === 'TOOL-025') ||
+            toolId === 'TOOL-019' ||
             (
                 AUTH.getRole() === 'SUPER_ADMIN' &&
                 String(AUTH.getUserId()).trim().toUpperCase() === userId.trim().toUpperCase()
@@ -126,7 +126,7 @@
         const { AUTH } = getDependencies();
 
         if (
-            (toolId === 'TOOL-019' || toolId === 'TOOL-025') ||
+            toolId === 'TOOL-019' ||
             (
                 AUTH.getRole() === 'SUPER_ADMIN' &&
                 String(AUTH.getUserId()).trim().toUpperCase() === userId.trim().toUpperCase()
@@ -150,7 +150,7 @@
         if (!AUTH.isAuthenticated()) return false;
 
         if (
-            (toolId === 'TOOL-019' || toolId === 'TOOL-025') ||
+            toolId === 'TOOL-019' ||
             (
                 AUTH.getRole() === 'SUPER_ADMIN' &&
                 String(AUTH.getUserId()).trim().toUpperCase() === userId.trim().toUpperCase()

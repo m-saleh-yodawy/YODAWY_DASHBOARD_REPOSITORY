@@ -25,17 +25,25 @@ if (parsedWorkerUrl.protocol !== "https:" || !parsedWorkerUrl.hostname.startsWit
 
 const validation = spawnSync(process.execPath, [path.join(cloudflareRoot, "scripts", "validate-development.mjs")], { encoding: "utf8" });
 if (validation.status !== 0) throw new Error((validation.stderr || validation.stdout || "Development validation failed").trim());
+const bootstrapTests = spawnSync(process.execPath, [path.join(cloudflareRoot, "scripts", "test-role-engine-bootstrap.mjs")], { encoding: "utf8" });
+if (bootstrapTests.status !== 0) throw new Error((bootstrapTests.stderr || bootstrapTests.stdout || "Role engine bootstrap tests failed").trim());
 
 await fs.rm(buildRoot, { recursive: true, force: true });
 await fs.mkdir(publicRoot, { recursive: true });
 await fs.cp(path.join(cloudflareRoot, "public"), publicRoot, { recursive: true });
-const developmentProjectPath = path.join(repoRoot, "DEVELOPMENT", "PROJECTS", "yodawy-multi-provider-approval.user.js");
-await fs.copyFile(developmentProjectPath, path.join(publicRoot, "yodawy-multi-provider-approval.user.js"));
 const devSiteAccessPath = path.join(publicRoot, "site-access.json");
 const devSiteAccess = JSON.parse(await fs.readFile(devSiteAccessPath, "utf8"));
-const expectedHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
-const actualHosts = (devSiteAccess.sites || []).map(site => site.host).sort();
-if (devSiteAccess.enabled !== true || JSON.stringify(actualHosts) !== JSON.stringify([...expectedHosts].sort()) || devSiteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) throw new Error("DEV site access must contain only enabled Odoo and Portal hosts.");
+const expectedCoreHosts = ["odoo.yodawy.com", "portal.yodawy.com"];
+const actualCoreHosts = (devSiteAccess.sites || []).map(site => site.host).sort();
+if (devSiteAccess.enabled !== true || JSON.stringify(actualCoreHosts) !== JSON.stringify(expectedCoreHosts) || devSiteAccess.sites.some(site => site.enabled !== true || JSON.stringify(site.protocols) !== JSON.stringify(["https:"]) || JSON.stringify(site.paths) !== JSON.stringify(["/*"]))) throw new Error("Canonical site access must retain only the two Production hosts.");
+const developmentSites = [
+  { host: "mini-screens.yodawy.com", paths: ["/approval-task-view/*"] },
+  { host: "nicedeer.net", paths: ["/*"] },
+  { host: "pulse-egp.nextcarehealth.com", paths: ["/*"] },
+  { host: "192.168.192.232", paths: ["/QCC/QCC.php*", "/QCC/WebRTCPhone/*"] }
+];
+devSiteAccess.sites = [...devSiteAccess.sites, ...developmentSites.map(site => ({ host: site.host, enabled: true, protocols: ["https:"], paths: [...site.paths] }))];
+await fs.writeFile(devSiteAccessPath, JSON.stringify(devSiteAccess, null, 2) + "\\n");
 
 const toolsRoot = path.join(repoRoot, "TOOLS");
 const legacyRoot = path.join(repoRoot, "LEGACY");
@@ -83,6 +91,29 @@ for (const file of toolFiles) {
   activeTools.push(tool);
 }
 
+
+const approvalToolFile = "multi-provider-approval.js";
+const approvalToolSource = await fs.readFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", approvalToolFile), "utf8");
+const approvalToolMatches = approvalToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+const expectedApprovalMatches = ["https://mini-screens.yodawy.com/approval-task-view/*", "https://nicedeer.net/*", "https://pulse-egp.nextcarehealth.com/*"];
+if (approvalToolMatches.length !== expectedApprovalMatches.length || JSON.stringify(approvalToolMatches) !== JSON.stringify(expectedApprovalMatches) || !approvalToolSource.includes("const TOOL_ID = 'TOOL-023'") || !approvalToolSource.includes("PAGE.YODAWY_SHARED_STORE")) throw new Error("Development Multi Provider Approval tool metadata or runtime bridge is invalid.");
+if (manifest.tools.some(tool => tool.id === "TOOL-023" || tool.file === approvalToolFile)) throw new Error("Development Multi Provider Approval identity already exists in the canonical manifest.");
+const approvalTool = { id: "TOOL-023", file: approvalToolFile, name: "Multi Provider Approval", description: "Run payer-specific approval workflows from Mini Screens, NiceDeer and NextCare PULSE.", enabled: true, sha256: crypto.createHash("sha256").update(approvalToolSource, "utf8").digest("hex"), matches: approvalToolMatches, icon: "fa-solid fa-id-card", category: "APPROVAL TOOLS" };
+manifest.tools.push(approvalTool);
+activeTools.push(approvalTool);
+await fs.copyFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", approvalToolFile), path.join(assetsRoot, approvalToolFile));
+
+const receiptToolFile = "multi-provider-receipt-bridge.js";
+const receiptToolSource = await fs.readFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", receiptToolFile), "utf8");
+const receiptToolMatches = receiptToolSource.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("// @match ")).map(line => line.slice(10).trim());
+const expectedReceiptMatches = ["https://nicedeer.net/Apps/NewPharmacy/Claim/*", "https://mini-screens.yodawy.com/approval-task-view/*"];
+if (JSON.stringify(receiptToolMatches) !== JSON.stringify(expectedReceiptMatches) || !receiptToolSource.includes("const TOOL_ID = 'TOOL-024'") || !receiptToolSource.includes("page.YODAWY_SHARED_STORE") || !receiptToolSource.includes("RUNTIME_ENVIRONMENT !== 'PRODUCTION'")) throw new Error("Development Multi-Payer Receipt Bridge metadata or runtime safety is invalid.");
+if (manifest.tools.some(tool => tool.id === "TOOL-024" || tool.file === receiptToolFile)) throw new Error("Development Multi-Payer Receipt Bridge identity already exists in the canonical manifest.");
+const receiptTool = { id: "TOOL-024", file: receiptToolFile, name: "Multi-Payer Receipt Bridge", description: "Transfer verified A4 receipts for supported NiceDeer payers to matching MiniScreens approval tasks.", enabled: true, sha256: crypto.createHash("sha256").update(receiptToolSource, "utf8").digest("hex"), matches: receiptToolMatches, icon: "fa-solid fa-file-pdf", category: "APPROVAL TOOLS" };
+manifest.tools.push(receiptTool);
+activeTools.push(receiptTool);
+await fs.copyFile(path.join(repoRoot, "DEVELOPMENT", "TOOLS", receiptToolFile), path.join(assetsRoot, receiptToolFile));
+
 const legacyFile = "portal-tool-old.js";
 const legacyPath = path.join(legacyRoot, legacyFile);
 let legacySha = null;
@@ -97,13 +128,14 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-const activeFiles = new Set(toolFiles);
+const activeFiles = new Set([...toolFiles, approvalToolFile, receiptToolFile]);
+if (!activeFiles.has('ctopia-call.js') || !activeTools.some(tool => tool.id === 'TOOL-025' && tool.file === 'ctopia-call.js')) throw new Error('CTOPIA Call must be included in the Development dashboard tools registry.');
 for (const tool of manifest.tools) {
   if (!activeFiles.has(tool.file)) tool.enabled = false;
   delete tool.version;
 }
 
-const preservedAssets = new Set([...toolFiles, legacyFile]);
+const preservedAssets = new Set([...toolFiles, legacyFile, approvalToolFile, receiptToolFile]);
 for (const file of await fs.readdir(assetsRoot)) {
   if (file.endsWith(".js") && !preservedAssets.has(file)) await fs.unlink(path.join(assetsRoot, file));
 }
@@ -123,7 +155,7 @@ for (const tool of manifest.tools.filter(item => !item.enabled)) {
   statements.push("UPDATE tools SET enabled=0, updated_at=CURRENT_TIMESTAMP WHERE tool_id=" + quote(tool.id) + ";");
 }
 for (const tool of activeTools) {
-  const visibility = ["TOOL-004", "TOOL-019"].includes(tool.id) ? "PUBLIC" : "PRIVATE";
+  const visibility = ["TOOL-004", "TOOL-019", "TOOL-023", "TOOL-024", "TOOL-025"].includes(tool.id) ? "PUBLIC" : "PRIVATE";
   statements.push("INSERT OR IGNORE INTO tool_visibility (tool_id, mode, updated_at) VALUES (" + quote(tool.id) + ", " + quote(visibility) + ", CURRENT_TIMESTAMP);");
 }
 await fs.writeFile(path.join(buildRoot, "sync-tools.sql"), statements.join("\n") + "\n");
@@ -147,14 +179,28 @@ const patchAssets = async directory => {
 };
 await patchAssets(publicRoot);
 
-const providerApprovalProject = await fs.readFile(path.join(publicRoot, "yodawy-multi-provider-approval.user.js"), "utf8");
-if (!providerApprovalProject.includes("Yodawy - Multi Provider Approval") || !providerApprovalProject.includes(workerUrl + "/yodawy-multi-provider-approval.user.js") || !providerApprovalProject.includes("const DASHBOARD_URL = '" + workerUrl + "'") || providerApprovalProject.includes(productionUrl)) throw new Error("The DEV Multi Provider Approval project was not isolated correctly.");
-
 for (const relative of ["runtime-config.js", "cloud-bootstrap.js"]) {
   const target = path.join(publicRoot, relative);
   const source = await fs.readFile(target, "utf8");
   if (source.includes(productionUrl) || !source.includes(workerUrl)) throw new Error(relative + " was not isolated from the Production Worker.");
 }
+
+
+const devPermissionsPath = path.join(publicRoot, "runtime", "core-permissions-engine.js");
+let devPermissions = await fs.readFile(devPermissionsPath, "utf8");
+const permissionMarker = "toolId === 'TOOL-019'";
+if ((devPermissions.match(/toolId === 'TOOL-019'/g) || []).length < 3) throw new Error("Unexpected DEV permissions engine structure.");
+devPermissions = devPermissions.replaceAll(permissionMarker, "(toolId === 'TOOL-019' || toolId === 'TOOL-023' || toolId === 'TOOL-024' || toolId === 'TOOL-025')");
+await fs.writeFile(devPermissionsPath, devPermissions);
+const devSettingsPath = path.join(publicRoot, "runtime", "core-settings-engine.js");
+let devSettings = await fs.readFile(devSettingsPath, "utf8");
+devSettings = devSettings.replace("return ['TOOL-019', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';").replace("return toolId === 'TOOL-019' ? 'ENABLED' : 'DISABLED';", "return ['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId) ? 'ENABLED' : 'DISABLED';");
+if (!devSettings.includes("['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(toolId)")) throw new Error("DEV Approval default-enabled state was not configured.");
+await fs.writeFile(devSettingsPath, devSettings);
+const devDashboardPath = path.join(publicRoot, "runtime", "dashboard-ui.js");
+let devDashboard = await fs.readFile(devDashboardPath, "utf8");
+devDashboard = devDashboard.replaceAll("(tool.id === 'TOOL-019' ? 'ENABLED' : 'DISABLED')", "(['TOOL-019', 'TOOL-023', 'TOOL-024', 'TOOL-025'].includes(tool.id) ? 'ENABLED' : 'DISABLED')");
+await fs.writeFile(devDashboardPath, devDashboard);
 
 const runtimeConfigPath = path.join(publicRoot, "runtime-config.js");
 let runtimeConfig = await fs.readFile(runtimeConfigPath, "utf8");
@@ -162,7 +208,7 @@ if (!runtimeConfig.includes("VERSION: 1")) throw new Error("Could not mark the D
 runtimeConfig = runtimeConfig.replace("VERSION: 1", "ENVIRONMENT: 'DEVELOPMENT',\n        VERSION: 1");
 await fs.writeFile(runtimeConfigPath, runtimeConfig);
 
-const banner = '<div id="yodawy-dev-mode-banner" data-yd-screenshot-exclude="true" title="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED" aria-label="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED" style="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none">YODAWY DEVELOPMENT — LIVE WRITES BLOCKED</div>';
+const banner = '<div id="yodawy-dev-mode-banner" data-yd-screenshot-exclude="true" title="YODAWY DEVELOPMENT" aria-label="YODAWY DEVELOPMENT" style="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none">YODAWY DEVELOPMENT</div>';
 const indexPath = path.join(publicRoot, "index.html");
 let html = await fs.readFile(indexPath, "utf8");
 if (!html.includes("yodawy-dev-mode-banner")) {
@@ -173,35 +219,8 @@ await fs.writeFile(indexPath, html);
 
 const bootstrapPath = path.join(publicRoot, "cloud-bootstrap.js");
 let bootstrap = await fs.readFile(bootstrapPath, "utf8");
-const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED";e.setAttribute("aria-label","YODAWY DEVELOPMENT — LIVE ODOO WRITES BLOCKED");e.textContent="YODAWY DEVELOPMENT — LIVE WRITES BLOCKED";e.style.cssText="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none";d.body.append(e)}catch{}})();\n';
+const pageBanner = '(()=>{try{const d=PAGE?.document;if(!d?.body||d.getElementById("yodawy-dev-mode-banner"))return;const e=d.createElement("div");e.id="yodawy-dev-mode-banner";e.setAttribute("data-yd-screenshot-exclude","true");e.title="YODAWY DEVELOPMENT";e.setAttribute("aria-label","YODAWY DEVELOPMENT");e.textContent="YODAWY DEVELOPMENT";e.style.cssText="position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);box-sizing:border-box;padding:7px 13px;border:1px solid #f59e0b;border-radius:999px;background:#78350f;color:#fff;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.3px;white-space:nowrap;box-shadow:0 3px 12px #0005;pointer-events:none";d.body.append(e)}catch{}})();\n';
 await fs.writeFile(bootstrapPath, pageBanner + bootstrap);
-
-const loaderSource = await fs.readFile(path.join(cloudflareRoot, "tampermonkey-loader.js"), "utf8");
-let devLoader = loaderSource
-  .replace(/\/\/ @name\s+YODAWY CLOUD LOADER/, "// @name         YODAWY DEVELOPMENT CLOUD LOADER")
-  .replace(/\/\/ @connect\s+yodawy-dashboard\.m-saleh-yodawy\.workers\.dev/, "// @connect      " + parsedWorkerUrl.hostname)
-  .replace("k='__YD_CLOUD_LOADER__',d='__YD_DEV_CLOUD_LOADER__'", "k='__YD_DEV_CLOUD_LOADER__',d='__YD_CLOUD_LOADER__'")
-  .split(productionUrl).join(workerUrl);
-devLoader = devLoader.replace(
-  "(p,{get:GM_getValue,set:GM_setValue,remove:GM_deleteValue})",
-  "(p,{get:(key,fallback)=>GM_getValue('yd-dev:'+key,fallback),set:(key,value)=>GM_setValue('yd-dev:'+key,value),remove:key=>GM_deleteValue('yd-dev:'+key)})"
-);
-const loaderFailureMarker = "catch{delete p[k];delete p[d]}})();";
-const loaderFailureHandler = 'catch(e){delete p[k];delete p[d];try{const d=p.document;if(d?.body){let n=d.getElementById("yd-dev-loader-error");if(!n){n=d.createElement("div");n.id="yd-dev-loader-error";n.setAttribute("data-yd-screenshot-exclude","true");n.style.cssText="position:fixed;z-index:2147483646;top:34px;right:12px;max-width:min(460px,calc(100% - 24px));padding:10px 13px;border-left:4px solid #dc4343;border-radius:8px;background:#20242c;color:#fff;font:12px/1.5 Arial,sans-serif;box-shadow:0 4px 16px #0003";d.body.append(n)}n.textContent="YODAWY DEV LOADER FAILED: "+String(e?.message||e||"Unknown error")}}catch{}})();';
-if (!devLoader.includes(loaderFailureMarker)) throw new Error("Could not install the DEV Loader failure diagnostic.");
-devLoader = devLoader.replace(loaderFailureMarker, loaderFailureHandler);
-const devLoaderIssues = [
-  ...(devLoader.includes(productionUrl) ? ["Production Worker URL remains"] : []),
-  ...(!devLoader.includes(workerUrl) ? ["DEV Worker URL is missing"] : []),
-  ...(!devLoader.includes("k='__YD_DEV_CLOUD_LOADER__',d='__YD_CLOUD_LOADER__'") || !devLoader.includes("p[k]||p[d]") ? ["DEV and Production Loader mutual exclusion is missing"] : []),
-  ...(!devLoader.includes("yd-dev:'+key") ? ["DEV Tampermonkey storage namespace is missing"] : []),
-  ...(!devLoader.includes("// @match        https://odoo.yodawy.com/*") ? ["Odoo match is missing"] : []),
-  ...(!devLoader.includes("// @match        https://portal.yodawy.com/*") ? ["Portal match is missing"] : []),
-  ...(devLoader.includes("// @match        *://*/*") ? ["Wildcard match remains"] : []),
-  ...(!devLoader.includes("YODAWY DEV LOADER FAILED:") ? ["DEV Loader failure diagnostics are missing"] : [])
-];
-if (devLoaderIssues.length) throw new Error("Failed to isolate DEV Tampermonkey Loader: " + devLoaderIssues.join(", "));
-await fs.writeFile(path.join(publicRoot, "yodawy-dev-loader.user.js"), devLoader);
 
 const verifyIsolation = async directory => {
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -229,5 +248,4 @@ process.stdout.write("Worker: " + workerUrl + "\n");
 process.stdout.write("DEV D1: yodawy-dashboard-dev (" + databaseId + ")\n");
 process.stdout.write("Allowed sites: https://odoo.yodawy.com, https://portal.yodawy.com\n");
 process.stdout.write("Production URL rewrites: " + replacements + "\n");
-process.stdout.write("DEV userscript: " + workerUrl + "/yodawy-dev-loader.user.js\n");
-process.stdout.write("DEV Multi Provider Approval: " + workerUrl + "/yodawy-multi-provider-approval.user.js\n");
+process.stdout.write("DEV bookmarklet launcher: " + workerUrl + "/launcher.js\n");

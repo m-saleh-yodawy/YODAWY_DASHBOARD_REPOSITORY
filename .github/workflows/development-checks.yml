@@ -27,3 +27,5 @@ jobs:
           node-version: "22"
       - name: Validate tools and runtime
         run: node CLOUDFLARE/scripts/validate-development.mjs
+      - name: Test role engine bootstrap
+        run: node CLOUDFLARE/scripts/test-role-engine-bootstrap.mjs

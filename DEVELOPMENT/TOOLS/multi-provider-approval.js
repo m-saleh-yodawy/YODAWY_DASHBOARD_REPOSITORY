@@ -1,25 +1,43 @@
-// ==UserScript==
-// @name         Yodawy - Multi Provider Approval
-// @namespace    https://mini-screens.yodawy.com/
+// @name         Multi Provider Approval
 // @version      1
 // @author       Mohamed Saleh
-// @downloadURL   https://yodawy-dashboard.m-saleh-yodawy.workers.dev/yodawy-multi-provider-approval.user.js
-// @updateURL     https://yodawy-dashboard.m-saleh-yodawy.workers.dev/yodawy-multi-provider-approval.user.js
+// @description  Run payer-specific approval workflows from Mini Screens, NiceDeer and NextCare PULSE.
 // @match        https://mini-screens.yodawy.com/approval-task-view/*
 // @match        https://nicedeer.net/*
 // @match        https://pulse-egp.nextcarehealth.com/*
-// @grant        GM_getValue
-// @grant        GM_setValue
-// @grant        GM_deleteValue
-// @grant        unsafeWindow
-// @run-at       document-start
-// @noframes
-// ==/UserScript==
 
-(async () => {
+(function (PAGE) {
     'use strict';
-
-    const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
+    const TOOL_ID = 'TOOL-023';
+    const registry = PAGE.YODAWY_TOOL_INSTANCES ||= Object.create(null);
+    if (registry[TOOL_ID]) return;
+    const STORE = PAGE.YODAWY_SHARED_STORE;
+    if (!STORE || typeof STORE.get !== 'function' || typeof STORE.set !== 'function' || typeof STORE.remove !== 'function') throw new Error('Approval shared storage is unavailable.');
+    const GM_getValue = async (key, fallback = null) => await STORE.get(String(key), fallback);
+    const GM_setValue = async (key, value) => await STORE.set(String(key), value);
+    const GM_deleteValue = async key => await STORE.remove(String(key));
+    let destroyed = false;
+    let observer = null;
+    const pulsePatches = [];
+    const instance = {
+        supportsPause: false,
+        destroy: async () => {
+            if (destroyed) return true;
+            destroyed = true;
+            observer?.disconnect();
+            for (const patch of pulsePatches.splice(0)) if (PAGE[patch.name] === patch.wrapped) PAGE[patch.name] = patch.original;
+            const toastNode = PAGE.document.getElementById('yd-provider-approval-toast');
+            if (toastNode?._ydTimer) PAGE.clearTimeout(toastNode._ydTimer);
+            toastNode?.remove();
+            PAGE.document.getElementById('yd-open-provider-approval-wrap')?.remove();
+            PAGE.document.getElementById('yd-provider-login-style')?.remove();
+            if (registry[TOOL_ID] === instance) delete registry[TOOL_ID];
+            return true;
+        }
+    };
+    registry[TOOL_ID] = instance;
+    (async () => {
+const page = PAGE;
     const KEY_PREFIX = 'yd_provider_approval_pending_v3:';
     const AUTH_PREFIX = 'yd_provider_pulse_auth_v3:';
     const TAB_PREFIX = 'YD_PROVIDER_';
@@ -33,7 +51,7 @@
     const IS_NICE_DEER = location.hostname === 'nicedeer.net';
     const IS_PULSE = location.hostname === 'pulse-egp.nextcarehealth.com';
     const SESSION_STORAGE_KEY = 'yd_provider_approval_session_v3';
-    const DASHBOARD_URL = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
+    const STANDALONE_LOGIN_ATTEMPT_KEY = 'yd_nicedeer_standalone_login_attempt_v1';
 
     const getSessionId = () => {
         if (IS_MINI) return '';
@@ -55,6 +73,10 @@
     const normalize = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, '');
     const normalizeDigits = value => String(value || '').replace(/\D/g, '');
     const normalizeCard = value => String(value || '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const NICE_DEER_PAYERS = Object.freeze({
+        misrhealthcare: Object.freeze({ id: '8', name: 'Misr Healthcare' }),
+        egycare: Object.freeze({ id: '2', name: 'EGYCare' })
+    });
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const storageKey = id => `${KEY_PREFIX}${id}`;
     const authKey = batchId => `${AUTH_PREFIX}${batchId}`;
@@ -76,12 +98,12 @@
 
     const waitFor = async (fn, timeout = 30000, interval = 250) => {
         const end = Date.now() + timeout;
-        while (Date.now() < end) {
+        while (!destroyed && Date.now() < end) {
             const value = await fn();
             if (value) return value;
             await delay(interval);
         }
-        throw new Error('The required page element did not become available.');
+        throw new Error(destroyed ? 'Approval tool stopped.' : 'The required page element did not become available.');
     };
 
     const toast = async (message, type = 'info') => {
@@ -124,13 +146,53 @@
 
     const setValue = async (input, value) => {
         if (!input) throw new Error('A required input field was not found.');
-        const setter = Object.getOwnPropertyDescriptor(page.HTMLInputElement.prototype, 'value')?.set;
+        const constructor = input instanceof page.HTMLSelectElement
+            ? page.HTMLSelectElement
+            : input instanceof page.HTMLTextAreaElement
+                ? page.HTMLTextAreaElement
+                : page.HTMLInputElement;
+        const setter = Object.getOwnPropertyDescriptor(constructor.prototype, 'value')?.set;
         if (setter) setter.call(input, String(value ?? ''));
         else input.value = String(value ?? '');
         input.dispatchEvent(new page.Event('input', { bubbles: true }));
         input.dispatchEvent(new page.Event('change', { bubbles: true }));
     };
 
+    const prepareProviderLogin = async provider => {
+        const cloud = await waitFor(() => page.YODAWY_CLOUD_CONTEXT?.request, 20000, 250).catch(() => null);
+        if (typeof cloud !== 'function') throw new Error('YODAWY Dashboard secure session is unavailable. Sign in to the Dashboard and try again.');
+        const response = await cloud('/api/dashboard/insurance-passwords/retrieve', { method: 'POST', body: { provider } });
+        if (response?.success !== true || !response.credentials?.username || !response.credentials?.password) throw new Error('No saved ' + provider.replaceAll('_', ' ') + ' credentials. Add them in Dashboard > Sites Passwords or sign in manually.');
+        const loginStyle = page.document.getElementById('yd-provider-login-style');
+        if (loginStyle) loginStyle.disabled = true;
+        const visible = input => Boolean(input && !input.disabled && input.getClientRects().length && page.getComputedStyle(input).visibility !== 'hidden');
+        const passwordFields = [...document.querySelectorAll('input[type="password"]')].filter(visible);
+        if (passwordFields.length !== 1) throw new Error('The provider login form could not be identified safely. Sign in manually.');
+        const passwordInput = passwordFields[0];
+        const form = passwordInput.closest('form') || document;
+        const inputs = [...form.querySelectorAll('input')].filter(visible);
+        const usernameFields = inputs.filter(input => {
+            if (input === passwordInput) return false;
+            if (!['text', 'email', 'tel'].includes(String(input.type || 'text').toLowerCase())) return false;
+            const key = [input.name, input.id, input.placeholder, input.autocomplete].join(' ').toLowerCase();
+            return !/captcha|otp|verification|security.?code|two.?factor|token|search|remember/.test(key);
+        });
+        const preferred = usernameFields.filter(input => /user(name)?|login|email|account/.test([input.name, input.id, input.placeholder, input.autocomplete].join(' ').toLowerCase()));
+        const usernameInput = preferred.length === 1 ? preferred[0] : usernameFields.length === 1 ? usernameFields[0] : null;
+        if (!usernameInput) throw new Error('The provider username field could not be identified safely. Sign in manually.');
+        const challengeRequired = inputs.some(input => {
+            if (input === usernameInput || input === passwordInput) return false;
+            const key = [input.name, input.id, input.placeholder, input.autocomplete].join(' ').toLowerCase();
+            return /captcha|otp|verification|security.?code|two.?factor|auth.?code/.test(key);
+        }) || Boolean(form.querySelector('iframe[src*="captcha"],.g-recaptcha,.h-captcha'));
+        await setValue(usernameInput, response.credentials.username);
+        await setValue(passwordInput, response.credentials.password);
+        response.credentials.password = '';
+        const submitButton = [...form.querySelectorAll('button[type="submit"],input[type="submit"]')].find(visible) ||
+            [...form.querySelectorAll('button,input[type="button"]')].find(element => visible(element) && /^(log\s*in|login|sign\s*in|دخول)$/i.test(String(element.textContent || element.value || '').trim()));
+        if (loginStyle) loginStyle.disabled = false;
+        return { submitButton: challengeRequired ? null : submitButton || null, challengeRequired };
+    };
     const getMiniRoot = () => {
         const root = document.querySelector('div.flex.flex-col.px-4.py-4');
         if (!root) throw new Error('Mini Screens approval details were not found.');
@@ -150,6 +212,34 @@
         const valueNode = [...row.querySelectorAll('span')]
             .find(node => node !== labelNode && normalize(node.textContent) !== normalize(label) && node.textContent.trim());
         return String(valueNode?.textContent || '').trim().replace(/\s+/g, ' ');
+    };
+
+    const getMiniVCNs = (root = getMiniRoot()) => {
+        const values = [];
+        const seen = new Set();
+        const add = value => {
+            const normalized = normalizeCard(value);
+            if (normalized.length >= 5 && normalized.length <= 14 && !seen.has(normalized)) {
+                seen.add(normalized);
+                values.push(normalized);
+            }
+        };
+        const labels = [...root.querySelectorAll('span.text-gray-600')];
+        const keyLabels = labels.filter(node => /^prescriptionkey\d*$/.test(normalize(node.textContent).replace(/:$/, '')));
+        const keyRank = node => Number(normalize(node.textContent).replace(/:$/, '').match(/^prescriptionkey(\d*)$/)?.[1] || 1);
+        const otherLabels = labels.filter(node => /^(?:(?:other|additional)(?:vcn|vsn|pks?)s?|(?:vcn|vsn)(?:number)?\d*)$/.test(normalize(node.textContent).replace(/:$/, '')));
+        const orderedLabels = [...keyLabels.sort((a, b) => keyRank(a) - keyRank(b)), ...otherLabels];
+        for (const label of orderedLabels) {
+            const row = label.closest('div.flex') || label.parentElement;
+            if (!row) continue;
+            const rowText = String(row.textContent || '').replace(label.textContent, ' ');
+            for (const match of rowText.match(/[A-Z0-9][A-Z0-9-]{4,13}/gi) || []) add(match);
+        }
+        for (const input of root.querySelectorAll('input,textarea')) {
+            const key = normalize([input.id, input.name, input.getAttribute('aria-label')].join(' '));
+            if (/vcn|vsn|prescriptionkey/.test(key)) add(input.value);
+        }
+        return values;
     };
 
     const getPrescriptionKeys = (root = getMiniRoot()) => {
@@ -179,10 +269,8 @@
         const root = getMiniRoot();
         const payer = getMiniValue('Payer', root);
         const secReference = getMiniValue('Sec. Reference', root);
-        const reference = secReference || getMiniValue('Reference', root) || getMiniValue('Partner Card', root);
         if (!payer) throw new Error('Payer was not found in Mini Screens.');
-        const isNextCare = normalize(payer).includes('nextcare');
-        if (isNextCare) {
+        if (normalize(payer).includes('nextcare')) {
             const normalizedCard = normalizeCard(secReference);
             if (!/^[A-Z0-9 -]{8,32}$/i.test(secReference) || normalizedCard.length < 8 || normalizedCard.length > 24) throw new Error('A valid Sec. Reference is required for NextCare PULSE.');
             const prescriptionKeys = getPrescriptionKeys(root);
@@ -198,11 +286,21 @@
                 stage: 'start'
             };
         }
-        if (!/^\d{5,20}$/.test(normalizeDigits(reference))) throw new Error('A valid patient Reference was not found.');
+        const payerConfig = NICE_DEER_PAYERS[normalize(payer)];
+        if (!payerConfig) throw new Error('NiceDeer automation currently supports Misr Health Care and EGY CARE only.');
+        const vcns = getMiniVCNs(root);
+        const reference = ['Reference', 'Partner Card', 'Sec. Reference']
+            .map(label => normalizeDigits(getMiniValue(label, root)))
+            .find(value => /^\d{5,20}$/.test(value)) || '';
+        if (!vcns.length && !reference) throw new Error('No VCN or valid patient Reference was found in Mini Screens.');
         return {
             provider: 'nicedeer',
             payer,
+            payerId: payerConfig.id,
+            payerName: payerConfig.name,
             reference,
+            vcns,
+            authBatchId: randomId(),
             createdAt: Date.now(),
             updatedAt: Date.now(),
             stage: 'start'
@@ -220,8 +318,16 @@
         return normalizeDigits(label?.parentElement?.querySelector('label.NDClaimIDResult')?.textContent);
     };
 
+    const getNiceDeerSearchError = () => {
+        const selectors = '.sweet-alert.visible p, .sweet-alert.visible h2, .swal2-container.swal2-shown .swal2-html-container, .toast-message, .toast-body, .alert-danger, .validation-summary-errors';
+        return [...document.querySelectorAll(selectors)]
+            .filter(node => node.offsetParent !== null)
+            .map(node => String(node.textContent || '').trim().replace(/\s+/g, ' '))
+            .find(value => value.length > 2) || '';
+    };
+
     const runNiceDeer = async () => {
-        if (!SESSION_ID) return;
+        if (destroyed) return;
         if (isLogin && document.documentElement && !document.documentElement.querySelector('#yd-provider-login-style')) {
             const style = document.createElement('style');
             style.id = 'yd-provider-login-style';
@@ -230,7 +336,32 @@
         }
         const pending = await gmGet();
         if (!pending || pending.provider !== 'nicedeer') {
-            document.getElementById('yd-provider-login-style')?.remove();
+            if (!isLogin) {
+                try { page.sessionStorage.removeItem(STANDALONE_LOGIN_ATTEMPT_KEY); } catch {}
+                document.getElementById('yd-provider-login-style')?.remove();
+                return;
+            }
+            let attemptedAt = 0;
+            try { attemptedAt = Number(page.sessionStorage.getItem(STANDALONE_LOGIN_ATTEMPT_KEY) || 0); } catch {}
+            if (attemptedAt && Date.now() - attemptedAt < 10 * 60 * 1000) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                return;
+            }
+            try {
+                await ready();
+                const login = await prepareProviderLogin('NICE_DEER');
+                try { page.sessionStorage.setItem(STANDALONE_LOGIN_ATTEMPT_KEY, String(Date.now())); } catch {}
+                document.getElementById('yd-provider-login-style')?.remove();
+                if (login.submitButton) {
+                    login.submitButton.click();
+                    await toast('Using saved NiceDeer credentials from Dashboard. Waiting for the provider session...');
+                } else {
+                    await toast('NiceDeer credentials were filled. Complete the verification or login step manually.');
+                }
+            } catch (error) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast(error.message || 'Unable to load NiceDeer credentials. Sign in manually.', 'error');
+            }
             return;
         }
         if (Date.now() - Number(pending.createdAt || 0) > 15 * 60 * 1000) {
@@ -245,22 +376,68 @@
                 location.replace(SWITCH_DOMAIN);
                 return;
             }
-            document.getElementById('yd-provider-login-style')?.remove();
-            await toast('NiceDeer login is required. Log in manually to continue.');
+            if (['submitting_login', 'manual_login'].includes(pending.stage)) {
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast(pending.stage === 'manual_login' ? 'Dashboard credentials were filled. Complete the provider verification step manually.' : 'Automatic sign-in was attempted. Complete the NiceDeer login manually if the page remains here.');
+                return;
+            }
+            const batchId = String(pending.authBatchId || SESSION_ID);
+            if (Number(pending.vcnIndex || 1) > 1) {
+                const signal = await waitFor(async () => {
+                    const value = await GM_getValue(authKey(batchId), null);
+                    return value?.authenticated && Number(value.updatedAt || 0) >= Number(pending.createdAt || 0) ? value : null;
+                }, 15 * 60 * 1000, 1000).catch(() => null);
+                if (signal) {
+                    location.replace(NICE_SEARCH);
+                    return;
+                }
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast('Waiting for the first NiceDeer tab to sign in. Complete login in that tab; this VCN search will continue automatically.');
+                return;
+            }
+            try {
+                const login = await prepareProviderLogin('NICE_DEER');
+                await updatePending({ stage: login.submitButton ? 'submitting_login' : 'manual_login', loginAttemptedAt: Date.now() });
+                await GM_setValue(authKey(batchId), { loginStarted: true, updatedAt: Date.now() });
+                document.getElementById('yd-provider-login-style')?.remove();
+                if (login.submitButton) {
+                    login.submitButton.click();
+                    await toast('Using the saved NiceDeer credentials from Dashboard. Waiting for the provider session...');
+                } else {
+                    await toast('NiceDeer credentials were filled. Complete the verification or login step manually.');
+                }
+            } catch (error) {
+                await updatePending({ stage: 'manual_login' });
+                await GM_setValue(authKey(batchId), { loginRequired: true, updatedAt: Date.now() });
+                document.getElementById('yd-provider-login-style')?.remove();
+                await toast(error.message || 'Unable to load NiceDeer credentials. Sign in manually.', 'error');
+            }
+            return;
+        }
+        if (['checking_login', 'submitting_login', 'manual_login'].includes(pending.stage)) {
+            await GM_setValue(authKey(String(pending.authBatchId || SESSION_ID)), { authenticated: true, updatedAt: Date.now() });
+        }
+        if (['checking_login', 'submitting_login', 'manual_login'].includes(pending.stage) && !path.includes('/claim/openclaim') && !path.includes('/beneficiary/search')) {
+            await updatePending({ stage: 'opening_search' });
+            location.replace(NICE_SEARCH);
             return;
         }
         if (path.includes('/claim/openclaim') || !path.includes('/beneficiary/search')) return;
         await ready();
         try {
             if (pending.stage === 'submitted') {
-                const expected = normalizeDigits(pending.reference);
-                const matched = await waitFor(() => {
+                const expected = pending.vcn ? '' : normalizeDigits(pending.reference);
+                const result = await waitFor(() => {
                     const actual = getNiceDeerSearchResultCard();
-                    return actual && actual === expected ? actual : null;
+                    if (actual) return { card: actual };
+                    const error = getNiceDeerSearchError();
+                    return error ? { error } : null;
                 }, 25000, 300).catch(() => null);
                 await gmDelete();
-                if (!matched) throw new Error('Search completed, but the beneficiary Card Number could not be verified. The page was left unchanged.');
-                await toast(`Patient found successfully.\nPayer: ${pending.payer}\nCard No: ${matched}\n\nSelect the required Pre-Approval manually.`, 'success');
+                if (result?.error) throw new Error(`NiceDeer rejected ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}: ${result.error}`);
+                if (!result?.card) throw new Error('Search completed, but no beneficiary Card Number or provider result was detected.');
+                if (!pending.vcn && expected && result.card !== expected) throw new Error(`The returned Card Number ${result.card} does not match Mini Screens Reference ${expected}. The page was left unchanged.`);
+                await toast(`Patient found successfully using ${pending.vcn ? 'VCN ' + pending.vcn : 'Reference ' + pending.reference}.\nPayer: ${pending.payerName || pending.payer}\nReturned Card No: ${result.card}\n\nVerify the beneficiary details and select the required Pre-Approval manually.`, 'success');
                 return;
             }
             const form = document.querySelector('#searchForm');
@@ -269,27 +446,29 @@
             const beneficiaryId = form?.querySelector('#BeneficiaryId[name="BeneficiaryId"]');
             const vcn = form?.querySelector('#VCN[name="VCN"]');
             if (!form || !payerSelect || !searchCode) throw new Error('Original NiceDeer search form was not found.');
-            const payerKey = normalize(pending.payer);
-            const options = [...payerSelect.options].filter(option => option.value);
-            let payerOption = options.find(option => normalize(option.textContent) === payerKey);
-            if (!payerOption) {
-                const matches = options.filter(option => normalize(option.textContent).includes(payerKey) || payerKey.includes(normalize(option.textContent)));
-                if (matches.length === 1) payerOption = matches[0];
-            }
-            if (!payerOption) throw new Error(`Payer not found: ${pending.payer}`);
-            payerSelect.value = payerOption.value;
-            searchCode.value = pending.reference;
-            if (beneficiaryId) beneficiaryId.value = '';
-            if (vcn) {
-                vcn.value = '';
-                vcn.disabled = false;
+            const payerOption = await waitFor(() => [...payerSelect.options].find(option => option.value === String(pending.payerId)), 15000, 250).catch(() => null);
+            if (!payerOption || normalize(payerOption.textContent) !== normalize(pending.payerName)) throw new Error(`NiceDeer Payer ID ${pending.payerId} does not match ${pending.payerName || pending.payer}.`);
+            await setValue(payerSelect, pending.payerId);
+            if (payerSelect.value !== String(pending.payerId)) throw new Error('NiceDeer Payer selection could not be applied.');
+            if (beneficiaryId) await setValue(beneficiaryId, '');
+            if (pending.vcn) {
+                if (!vcn) throw new Error('NiceDeer VCN field was not found.');
+                await setValue(searchCode, '');
+                await setValue(vcn, pending.vcn);
+            } else {
+                if (!pending.reference) throw new Error('No valid Mini Screens Reference is available for NiceDeer search.');
+                if (vcn) await setValue(vcn, '');
+                await setValue(searchCode, pending.reference);
             }
             form.method = 'post';
             form.action = NICE_SEARCH;
-            await updatePending({ stage: 'submitted' });
-            await toast(`Searching ${payerOption.textContent.trim()} | ${pending.reference}`);
+            await updatePending({ stage: 'submitted', searchMode: pending.vcn ? 'vcn' : 'reference' });
+            await toast(pending.vcn
+                ? `Searching ${payerOption.textContent.trim()} | VCN: ${pending.vcn}`
+                : `Searching ${payerOption.textContent.trim()} | Reference: ${pending.reference}`);
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
+            if (destroyed) return;
             await gmDelete();
             document.getElementById('yd-provider-login-style')?.remove();
             await toast(error.message || 'Unable to open beneficiary search.', 'error');
@@ -323,6 +502,7 @@
                 return originalCallback.apply(this, arguments);
             };
             guardedCallback.__ydGuarded = true;
+            pulsePatches.push({ name: 'CheckEligibility_CallBack', original: originalCallback, wrapped: guardedCallback });
             page.CheckEligibility_CallBack = guardedCallback;
         }
         const originalSelect = page.selectBenefFromGrid;
@@ -336,6 +516,7 @@
                 return originalSelect.apply(this, arguments);
             };
             guardedSelect.__ydGuarded = true;
+            pulsePatches.push({ name: 'selectBenefFromGrid', original: originalSelect, wrapped: guardedSelect });
             page.selectBenefFromGrid = guardedSelect;
         }
         const originalGrid = page.fillGridMultipleBenef;
@@ -349,6 +530,7 @@
                 return originalGrid.call(this, exactRows);
             };
             guardedGrid.__ydGuarded = true;
+            pulsePatches.push({ name: 'fillGridMultipleBenef', original: originalGrid, wrapped: guardedGrid });
             page.fillGridMultipleBenef = guardedGrid;
         }
     };
@@ -401,6 +583,7 @@
                 return originalCallback.apply(this, arguments);
             };
             guardedCallback.__ydGuarded = true;
+            pulsePatches.push({ name: 'GetPrescriptionDetails_CallBack', original: originalCallback, wrapped: guardedCallback });
             page.GetPrescriptionDetails_CallBack = guardedCallback;
         }
         const status = document.getElementById('ctl00_ContentPlaceHolderBody_lblPrescriptionStats');
@@ -436,7 +619,7 @@
     };
 
     const runPulse = async () => {
-        if (!SESSION_ID) return;
+        if (destroyed || !SESSION_ID) return;
         let pending = await gmGet();
         if (!pending || pending.provider !== 'nextcare') return;
         document.title = `${pending.prescriptionIndex || 1}/${pending.totalPrescriptions || 1} - ${pending.prescriptionKey} | NextCare PULSE`;
@@ -447,9 +630,26 @@
         }
         if (isLogin) {
             await ready();
-            await toast(`Log in to NextCare PULSE in one tab.\nThis tab: ${pending.prescriptionIndex || 1}/${pending.totalPrescriptions || 1}\nPK: ${pending.prescriptionKey}\nOther tabs will continue automatically.`);
+            if (Number(pending.prescriptionIndex || 1) === 1 && !['submitting_login', 'manual_login'].includes(pending.stage)) {
+                try {
+                    const login = await prepareProviderLogin('PULSE');
+                    await updatePending({ stage: login.submitButton ? 'submitting_login' : 'manual_login', loginAttemptedAt: Date.now() });
+                    await GM_setValue(authKey(pending.batchId), { loginStarted: true, updatedAt: Date.now() });
+                    if (login.submitButton) {
+                        login.submitButton.click();
+                        await toast('Using the saved NextCare PULSE credentials from Dashboard. Waiting for the provider session...');
+                        return;
+                    }
+                    await toast('PULSE credentials were filled. Complete the verification or login step manually.');
+                } catch (error) {
+                    await updatePending({ stage: 'manual_login' });
+                    await toast(error.message || 'Unable to load PULSE credentials. Sign in manually.', 'error');
+                }
+            } else {
+                await toast('Waiting for the first NextCare PULSE tab to sign in. Other tabs will continue automatically.');
+            }
             const deadline = Date.now() + 20 * 60 * 1000;
-            while (Date.now() < deadline) {
+            while (!destroyed && Date.now() < deadline) {
                 const signal = await GM_getValue(authKey(pending.batchId), null);
                 if (signal?.authenticated && Number(signal.updatedAt || 0) >= Number(pending.createdAt || 0)) {
                     location.replace(`${PULSE}/CreateClaim2.aspx`);
@@ -457,7 +657,7 @@
                 }
                 await delay(1500);
             }
-            await toast('PULSE login was not detected. Log in and refresh this tab to continue.', 'error');
+            if (!destroyed) await toast('PULSE login was not detected. Complete the login manually and retry if needed.', 'error');
             return;
         }
         if (!path.includes('/createclaim2.aspx')) {
@@ -503,6 +703,7 @@
             }
             await loadPulsePrescription(pending);
         } catch (error) {
+            if (destroyed) return;
             await updatePending({ stage: 'error', error: error.message || 'PULSE workflow failed.' });
             await toast(error.message || 'Unable to continue NextCare PULSE approval.', 'error');
         }
@@ -521,15 +722,18 @@
     if (!IS_MINI) return;
 
     await ready();
+    if (destroyed) return;
     let connecting = false;
     let selectedProvider = '';
     let selectedPkCount = 0;
+    let selectedVcnCount = 0;
 
     const buttonText = provider => provider === 'nextcare'
         ? `OPEN NEXTCARE PULSE APPROVAL${selectedPkCount > 1 ? ` (${selectedPkCount} PKS)` : ''}`
-        : provider === 'nicedeer' ? 'OPEN NICE DEER APPROVAL' : 'OPEN PROVIDER APPROVAL';
+        : provider === 'nicedeer' ? `OPEN NICE DEER APPROVAL${selectedVcnCount > 1 ? ` (${selectedVcnCount} VCNS)` : ''}` : 'OPEN PROVIDER APPROVAL';
 
     const setButtonState = (loading, provider = selectedProvider) => {
+        if (destroyed) return;
         const button = document.getElementById('yd-open-provider-approval');
         if (!button) return;
         const text = loading ? 'CONNECTING...' : buttonText(provider);
@@ -544,7 +748,7 @@
     };
 
     const openApproval = async () => {
-        if (connecting) return;
+        if (destroyed || connecting) return;
         const opened = [];
         try {
             const task = getTaskData();
@@ -556,7 +760,11 @@
                     prescriptionIndex: index + 1,
                     totalPrescriptions: task.prescriptionKeys.length
                 }))
-                : [task];
+                : task.provider === 'nicedeer'
+                    ? task.vcns.length
+                        ? task.vcns.map((vcn, index) => ({ ...task, vcn, vcnIndex: index + 1, totalVCNs: task.vcns.length }))
+                        : [{ ...task, vcn: '', vcnIndex: 1, totalVCNs: 1 }]
+                    : [task];
 
             for (const item of tasks) {
                 const sessionId = randomId();
@@ -571,6 +779,7 @@
 
             connecting = true;
             selectedPkCount = task.provider === 'nextcare' ? task.prescriptionKeys.length : 0;
+            selectedVcnCount = task.provider === 'nicedeer' ? task.vcns.length : 0;
             setButtonState(true, task.provider);
             await Promise.all(opened.map(async entry => {
                 await gmSet(entry.item, entry.sessionId);
@@ -582,7 +791,9 @@
 
             await toast(task.provider === 'nextcare'
                 ? `Opened ${opened.length} NextCare PULSE page${opened.length === 1 ? '' : 's'}.\nCard: ${task.cardNumber}\nPKs: ${task.prescriptionKeys.join(', ')}\nLog in once; the other tabs will continue automatically.`
-                : `Connecting to NiceDeer.\nPayer: ${task.payer}\nReference: ${task.reference}`,
+                : task.vcns.length
+                    ? `Opened ${opened.length} NiceDeer search page${opened.length === 1 ? '' : 's'}.\nPayer: ${task.payerName}\nUnique VCNs: ${task.vcns.join(', ')}`
+                    : `Opened one NiceDeer search page.\nPayer: ${task.payerName}\nReference: ${task.reference}`,
             'success');
         } catch (error) {
             opened.forEach(entry => { try { if (!entry.target.closed) entry.target.close(); } catch {} });
@@ -594,60 +805,19 @@
     };
 
     const refreshProviderButton = () => {
-        if (connecting) return;
+        if (destroyed || connecting) return;
         try {
             const payer = getMiniValue('Payer');
             if (!payer) return;
             selectedProvider = normalize(payer).includes('nextcare') ? 'nextcare' : 'nicedeer';
             selectedPkCount = selectedProvider === 'nextcare' ? getPrescriptionKeys().length : 0;
+            selectedVcnCount = selectedProvider === 'nicedeer' ? getMiniVCNs().length : 0;
             setButtonState(false, selectedProvider);
         } catch {}
     };
 
-    const mountDashboardButton = () => {
-        const nav = document.querySelector('#nav-wrapper');
-        if (!nav) return;
-        const userMenu = [...nav.querySelectorAll('.relative')].find(node => node.querySelector('button span.font-extrabold'));
-        const group = userMenu?.parentElement;
-        if (!group) return;
-        let button = nav.querySelector('#yd-mini-dashboard-link');
-        if (!button) {
-            button = document.createElement('a');
-            button.id = 'yd-mini-dashboard-link';
-            button.href = DASHBOARD_URL;
-            button.target = '_blank';
-            button.rel = 'noopener noreferrer';
-            button.title = 'Open Yodawy Dashboard';
-            button.setAttribute('aria-label', 'Open Yodawy Dashboard');
-            button.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="5" rx="1.5"></rect><rect x="13" y="10" width="8" height="11" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect></svg><span>DASHBOARD</span>';
-            Object.assign(button.style, {
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '7px',
-                height: '34px',
-                padding: '0 12px',
-                marginRight: '10px',
-                border: '1px solid #68465f',
-                borderRadius: '8px',
-                background: '#875a7b',
-                color: '#ffffff',
-                font: '800 11px/1 Arial,sans-serif',
-                letterSpacing: '.25px',
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer',
-                boxShadow: '0 1px 3px #0002',
-                transition: 'background-color .15s ease, transform .15s ease'
-            });
-            button.addEventListener('mouseenter', () => { button.style.backgroundColor = '#68465f'; });
-            button.addEventListener('mouseleave', () => { button.style.backgroundColor = '#875a7b'; });
-        }
-        if (button.parentElement !== group || button.nextElementSibling !== userMenu) group.insertBefore(button, userMenu);
-    };
-
     const mountButton = () => {
-        if (!document.body) return;
+        if (destroyed || !document.body) return;
         const footer = [...document.querySelectorAll('footer')].find(node =>
             [...node.querySelectorAll('button')].some(button => normalize(button.textContent).includes('unabletosubmit'))
         );
@@ -688,11 +858,9 @@
         refreshProviderButton();
     };
 
-    const refreshMiniScreenUI = () => {
-        mountDashboardButton();
-        mountButton();
-    };
-    const observer = new MutationObserver(refreshMiniScreenUI);
+    observer = new MutationObserver(mountButton);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    refreshMiniScreenUI();
-})();
+    mountButton();
+
+    })();
+})(window);

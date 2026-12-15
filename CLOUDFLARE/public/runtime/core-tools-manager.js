@@ -11,8 +11,6 @@
     const page = document.defaultView || global;
     const loadedTools = new Map();
     const pendingTools = new Map();
-    const pendingStops = new Set();
-    let pendingStopTimer = null;
 
     let manifest = [];
     let unavailableTools = [];
@@ -380,13 +378,15 @@
         PAUSED: new Set(['RESUMING', 'DESTROYING', 'ERROR']),
         RESUMING: new Set(['ACTIVE', 'PAUSED', 'DESTROYING', 'ERROR']),
         REFRESHING: new Set(['ACTIVE', 'DESTROYING', 'ERROR']),
-        DESTROYING: new Set(['DESTROYED', 'ERROR']),
+        DESTROYING: new Set(['ACTIVE', 'PAUSED', 'DESTROYED', 'ERROR']),
         DESTROYED: new Set(['INITIALIZING', 'ACTIVE']),
         ERROR: new Set(['INITIALIZING', 'DESTROYING', 'DESTROYED', 'ACTIVE'])
     });
 
     const lifecycleRecords = new Map();
     const lifecycleLocks = new Map();
+    const pendingStops = new Set();
+    let pendingStopTimer = null;
 
     const withTimeout = (promise, ms = 10000, label = 'LIFECYCLE_TIMEOUT') => {
         let timer = null;
@@ -458,13 +458,14 @@
             if (rec.state !== LIFECYCLE_STATES.DESTROYED) transitionState(toolId, LIFECYCLE_STATES.DESTROYED);
             return true;
         }
+        const previousState = rec.state;
         transitionState(toolId, LIFECYCLE_STATES.DESTROYING);
         try {
             const { API, LOADER } = getDependencies();
             if (typeof registered?.destroy === 'function') {
-                const stopped = await withTimeout(registered.destroy(), 8000, `Destroy timeout for ${toolId}`);
+                const stopped = await withTimeout(registered.destroy(), 15000, `Destroy timeout for ${toolId}`);
                 if (stopped === false) {
-                    transitionState(toolId, LIFECYCLE_STATES.ACTIVE);
+                    transitionState(toolId, previousState === LIFECYCLE_STATES.PAUSED ? LIFECYCLE_STATES.PAUSED : LIFECYCLE_STATES.ACTIVE);
                     return false;
                 }
             }
@@ -924,28 +925,43 @@
 
             const hiddenSnapshots = [];
             const pausedTools = [];
+            const destroyedTools = [];
             const fixedSnapshots = [];
             const restoreErrors = [];
             let captureError = null;
             let blob = null;
 
-            const html2canvasLib = typeof options.renderer === 'function'
-                ? options.renderer
-                : await ensureHtml2Canvas();
+            // grabFrame: a native tab-capture frame grabber from the requester. When present the
+            // page is captured as real pixels and html2canvas is not loaded at all.
+            const grabFrame = typeof options.grabFrame === 'function' ? options.grabFrame : null;
+            const html2canvasLib = grabFrame
+                ? null
+                : typeof options.renderer === 'function'
+                    ? options.renderer
+                    : await ensureHtml2Canvas();
 
             try {
-                // 1. Pause ONLY tools whose screenshotBehavior === 'pause-required'
-                const registry = getRegistry() || {};
-                const entries = Object.entries(registry).filter(([id, inst]) =>
-                    inst && typeof inst === 'object' && id !== requesterToolId && inst.screenshotBehavior === 'pause-required'
-                );
+                if (options.destroyTools === true) {
+                    const activeToolIds = [...loadedTools.keys()].filter(id => id !== requesterToolId);
+                    for (const id of activeToolIds) {
+                        const wasPaused = getLifecycleRecord(id)?.state === LIFECYCLE_STATES.PAUSED;
+                        const destroyed = await destroyTool(id);
+                        if (!destroyed) throw createError('TOOL_BUSY: ' + id);
+                        destroyedTools.push({ id, wasPaused });
+                    }
+                } else {
+                    const registry = getRegistry() || {};
+                    const entries = Object.entries(registry).filter(([id, inst]) =>
+                        inst && typeof inst === 'object' && id !== requesterToolId && inst.screenshotBehavior === 'pause-required'
+                    );
 
-                for (const [id, inst] of entries) {
-                    const rec = getLifecycleRecord(id);
-                    if (rec && rec.state === LIFECYCLE_STATES.PAUSED) continue;
-                    const res = await pauseTool(id);
-                    if (res.busy) throw createError('TOOL_BUSY: ' + id);
-                    if (res.paused) pausedTools.push(id);
+                    for (const [id] of entries) {
+                        const rec = getLifecycleRecord(id);
+                        if (rec && rec.state === LIFECYCLE_STATES.PAUSED) continue;
+                        const res = await pauseTool(id);
+                        if (res.busy) throw createError('TOOL_BUSY: ' + id);
+                        if (res.paused) pausedTools.push(id);
+                    }
                 }
 
                 // 2. Activate global screenshot clean mode and hide all YODAWY UI elements
@@ -965,6 +981,9 @@
                     element.style.setProperty('visibility', 'hidden', 'important');
                 }
 
+                // First animation frame after hiding: frames captured after it show the clean page.
+                let cleanSince;
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { cleanSince = performance.now(); });
                 try { await document.fonts?.ready; } catch {}
                 await waitCaptureFrames();
 
@@ -979,6 +998,10 @@
                     ? options.scale
                     : (window.devicePixelRatio || 1);
 
+                if (grabFrame) {
+                    blob = await grabFrame({ cleanSince });
+                    if (!blob || !blob.size) throw createError('SCREENSHOT_EMPTY');
+                } else {
                 const rawCanvas = await html2canvasLib(root, {
                     backgroundColor: '#fff',
                     scale,
@@ -1061,6 +1084,7 @@
                         reject(err);
                     }
                 });
+                }
             } catch (error) {
                 captureError = error;
             } finally {
@@ -1087,6 +1111,22 @@
                 }
 
                 root.removeAttribute('data-yd-screenshotshot-clean');
+
+                for (const item of destroyedTools) {
+                    try {
+                        const rebuilt = await rebuildTool(item.id);
+                        if (rebuilt === false) {
+                            restoreErrors.push(item.id);
+                            continue;
+                        }
+                        if (item.wasPaused) {
+                            const paused = await pauseTool(item.id);
+                            if (!paused.paused) restoreErrors.push(item.id);
+                        }
+                    } catch {
+                        restoreErrors.push(item.id);
+                    }
+                }
 
                 for (const id of pausedTools.reverse()) {
                     try {
@@ -1130,10 +1170,12 @@
             if (typeof document === 'undefined' || !document.fonts?.check) return;
             if (document.fonts.check('900 16px "YD Font Awesome 6 Free"')) return;
             const styleEl = document.getElementById('yd-fa-icons-style');
-            if (!styleEl?.href) return;
-            const fontUrl = new URL('./webfonts/6.7.2/fa-solid-900.woff2', styleEl.href).toString();
-            if (typeof page.FontFace !== 'function' || typeof page.fetch !== 'function') return;
-            page.fetch(fontUrl, { mode: 'cors', credentials: 'omit' })
+            const fontBase = styleEl?.dataset?.workerHref || styleEl?.href;
+            if (!fontBase) return;
+            const fontUrl = new URL('./webfonts/6.7.2/fa-solid-900.woff2', fontBase).toString();
+            const fetchAsset = page.YODAWY_CLOUD_CONTEXT?.fetch || page.fetch?.bind(page);
+            if (typeof page.FontFace !== 'function' || typeof fetchAsset !== 'function') return;
+            fetchAsset(fontUrl, { mode: 'cors', credentials: 'omit' })
                 .then(res => res.ok ? res.arrayBuffer() : null)
                 .then(buf => {
                     if (!buf) return null;
@@ -1330,7 +1372,7 @@
                     width: 20px !important;
                     min-width: 20px !important;
                     height: 20px !important;
-                    border-radius: 6px !important;
+                    border-radius: 8px !important;
                     background: var(--yd-dropdown-icon-bg) !important;
                     color: var(--yd-dropdown-icon) !important;
                     flex: 0 0 20px !important;
@@ -1372,10 +1414,10 @@
                     min-width: 18px !important;
                     height: 18px !important;
                     padding: 0 6px !important;
-                    border-radius: 9px !important;
+                    border-radius: 8px !important;
                     background: #875a7b !important;
                     color: #fff !important;
-                    font-size: 10px !important;
+                    font-size: 12px !important;
                     font-weight: 700 !important;
                 }
 

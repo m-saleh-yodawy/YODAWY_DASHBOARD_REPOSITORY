@@ -30,6 +30,7 @@ const state={
     button:null,
     style:null,
     observer:null,
+    modalObserver:null,
     controller:new AbortController(),
     captureAbortController:null,
     libraryPromise:null,
@@ -69,6 +70,16 @@ const showOverlay=onCancel=>{
         e.preventDefault();
         e.stopPropagation();
         onCancel?.();
+    });
+    let downOnOverlay=false;
+    overlay.addEventListener('pointerdown',e=>{downOnOverlay=e.target===overlay;});
+    overlay.addEventListener('click',e=>{
+        if(e.target===overlay&&downOnOverlay){
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel?.();
+        }
+        downOnOverlay=false;
     });
     document.body.appendChild(overlay);
     state.overlay=overlay;
@@ -114,7 +125,7 @@ const addStyle=()=>{
         '#yd-screenshot-overlay-content{display:flex!important;flex-direction:column!important;align-items:center!important;gap:14px!important;color:#fff!important;text-align:center!important}\n'+
         '#yd-screenshot-spinner{font-size:42px!important;color:#fff!important;line-height:1!important}\n'+
         '#yd-screenshot-overlay-text{font:600 15px/1.4 Arial,sans-serif!important;letter-spacing:.3px!important;color:#f0eaf0!important}\n'+
-        '#yd-screenshot-toast{position:fixed!important;right:22px!important;bottom:22px!important;z-index:2147483647!important;max-width:min(420px,calc(100vw - 44px))!important;padding:11px 15px!important;border:1px solid #ddd2dc!important;border-radius:9px!important;background:#fff!important;color:#302631!important;box-shadow:0 8px 28px #24162726!important;font:600 13px/1.5 Arial,sans-serif!important;pointer-events:none!important}\n'+
+        '#yd-screenshot-toast{position:fixed!important;right:22px!important;bottom:22px!important;z-index:2147483647!important;max-width:min(420px,calc(100vw - 44px))!important;padding:11px 15px!important;border:1px solid #ddd2dc!important;border-radius:8px!important;background:#fff!important;color:#302631!important;box-shadow:0 8px 28px #24162726!important;font:600 13px/1.5 Arial,sans-serif!important;pointer-events:none!important}\n'+
         '#yd-screenshot-toast[data-type="error"]{border-color:#e8b6bd!important;color:#a21d2d!important}\n'+
         '#yd-screenshot-toast[data-type="warning"]{border-color:#ead7a8!important;color:#7a5814!important}';
     document.head.appendChild(style);
@@ -154,6 +165,46 @@ const watchNavbar=()=>{
     });
     state.observer.observe(document.body,{childList:true,subtree:true});
     placeButton();
+};
+
+const MODAL_BUTTON_ATTR='data-yd-screenshot-modal-button';
+
+const syncNoItemsScreenshotButtons=()=>{
+    if(state.destroyed||state.suspended)return;
+    const activeFooters=new Set();
+    document.querySelectorAll('.modal-dialog .modal-footer').forEach(footer=>{
+        const modal=footer.closest('.modal-dialog');
+        if(!modal||!/No items need to check/i.test(modal.innerText||''))return;
+        activeFooters.add(footer);
+        if(footer.querySelector('['+MODAL_BUTTON_ATTR+'="true"]'))return;
+        const ok=footer.querySelector('button.btn-primary');
+        if(!ok)return;
+        const button=document.createElement('button');
+        button.type='button';
+        button.className=ok.className;
+        button.textContent='Screenshot';
+        button.title='Capture this Odoo validation message';
+        button.setAttribute('aria-label','Screenshot');
+        button.setAttribute(MODAL_BUTTON_ATTR,'true');
+        button.setAttribute('data-yd-screenshotshot-exclude','true');
+        button.classList.add('yd-screenshotshot-exclude');
+        button.addEventListener('click',event=>{
+            event.preventDefault();
+            event.stopPropagation();
+            handleClick({},button);
+        },{signal:state.controller.signal});
+        ok.insertAdjacentElement('afterend',button);
+    });
+    document.querySelectorAll('['+MODAL_BUTTON_ATTR+'="true"]').forEach(button=>{
+        if(!activeFooters.has(button.closest('.modal-footer')))button.remove();
+    });
+};
+
+const watchNoItemsModal=()=>{
+    if(state.modalObserver||state.destroyed||state.suspended||!document.body)return;
+    state.modalObserver=new MutationObserver(syncNoItemsScreenshotButtons);
+    state.modalObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
+    syncNoItemsScreenshotButtons();
 };
 
 const ensureLibrary=async()=>{
@@ -269,14 +320,188 @@ const captureCanvas=async()=>{
     }
 };
 
-const cleanCapture=async(signal)=>{
+// Yodawy Screenshot Helper extension (EXTENSIONS/screenshot-helper): when installed it marks the
+// page and captures the visible tab as an exact PNG with no permission prompt at all.
+const HELPER_ATTR='data-yd-screenshot-helper';
+const hasScreenshotHelper=()=>document.documentElement?.hasAttribute(HELPER_ATTR)===true;
+
+const dataUrlToBlob=dataUrl=>{
+    const match=/^data:([^;,]+);base64,(.*)$/.exec(String(dataUrl||''));
+    if(!match)throw new Error('SCREENSHOT_HELPER_BAD_IMAGE');
+    const binary=atob(match[2]);
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return new Blob([bytes],{type:match[1]});
+};
+
+const requestHelperCapture=()=>new Promise((resolve,reject)=>{
+    const id='yd-shot-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    const origin=location.origin;
+    let timer=null;
+    const onMessage=event=>{
+        if(event.source!==window||event.origin!==origin)return;
+        const data=event.data;
+        if(!data||data.type!=='yd-screenshot-helper:result'||data.id!==id)return;
+        window.removeEventListener('message',onMessage);
+        clearTimeout(timer);
+        if(data.ok&&data.dataUrl){
+            try{resolve(dataUrlToBlob(data.dataUrl));}catch(error){reject(error);}
+        }else{
+            reject(new Error(data.error||'SCREENSHOT_HELPER_FAILED'));
+        }
+    };
+    window.addEventListener('message',onMessage);
+    timer=setTimeout(()=>{
+        window.removeEventListener('message',onMessage);
+        reject(new Error('SCREENSHOT_HELPER_TIMEOUT'));
+    },8000);
+    window.postMessage({type:'yd-screenshot-helper:capture',id},origin);
+});
+
+// If the helper fails mid-capture (removed or updated while Odoo stayed open), html2canvas
+// still produces the image while the tools are hidden.
+const createHelperGrabber=()=>({
+    grab:async()=>{
+        try{
+            return await requestHelperCapture();
+        }catch{
+            return await captureCanvas();
+        }
+    },
+    release(){}
+});
+
+// Native tab capture (Chromium): the browser hands over the real pixels of this tab, so the
+// image is exactly what Odoo shows, with no re-rendering. It needs one "Allow" click per shot.
+// Anything else (no API, not Chromium, capture failure) falls back to html2canvas.
+const supportsTabCapture=()=>{
+    if(typeof navigator.mediaDevices?.getDisplayMedia!=='function')return false;
+    const brands=navigator.userAgentData?.brands;
+    if(Array.isArray(brands))return brands.some(b=>/Chromium|Google Chrome|Microsoft Edge/i.test(b.brand));
+    return /Chrome\/|Edg\//.test(navigator.userAgent)&&!/Firefox\//.test(navigator.userAgent);
+};
+
+// Must be called synchronously inside the click handler (needs the user gesture).
+const requestTabStream=()=>{
+    if(!supportsTabCapture())return null;
+    try{
+        return navigator.mediaDevices.getDisplayMedia({
+            video:{displaySurface:'browser',frameRate:{ideal:30}},
+            audio:false,
+            preferCurrentTab:true,
+            selfBrowserSurface:'include',
+            surfaceSwitching:'exclude',
+            systemAudio:'exclude',
+            monitorTypeSurfaces:'exclude'
+        });
+    }catch{
+        return null;
+    }
+};
+
+const stopStream=stream=>{
+    try{stream?.getTracks().forEach(track=>track.stop());}catch{}
+};
+
+const createTabGrabber=async stream=>{
+    const track=stream.getVideoTracks()[0];
+    if(!track||track.getSettings?.().displaySurface&&track.getSettings().displaySurface!=='browser'){
+        stopStream(stream);
+        throw new Error('SCREENSHOT_TAB_ONLY');
+    }
+    const video=document.createElement('video');
+    video.muted=true;
+    video.playsInline=true;
+    video.srcObject=stream;
+    await video.play();
+    // Frames reach the page a little after the browser captures them, so a frame delivered just
+    // after the tools were hidden can still show them. Wait SETTLE_MS after the clean paint and
+    // make sure at least one frame arrived after it; then the video shows the clean page.
+    const SETTLE_MS=150;
+    let lastDelivered=0;
+    const canTrack=typeof video.requestVideoFrameCallback==='function';
+    const onFrame=now=>{
+        lastDelivered=now;
+        if(video.srcObject)video.requestVideoFrameCallback(onFrame);
+    };
+    if(canTrack)video.requestVideoFrameCallback(onFrame);
+    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,Math.max(0,ms)));
+    const settle=async cleanSince=>{
+        const since=Number.isFinite(cleanSince)?cleanSince:performance.now();
+        await sleep(since+SETTLE_MS-performance.now());
+        const deadline=since+SETTLE_MS*2;
+        while(canTrack&&lastDelivered<since&&performance.now()<deadline)await sleep(16);
+    };
+    const release=()=>{
+        stopStream(stream);
+        video.srcObject=null;
+    };
+    // cleanSince: time of the first animation frame after the tools were hidden. A frame captured
+    // after it shows the clean page; anything earlier may still show a tool.
+    const grab=async({cleanSince}={})=>{
+        try{
+            await settle(cleanSince);
+            const width=video.videoWidth,height=video.videoHeight;
+            if(!width||!height)throw new Error('SCREENSHOT_EMPTY');
+            const canvas=document.createElement('canvas');
+            canvas.width=width;
+            canvas.height=height;
+            canvas.getContext('2d').drawImage(video,0,0,width,height);
+            release();
+            return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('SCREENSHOT_IMAGE_CREATION_FAILED')),'image/png'));
+        }finally{
+            release();
+        }
+    };
+    return {grab,release};
+};
+
+const prepareGrabber=async(streamPromise,signal)=>{
+    if(!streamPromise)return null;
+    let stream;
+    try{
+        stream=await streamPromise;
+    }catch(error){
+        if(error?.name==='NotAllowedError'||error?.name==='AbortError')throw new DOMException('Screenshot cancelled','AbortError');
+        return null;
+    }
+    if(signal?.aborted){
+        stopStream(stream);
+        throw new DOMException('Screenshot cancelled','AbortError');
+    }
+    try{
+        const grabber=await createTabGrabber(stream);
+        signal?.addEventListener('abort',grabber.release,{once:true});
+        return grabber;
+    }catch{
+        stopStream(stream);
+        return null;
+    }
+};
+
+const cleanCapture=async(signal,captureOptions={})=>{
+    const grabber=captureOptions.useHelper?createHelperGrabber():await prepareGrabber(captureOptions.tabStream,signal);
+    if(signal?.aborted){
+        grabber?.release();
+        throw new DOMException('Screenshot cancelled','AbortError');
+    }
     const coordinator=window.YODAWY_SCREENSHOT_COORDINATOR;
     if(coordinator&&typeof coordinator.capture==='function'){
-        return coordinator.capture({
-            requesterToolId:TOOL_ID,
-            scale:Math.min(2,Math.max(1,window.devicePixelRatio||1)),
-            renderer:typeof window.html2canvas==='function'?window.html2canvas:undefined
-        });
+        try{
+            return await coordinator.capture({
+                requesterToolId:TOOL_ID,
+                scale:Math.min(2,Math.max(1,window.devicePixelRatio||1)),
+                renderer:typeof window.html2canvas==='function'?window.html2canvas:undefined,
+                grabFrame:grabber?grabber.grab:undefined,
+                destroyTools:captureOptions.destroyTools===true
+            });
+        }finally{
+            grabber?.release();
+        }
+    }
+    if(captureOptions.destroyTools===true){
+        grabber?.release();
+        throw new Error('SCREENSHOT_COORDINATOR_UNAVAILABLE');
     }
     const excludedSelectors=[
         '#yd-dashboard-menu-item','#yd-launcher','#yd-dashboard-root','.yd-select-portal-menu',
@@ -295,7 +520,7 @@ const cleanCapture=async(signal)=>{
     const restoreErrors=[];
     try{
         if(signal?.aborted)throw new DOMException('Screenshot cancelled','AbortError');
-        await ensureLibrary();
+        if(!grabber)await ensureLibrary();
         if(signal?.aborted)throw new DOMException('Screenshot cancelled','AbortError');
         for(const [id,instance] of entries){
             const pauseFn=typeof instance.pause==='function'?instance.pause.bind(instance):typeof instance.suspend==='function'?instance.suspend.bind(instance):null;
@@ -309,12 +534,15 @@ const cleanCapture=async(signal)=>{
             el.style.setProperty('display','none','important');
             el.style.setProperty('visibility','hidden','important');
         });
+        let cleanSince;
+        requestAnimationFrame(()=>{cleanSince=performance.now();});
         await waitFrame();
         if(signal?.aborted)throw new DOMException('Screenshot cancelled','AbortError');
-        blob=await captureCanvas();
+        blob=grabber?await grabber.grab({cleanSince}):await captureCanvas();
     }catch(error){
         captureError=error;
     }finally{
+        grabber?.release();
         for(const s of hidden.reverse()){
             if(s.d)s.el.style.setProperty('display',s.d,s.dp);else s.el.style.removeProperty('display');
             if(s.v)s.el.style.setProperty('visibility',s.v,s.vp);else s.el.style.removeProperty('visibility');
@@ -347,8 +575,8 @@ const downloadBlob=blob=>{
     setTimeout(()=>URL.revokeObjectURL(url),2000);
 };
 
-const runCapture=async(signal)=>{
-    const capturePromise=cleanCapture(signal);
+const runCapture=async(signal,captureOptions={})=>{
+    const capturePromise=cleanCapture(signal,captureOptions);
     let copied=false;
     if(navigator.clipboard?.write&&typeof ClipboardItem==='function'){
         try{
@@ -377,17 +605,18 @@ const runCapture=async(signal)=>{
     showToast('Clipboard unavailable — clean screenshot downloaded','warning');
 };
 
-const handleClick=()=>{
+const handleClick=(captureOptions={},triggerButton=null)=>{
     if(state.destroyed||state.suspended||state.busy)return;
     state.busy=true;
-    if(state.button){
-        state.button.disabled=true;
-        state.button.classList.add('yd-screenshot-working');
-    }
+    const activeButtons=[...new Set([state.button,triggerButton].filter(Boolean))];
+    activeButtons.forEach(button=>button.disabled=true);
+    state.button?.classList.add('yd-screenshot-working');
     removeToast();
 
     const abortController=new AbortController();
     state.captureAbortController=abortController;
+    const useHelper=hasScreenshotHelper();
+    const tabStream=useHelper?null:requestTabStream();
 
     showOverlay(()=>{
         abortController.abort();
@@ -395,7 +624,7 @@ const handleClick=()=>{
         showToast('Screenshot cancelled','warning');
     });
 
-    runCapture(abortController.signal).catch(error=>{
+    runCapture(abortController.signal,{...captureOptions,tabStream,useHelper}).catch(error=>{
         if(abortController.signal.aborted||error?.name==='AbortError')return;
         const message=String(error?.message||'SCREENSHOT_FAILED');
         const detail=message==='SCREENSHOT_CAPTURE_IN_PROGRESS'?'A screenshot capture is already in progress.':message.startsWith('TOOL_BUSY:')?'A tool is currently running: '+message.slice(10)+'. Stop it and try again.':message.startsWith('RESTORE_FAILED:')?'Some tools did not resume: '+message.slice(15)+'. Refresh Odoo before continuing.':message;
@@ -404,10 +633,8 @@ const handleClick=()=>{
         state.busy=false;
         state.captureAbortController=null;
         removeOverlay();
-        if(state.button){
-            state.button.disabled=false;
-            state.button.classList.remove('yd-screenshot-working');
-        }
+        activeButtons.forEach(button=>{if(button.isConnected)button.disabled=false;});
+        state.button?.classList.remove('yd-screenshot-working');
     });
 };
 
@@ -442,6 +669,7 @@ const instance={
         state.item.style.removeProperty('display');
         addStyle();
         watchNavbar();
+        watchNoItemsModal();
         state.button.disabled=state.busy;
         return true;
     },
@@ -460,6 +688,9 @@ const instance={
         window.YODAWY_TOOLS_MANAGER?.systrayMenu?.unregister?.(TOOL_ID);
         state.controller.abort();
         state.captureAbortController?.abort();
+        state.modalObserver?.disconnect();
+        state.modalObserver=null;
+        document.querySelectorAll('['+MODAL_BUTTON_ATTR+'="true"]').forEach(button=>button.remove());
         removeOverlay();
         state.observer?.disconnect();
         state.observer=null;
@@ -475,5 +706,6 @@ const instance={
 registry[TOOL_ID]=instance;
 addStyle();
 watchNavbar();
-ensureLibrary().catch(()=>{});
+watchNoItemsModal();
+if(!supportsTabCapture()&&!hasScreenshotHelper())ensureLibrary().catch(()=>{});
 })();

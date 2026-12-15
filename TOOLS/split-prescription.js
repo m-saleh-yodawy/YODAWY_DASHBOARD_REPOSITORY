@@ -37,6 +37,7 @@
         busy: false,
         dialog: null,
         observer: null,
+        renderFrame: 0,
         fetchRunning: false,
         mutationAttempted: false,
         completed: false,
@@ -1174,9 +1175,9 @@
 #${CONFIG.DIALOG_ID}{--yds-primary:#875A7B;--yds-primary-strong:#68465F;--yds-primary-soft:#EEE7ED;--yds-soft:#E1E1E1;--yds-bg:#FFFFFF;--yds-surface:#FFFFFF;--yds-surface-muted:#E1E1E1;--yds-text:#302632;--yds-muted:#776C78;--yds-border:#E8E0E8;--yds-input-border:#DED5DF;--yds-success:#176B3A;--yds-success-bg:#E3F3E9;--yds-danger:#B42318;--yds-danger-bg:#FDE8E7;--yds-info:#477EAA;position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:20px;background:rgba(28,21,30,.56);backdrop-filter:blur(3px);font-family:"Nunito Sans",Nunito,Arial,sans-serif;color:var(--yds-text);font-size:14px;line-height:20px}
 #${CONFIG.DIALOG_ID} *{box-sizing:border-box;font-family:inherit}
 #${CONFIG.DIALOG_ID} :lang(ar),#${CONFIG.DIALOG_ID} :lang(ar) input,#${CONFIG.DIALOG_ID} :lang(ar) select{font-family:"Cairo","Noto Sans Arabic",Arial,sans-serif}
-#${CONFIG.DIALOG_ID} .yds-panel{width:min(660px,calc(100vw - 32px));max-height:min(780px,calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--yds-border);border-radius:14px;background:var(--yds-bg);color:var(--yds-text);box-shadow:0 20px 56px rgba(24,16,27,.22);animation:yds-modal-enter .16s cubic-bezier(.4,0,.2,1) both}
+#${CONFIG.DIALOG_ID} .yds-panel{width:min(660px,calc(100vw - 32px));max-height:min(780px,calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--yds-border);border-radius:16px;background:var(--yds-bg);color:var(--yds-text);box-shadow:0 20px 56px rgba(24,16,27,.22);animation:yds-modal-enter .16s cubic-bezier(.4,0,.2,1) both}
 #${CONFIG.DIALOG_ID} .yds-head{display:flex;align-items:center;gap:12px;min-width:0;padding:18px 20px;border-bottom:1px solid var(--yds-border);background:var(--yds-surface)}
-#${CONFIG.DIALOG_ID} .yds-brand-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--o-brand-primary,#714B67);border-radius:9px;background:var(--o-brand-primary,#714B67);color:#fff;font-size:16px;font-weight:800;line-height:1}
+#${CONFIG.DIALOG_ID} .yds-brand-mark{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--o-brand-primary,#714B67);border-radius:8px;background:var(--o-brand-primary,#714B67);color:#fff;font-size:16px;font-weight:800;line-height:1}
 #${CONFIG.DIALOG_ID} .yds-head-copy{display:flex;flex:1;flex-direction:column;gap:1px;min-width:0}
 #${CONFIG.DIALOG_ID} .yds-close-panel{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;margin-left:auto;padding:0;border:1px solid var(--yds-border);border-radius:8px;background:transparent;color:var(--yds-muted);font-size:23px;font-weight:400;line-height:1;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
 #${CONFIG.DIALOG_ID} .yds-close-panel:hover{border-color:var(--yds-input-border);background:var(--yds-surface-muted);color:var(--yds-text)}
@@ -1206,12 +1207,12 @@
 #${CONFIG.DIALOG_ID} .yds-select-all input{accent-color:#fff}
 #${CONFIG.DIALOG_ID} .yds-drug-copy{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 #${CONFIG.DIALOG_ID} .yds-drug-name{color:var(--yds-text);font-size:14px;font-weight:600;line-height:20px;overflow-wrap:anywhere}
-#${CONFIG.DIALOG_ID} .yds-drug-hzb{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:0;padding:1px 6px;border:1px solid var(--yds-border);border-radius:5px;background:var(--yds-surface-muted);color:var(--yds-muted);font-size:11px;font-weight:500;line-height:16px;font-variant-numeric:tabular-nums}
-#${CONFIG.DIALOG_ID} .yds-drug-state{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;margin-left:auto;padding:2px 7px;border:1px solid #A8D5B7;border-radius:999px;background:var(--yds-success-bg);color:var(--yds-success);font-size:11px;font-weight:700;line-height:16px;white-space:nowrap}
+#${CONFIG.DIALOG_ID} .yds-drug-hzb{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:0;padding:1px 6px;border:1px solid var(--yds-border);border-radius:4px;background:var(--yds-surface-muted);color:var(--yds-muted);font-size:12px;font-weight:500;line-height:16px;font-variant-numeric:tabular-nums}
+#${CONFIG.DIALOG_ID} .yds-drug-state{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;margin-left:auto;padding:2px 7px;border:1px solid #A8D5B7;border-radius:999px;background:var(--yds-success-bg);color:var(--yds-success);font-size:12px;font-weight:700;line-height:16px;white-space:nowrap}
 #${CONFIG.DIALOG_ID} .yds-drug-state[hidden]{display:none!important}
 #${CONFIG.DIALOG_ID} .yds-drug-state[data-kind="error"]{border-color:#E5B1AE;background:var(--yds-danger-bg);color:var(--yds-danger)}
 #${CONFIG.DIALOG_ID} .yds-drug-state[data-kind="pending"]{border-color:#D4B46A;background:#FBF4E2;color:#8A641B}
-#${CONFIG.DIALOG_ID} .yds-row-state-icon{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--yds-success);color:#fff;font-size:10px;font-weight:700}
+#${CONFIG.DIALOG_ID} .yds-row-state-icon{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--yds-success);color:#fff;font-size:12px;font-weight:700}
 #${CONFIG.DIALOG_ID} .yds-drug-state[data-kind="error"] .yds-row-state-icon{background:var(--yds-danger)}
 #${CONFIG.DIALOG_ID} .yds-footer{display:flex;flex-direction:column;gap:10px;padding:12px 20px 16px;border-top:1px solid var(--yds-border);background:var(--yds-surface)}
 #${CONFIG.DIALOG_ID} .yds-status{display:none;align-items:center;gap:9px;min-height:36px;padding:7px 10px;margin:0;border:1px solid var(--yds-border);border-radius:8px;background:var(--yds-surface-muted);color:var(--yds-text);font-size:13px;font-weight:600;line-height:18px}
@@ -1719,34 +1720,66 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
         }
     }
 
+    function findButtonBox() {
+        const candidates = [...document.querySelectorAll('.o_form_view .oe_button_box, .o_form_renderer .oe_button_box, .oe_button_box')]
+            .filter(box => box.isConnected && !box.closest('.modal,.o_dialog'))
+            .map(box => {
+                const nativeCount = [...box.children].filter(element => element.matches?.('.oe_stat_button') && element.id !== CONFIG.BUTTON_ID).length;
+                const rect = box.getBoundingClientRect();
+                const style = getComputedStyle(box);
+                return { box, nativeCount, rect, style };
+            })
+            .filter(item => item.nativeCount > 0 && item.rect.width > 0 && item.rect.height > 0 && item.style.display !== 'none' && item.style.visibility !== 'hidden')
+            .sort((left, right) => right.nativeCount - left.nativeCount || right.rect.width - left.rect.width);
+        return candidates[0]?.box || null;
+    }
+
     function createButton() {
-        if (state.destroyed || state.suspended || document.getElementById(CONFIG.BUTTON_ID)) return false;
-        const container = [...document.querySelectorAll('.o_not_full.oe_button_box, .oe_button_box')].find(element => element.isConnected);
+        if (state.destroyed || state.suspended) return false;
+        const container = findButtonBox();
         if (!container) return false;
         injectStyles();
-        const button = document.createElement('button');
-        button.id = CONFIG.BUTTON_ID;
-        button.setAttribute('data-yd-screenshot-exclude', 'true');
-        window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(button, { toolId: TOOL_ID });
-        button.type = 'button';
-        button.className = 'btn oe_stat_button';
-        button.title = 'Create split prescription directly';
-        button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg') + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
-        button.addEventListener('click', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (button.disabled || button.dataset.loading === '1') return;
-            startSplit();
-        });
+        const existing = document.getElementById(CONFIG.BUTTON_ID);
+        const button = existing || document.createElement('button');
+        if (!existing) {
+            button.id = CONFIG.BUTTON_ID;
+            button.setAttribute('data-yd-screenshot-exclude', 'true');
+            window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(button, { toolId: TOOL_ID });
+            button.type = 'button';
+            button.className = 'btn oe_stat_button';
+            button.title = 'Create split prescription directly';
+            let iconMarkup = '';
+            try {
+                iconMarkup = window.YODAWY_TOOL_ICONS.renderSvgById(TOOL_ID,18,'yd-tool-icon-svg') || '<span class="fa-solid fa-arrows-split-up-and-left"></span>';
+            } catch {
+                iconMarkup = '<span class="fa-solid fa-arrows-split-up-and-left"></span>';
+            }
+            button.innerHTML = '<i class="o_button_icon yd-tool-icon-host">' + iconMarkup + '</i><div class="o_stat_info"><span class="o_stat_text">Direct Split</span></div>';
+            button.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (button.disabled || button.dataset.loading === '1') return;
+                startSplit();
+            });
+        }
         const confirmation = container.querySelector(':scope > #tm-confirmation-buttons');
         const rtl = getComputedStyle(container).direction === 'rtl';
-        if (confirmation) container.insertBefore(button, rtl ? confirmation : confirmation.nextSibling);
+        let target;
+        if (confirmation) target = rtl ? confirmation : confirmation.nextSibling;
         else {
-            const nativeButtons = [...container.children].filter(element => element.matches?.('button.oe_stat_button') && element.id !== CONFIG.BUTTON_ID);
-            const target = rtl ? nativeButtons[nativeButtons.length - 1]?.nextSibling || null : nativeButtons[0] || null;
-            container.insertBefore(button, target);
+            const nativeButtons = [...container.children].filter(element => element.matches?.('.oe_stat_button') && element.id !== CONFIG.BUTTON_ID);
+            target = rtl ? nativeButtons[nativeButtons.length - 1]?.nextSibling || null : nativeButtons[0] || null;
         }
-        return true;
+        if (button.parentElement !== container || (target !== button && button.nextSibling !== target)) container.insertBefore(button, target);
+        return !existing;
+    }
+
+    function scheduleInit() {
+        if (state.destroyed || state.suspended || state.renderFrame) return;
+        state.renderFrame = requestAnimationFrame(() => {
+            state.renderFrame = 0;
+            if (!state.destroyed && !state.suspended) init();
+        });
     }
 
     function isTicketForm() {
@@ -1767,17 +1800,21 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
     const observe = () => {
         if (state.destroyed || state.suspended || !document.body || state.observer) return;
         state.observer = new MutationObserver(records => {
-            if (state.destroyed || state.suspended || document.getElementById(CONFIG.BUTTON_ID) || !isTicketForm()) return;
-            const container = document.querySelector('.o_not_full.oe_button_box, .oe_button_box');
-            if (!container) return;
-            const changed = records.some(record =>
-                record.target === container || container.contains(record.target) ||
-                [...record.addedNodes].some(node => node.nodeType === Node.ELEMENT_NODE && (node === container || node.contains?.(container) || node.matches?.('.o_not_full.oe_button_box, .oe_button_box') || node.querySelector?.('.o_not_full.oe_button_box, .oe_button_box')))
-            );
-            if (changed) init();
+            if (state.destroyed || state.suspended || !isTicketForm()) return;
+            const changed = records.some(record => {
+                const target = record.target?.nodeType === Node.ELEMENT_NODE ? record.target : record.target?.parentElement;
+                if (target?.closest('.oe_button_box')) return true;
+                return [...record.addedNodes, ...record.removedNodes].some(node =>
+                    node.nodeType === Node.ELEMENT_NODE &&
+                    (node.matches?.('.oe_button_box, .oe_stat_button') || node.querySelector?.('.oe_button_box, .oe_stat_button'))
+                );
+            });
+            if (changed) scheduleInit();
         });
-        state.observer.observe(document.body, { childList: true, subtree: true });
+        state.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     };
+
+    const layoutChange = () => scheduleInit();
 
     const routeChange = () => {
         if (!state.destroyed && !state.suspended) init();
@@ -1818,7 +1855,10 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
             state.suspended = false;
             state.observer?.disconnect();
             state.observer = null;
+            if (state.renderFrame) cancelAnimationFrame(state.renderFrame);
+            state.renderFrame = 0;
             window.removeEventListener('hashchange', routeChange);
+            window.removeEventListener('resize', layoutChange);
             closeDialog(true);
             revealDeferredChatterMessages();
             document.getElementById(CONFIG.BUTTON_ID)?.remove();
@@ -1830,5 +1870,6 @@ html.dark #${CONFIG.DIALOG_ID},html[data-theme="dark"] #${CONFIG.DIALOG_ID},body
     registry[TOOL_ID] = instance;
     observe();
     window.addEventListener('hashchange', routeChange);
+    window.addEventListener('resize', layoutChange);
     init();
 })();

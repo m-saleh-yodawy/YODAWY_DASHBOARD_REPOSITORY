@@ -1,11 +1,11 @@
 (async function (PAGE, STORE) {
     'use strict';
-    if (PAGE.__YD_CLOUD_LOADER__) return;
-    PAGE.__YD_CLOUD_LOADER__ = true;
+    if (PAGE.__YD_BOOKMARK_BOOTSTRAP__) return;
+    PAGE.__YD_BOOKMARK_BOOTSTRAP__ = true;
 try { PAGE.YODAWY_INPUT_TYPOGRAPHY?.destroy?.(); } catch {}
 const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     const runtime = API + '/runtime/';
-    const ASSET_VERSION = '20261201-page-context-fetch-v33';
+    const ASSET_VERSION = '20261212-role-engine-fix-v1';
     const messages = await PAGE.fetch(API + '/system-messages.json', { cache: 'no-store' }).then(response => response.ok ? response.json() : { messages: {} }).then(data => data.messages || {}).catch(() => ({}));
     const showError = failure => {
         if (PAGE.document.getElementById('yd-cloud-error')) return;
@@ -14,9 +14,10 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         const item = messages[code] || messages.UNKNOWN_ERROR || { title: 'SYSTEM ERROR', message: 'AN UNEXPECTED ERROR OCCURRED.' };
         const root = PAGE.document.createElement('div');
         root.id = 'yd-cloud-error';
-        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:rgba(33,37,41,.56);font:13px/1.5 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif';
         const card = PAGE.document.createElement('section');
-        card.style.cssText = 'width:min(420px,calc(100% - 32px));padding:26px;border-radius:14px;background:#fff;color:#302833;border-top:5px solid #875A7B;box-shadow:0 18px 60px #0005';
+        card.setAttribute('role', 'alertdialog');
+        card.style.cssText = 'width:min(440px,100%);box-sizing:border-box;padding:24px;border-radius:16px;background:#fff;color:#212529;border-top:4px solid #b42318;box-shadow:0 12px 40px rgba(33,37,41,.22)';
         const title = PAGE.document.createElement('h3');
         title.textContent = item.title || 'SYSTEM ERROR';
         const message = PAGE.document.createElement('p');
@@ -24,7 +25,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         message.textContent = (item.message || 'AN UNEXPECTED ERROR OCCURRED.') + (detail && detail !== code && detail !== item.message ? '\n\nDETAIL: ' + detail : '') + '\nERROR CODE: ' + code;
         const button = PAGE.document.createElement('button');
         button.textContent = 'CLOSE';
-        button.style.cssText = 'padding:10px 22px;border:0;border-radius:7px;background:#875A7B;color:#fff;cursor:pointer';
+        button.style.cssText = 'height:36px;padding:0 16px;border:1px solid #8c959f;border-radius:8px;background:#fff;color:#017e84;font:inherit;font-weight:700;cursor:pointer';
         button.onclick = () => root.remove();
         card.append(title, message, button);
         root.append(card);
@@ -70,14 +71,29 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         link.onerror = () => resolve(false);
         if (!existing) (PAGE.document.head || PAGE.document.documentElement).append(link);
     });
-    const loadScript = path => new Promise((resolve, reject) => {
+    const loadScript = async path => {
+        const response = await PAGE.fetch(runtime + path + '?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
+        if (!response.ok) {
+            const error = new Error('RUNTIME_ASSET_UNAVAILABLE: ' + path + ' (HTTP ' + response.status + ')');
+            error.code = 'RUNTIME_ASSET_UNAVAILABLE';
+            throw error;
+        }
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+        const source = await response.text();
+        if (!/(?:java|ecma)script/i.test(contentType) || !source.trim() || /^\s*(?:<!doctype\s+html|<html\b)/i.test(source)) {
+            const error = new Error('RUNTIME_ASSET_INVALID: ' + path + ' (Content-Type: ' + (contentType || 'missing') + ')');
+            error.code = 'RUNTIME_ASSET_INVALID';
+            throw error;
+        }
         const script = PAGE.document.createElement('script');
-        script.src = runtime + path + '?v=' + ASSET_VERSION;
-        script.async = false;
-        script.onload = () => { script.remove(); resolve(true); };
-        script.onerror = () => { script.remove(); reject(new Error('RUNTIME_ASSET_FAILED: ' + path)); };
-        (PAGE.document.head || PAGE.document.documentElement).append(script);
-    });
+        script.textContent = source;
+        try {
+            (PAGE.document.head || PAGE.document.documentElement).append(script);
+        } finally {
+            script.remove();
+        }
+        return true;
+    };
     let accessToken = '';
     let user = null;
     let context = null;
@@ -115,27 +131,55 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
     };
     const mountLogin = () => new Promise(resolve => {
         const root = PAGE.document.createElement('div');
-        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#17131acc;font:14px Arial,sans-serif';
+        root.id = 'yd-cloud-login';
+        root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:16px;background:rgba(33,37,41,.56);font:13px/1.5 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif;color:#212529';
+        const style = PAGE.document.createElement('style');
+        style.textContent = '#yd-cloud-login form{width:min(400px,100%);box-sizing:border-box;padding:32px;border-radius:16px;background:#fff;display:grid;gap:16px;box-shadow:0 12px 40px rgba(33,37,41,.22);border-top:4px solid #875A7B}' +
+            '#yd-cloud-login h2{margin:0;font-size:20px;font-weight:700;line-height:1.3;color:#212529}' +
+            '#yd-cloud-login .yd-login-sub{margin:-12px 0 0;font-size:13px;color:#5c636a}' +
+            '#yd-cloud-login label{display:grid;gap:4px;font-size:12px;font-weight:600;color:#495057}' +
+            '#yd-cloud-login input{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid #8c959f;border-radius:8px;background:#fff;color:#212529;font:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}' +
+            '#yd-cloud-login input:hover{border-color:#495057}' +
+            '#yd-cloud-login input:focus{border-color:#017e84;box-shadow:0 0 0 3px rgba(1,126,132,.32)}' +
+            '#yd-cloud-login input::placeholder{color:#5c636a;opacity:1}' +
+            '#yd-cloud-login button{height:40px;margin-top:4px;border:0;border-radius:8px;background:#017e84;color:#fff;font:inherit;font-size:14px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:background-color .15s,box-shadow .15s}' +
+            '#yd-cloud-login button:hover:not(:disabled){background:#01666b;box-shadow:0 1px 3px rgba(33,37,41,.2)}' +
+            '#yd-cloud-login button:active:not(:disabled){background:#015a5e}' +
+            '#yd-cloud-login button:focus-visible{outline:2px solid #017e84;outline-offset:2px}' +
+            '#yd-cloud-login button:disabled{opacity:.6;cursor:progress}' +
+            '#yd-cloud-login .yd-login-error{margin:0;min-height:20px;font-size:13px;color:#b42318}' +
+            '#yd-cloud-login .yd-login-error:not(:empty){padding:8px 12px;border-radius:8px;background:#fdecea}';
         const form = PAGE.document.createElement('form');
-        form.style.cssText = 'width:min(380px,calc(100% - 32px));padding:28px;border-radius:16px;background:#fff;color:#302833;display:grid;gap:14px;box-shadow:0 18px 60px #0005';
+        form.setAttribute('aria-labelledby', 'yd-cloud-login-title');
         const heading = PAGE.document.createElement('h2');
+        heading.id = 'yd-cloud-login-title';
         heading.textContent = 'YODAWY Dashboard';
+        const subtitle = PAGE.document.createElement('p');
+        subtitle.className = 'yd-login-sub';
+        subtitle.textContent = 'Sign in to your workspace';
         const username = PAGE.document.createElement('input');
         username.placeholder = 'User ID';
         username.autocomplete = 'username';
         username.required = true;
+        username.spellcheck = false;
         const password = PAGE.document.createElement('input');
         password.placeholder = 'Password';
         password.type = 'password';
         password.autocomplete = 'current-password';
         password.required = true;
+        const field = (text, input) => {
+            const label = PAGE.document.createElement('label');
+            label.append(text, input);
+            return label;
+        };
         const button = PAGE.document.createElement('button');
+        button.type = 'submit';
         button.textContent = 'SIGN IN';
-        button.style.cssText = 'padding:12px;border:0;border-radius:7px;background:#875A7B;color:#fff;font-weight:700;cursor:pointer';
         const error = PAGE.document.createElement('p');
-        error.style.cssText = 'margin:0;color:#a22;min-height:18px';
-        form.append(heading, username, password, button, error);
-        root.append(form);
+        error.className = 'yd-login-error';
+        error.setAttribute('role', 'alert');
+        form.append(heading, subtitle, field('User ID', username), field('Password', password), button, error);
+        root.append(style, form);
         PAGE.document.body.append(root);
         form.onsubmit = async event => {
             event.preventDefault();
@@ -177,6 +221,22 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         if (!await loadStyle('fa-icons.css')) {
             const error = new Error('FONT_AWESOME_STYLESHEET_UNAVAILABLE: ' + runtime + 'fa-icons.css');
             error.code = 'FONT_AWESOME_STYLESHEET_UNAVAILABLE';
+            throw error;
+        }
+        // Same shared theme as the Tampermonkey bootstrap, so both launchers look identical.
+        const themeResponse = await PAGE.fetch(runtime + 'material-theme.css?v=' + ASSET_VERSION, { mode: 'cors', cache: 'no-store', credentials: 'omit' });
+        if (!themeResponse.ok) {
+            const error = new Error('MATERIAL_THEME_UNAVAILABLE: HTTP ' + themeResponse.status);
+            error.code = 'MATERIAL_THEME_UNAVAILABLE';
+            throw error;
+        }
+        const themeStyle = PAGE.document.getElementById('yd-material-theme-style') || PAGE.document.createElement('style');
+        themeStyle.id = 'yd-material-theme-style';
+        themeStyle.textContent = await themeResponse.text();
+        if (!themeStyle.isConnected) (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
+        if (!themeStyle.sheet) {
+            const error = new Error('MATERIAL_THEME_STYLESHEET_NOT_APPLIED');
+            error.code = 'MATERIAL_THEME_STYLESHEET_NOT_APPLIED';
             throw error;
         }
         const fontAssets = [
@@ -249,10 +309,25 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
             YODAWY.announcements.load()
         ]);
         const roleAsset = user.role === 'SUPER_ADMIN' ? 'super-admin-engine.js' : user.role === 'ADMIN' ? 'admin-engine.js' : 'user-engine.js';
+        const roleEngineKey = user.role === 'SUPER_ADMIN' ? 'YODAWY_SUPER_ADMIN_ENGINE' : user.role === 'ADMIN' ? 'YODAWY_ADMIN_ENGINE' : 'YODAWY_USER_ENGINE';
         await loadScript(roleAsset);
-        const engine = user.role === 'SUPER_ADMIN' ? PAGE.YODAWY_SUPER_ADMIN_ENGINE : user.role === 'ADMIN' ? PAGE.YODAWY_ADMIN_ENGINE : PAGE.YODAWY_USER_ENGINE;
-        if (!engine || typeof YODAWY.init !== 'function') throw new Error('ROLE_ENGINE_UNAVAILABLE');
-        await YODAWY.init();
+        const engine = PAGE[roleEngineKey];
+        if (!engine || typeof engine.initialize !== 'function') {
+            const failure = new Error('The role engine asset did not register: ' + roleAsset + ' (' + user.role + ')');
+            failure.code = 'ROLE_ENGINE_NOT_REGISTERED';
+            throw failure;
+        }
+        if (typeof YODAWY.init !== 'function') {
+            const failure = new Error('The role engine did not expose YODAWY.init(): ' + roleAsset);
+            failure.code = 'ROLE_ENGINE_INIT_MISSING';
+            throw failure;
+        }
+        const roleInitialized = await YODAWY.init();
+        if (roleInitialized !== true) {
+            const failure = new Error('The role engine returned an invalid initialization result: ' + roleAsset);
+            failure.code = 'ROLE_ENGINE_INIT_FAILED';
+            throw failure;
+        }
         await YODAWY.tools.sync();
         await loadScript('live-update-engine.js');
         await PAGE.YODAWY_LIVE_UPDATE_ENGINE?.start?.();
@@ -260,7 +335,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         if (toolSyncFailures.length) PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-tools-sync-error', { detail: { failures: toolSyncFailures } }));
         PAGE.dispatchEvent(new PAGE.CustomEvent('yodawy-cloud-ready', { detail: { user, data } }));
     } catch (error) {
-        PAGE.__YD_CLOUD_LOADER__ = false;
+        PAGE.__YD_BOOKMARK_BOOTSTRAP__ = false;
         showError(error);
     }
 

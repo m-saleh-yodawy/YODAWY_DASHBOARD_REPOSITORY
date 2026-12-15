@@ -1,7 +1,7 @@
 // @name         CTOPIA Call
 // @version      1
 // @author       Mohamed Saleh
-// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session through the YODAWY Dashboard Worker.
+// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session through the Development Worker.
 // @match        https://odoo.yodawy.com/web*
 // @grant        none
 
@@ -11,8 +11,8 @@
     const registry = PAGE.YODAWY_TOOL_INSTANCES ||= Object.create(null);
     if (registry[TOOL_ID]) return;
     const API = PAGE.YODAWY_CLOUD_CONTEXT?.request;
-    if (typeof API !== 'function') throw new Error('CTOPIA Call requires the authenticated YODAWY Dashboard bookmarklet.');
-    const DEVICE_KEY = 'yd-prod:ctopia-paired-device-v1';
+    if (typeof API !== 'function') throw new Error('CTOPIA Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
+    const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
     const CALL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
     const END_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
     const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), toast: null, toastTimer: 0 };
