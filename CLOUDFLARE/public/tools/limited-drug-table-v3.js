@@ -57,10 +57,11 @@ ${P} .yodawy-accordion-header.open,${P} .yodawy-accordion-header.yd-ldt-closing{
 ${P} .yodawy-accordion-header::after{content:""!important;display:none!important;position:absolute!important;right:-8px!important;bottom:0!important;width:8px!important;height:8px!important;background:radial-gradient(circle at 100% 0,transparent 7.5px,${PURPLE} 8px)!important;pointer-events:none!important;transition:background .15s ease!important}
 ${P} .yodawy-accordion-header.open::after,${P} .yodawy-accordion-header.yd-ldt-closing::after{display:block!important}
 ${P} .yodawy-copy-all-label,${P} .yodawy-drug-title{flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;background:transparent!important;color:#fff!important;font-size:13px!important;font-weight:700!important;line-height:1.35!important;letter-spacing:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
+${P} .yodawy-copy-all-label{flex:0 1 auto!important}
 ${P} .yodawy-copy-all-count{flex:0 0 auto!important;min-width:20px!important;margin:0!important;padding:0 6px!important;border-radius:999px!important;background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:20px!important;text-align:center!important}
 ${P} .yodawy-chevron{flex:0 0 auto!important;display:inline-block!important;width:16px!important;height:16px!important;margin:0!important;padding:0!important;color:#fff!important;font-size:12px!important;line-height:16px!important;text-align:center!important;transition:transform .22s ease!important}
 ${P} .open>.yodawy-chevron{transform:rotate(180deg)!important}
-${P} .yodawy-copy-all-actions,${P} .yodawy-header-actions{grid-column:2!important;display:flex!important;align-items:center!important;gap:4px!important;min-height:32px!important;margin:0!important;padding:0!important;background:transparent!important}
+${P} .yodawy-copy-all-actions,${P} .yodawy-header-actions{grid-column:2!important;display:flex!important;align-items:center!important;gap:8px!important;min-height:32px!important;margin:0!important;padding:0!important;background:transparent!important}
 ${P} .yodawy-copy-all-button,${P} .yodawy-copy-one,${P} .yodawy-without-alt{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 32px!important;width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:${PURPLE}!important;color:#fff!important;box-shadow:none!important;cursor:pointer!important;pointer-events:auto!important;transition:background-color .15s ease,transform .12s ease!important}
 ${P} .yodawy-copy-all-button:hover,${P} .yodawy-copy-one:hover,${P} .yodawy-without-alt:hover{background:${DARK}!important;color:#fff!important}
 ${P} .yodawy-copy-all-button:focus-visible,${P} .yodawy-copy-one:focus-visible,${P} .yodawy-without-alt:focus-visible{outline:2px solid #017E84!important;outline-offset:2px!important}
@@ -71,11 +72,11 @@ ${P} .yodawy-accordion-body.open{display:block!important;opacity:1!important;tra
 ${P} .yodawy-table-wrapper{display:block!important;width:100%!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:1px solid ${PURPLE}!important;border-top:0!important;border-radius:0 12px 8px 8px!important;background:var(--yd-ui-surface-parent,#fff)!important;overflow-x:auto!important;overflow-y:hidden!important}
 ${P} .yodawy-accordion-body table{display:table!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;margin:0!important;border:0!important;border-collapse:collapse!important;border-spacing:0!important;table-layout:auto!important;background:transparent!important}
 ${P} .yodawy-accordion-body table th{padding:6px 12px!important;border:0!important;background:${PURPLE}!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;text-align:start!important;vertical-align:middle!important;white-space:nowrap!important}
-${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 12px!important;border:0!important;border-bottom:1px solid #ebe6ea!important;background:var(--yd-ui-surface-parent,#fff)!important;color:var(--yd-ui-text,#212529)!important;font-size:13px!important;line-height:1.35!important;vertical-align:middle!important}
+${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 12px!important;border:0!important;border-bottom:1px solid #ebe6ea!important;background:var(--yd-ui-surface-parent,#fff)!important;color:#000!important;font-size:13px!important;line-height:1.35!important;vertical-align:middle!important}
 ${P} .yodawy-accordion-body table tbody tr:nth-child(even) td{background:#f8f5f7!important}
 ${P} .yodawy-accordion-body table tr:last-child td{border-bottom:0!important}
-${P} .yodawy-accordion-body table tbody tr:hover td{background:#efe8ed!important;color:var(--yd-ui-text,#212529)!important}
-${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}{color:#01666B!important;font-weight:600!important}
+${P} .yodawy-accordion-body table tbody tr:hover td{background:#efe8ed!important;color:#000!important}
+${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}{color:#000!important;font-weight:600!important}
 ${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}:hover{text-decoration:underline!important}
 @media (prefers-reduced-motion:reduce){${P} .yodawy-accordion-body,${P} .yodawy-chevron{transition:none!important}}
 @media (max-width:600px){${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{padding:4px 10px 4px 12px!important}${P} .yodawy-copy-all,${P} .yodawy-accordion-item{column-gap:6px!important}${P} .yodawy-accordion-header::after{right:-6px!important;width:6px!important;height:6px!important;background:radial-gradient(circle at 100% 0,transparent 5.5px,${PURPLE} 6px)!important}${P} .yodawy-accordion-body table th,${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 8px!important}}
@@ -661,7 +662,7 @@ function build(body){
 
     const title=document.createElement('div');
     title.className='yodawy-copy-all-title';
-    title.innerHTML=`<span class="yodawy-copy-all-label">Limited All Items</span><span class="yodawy-copy-all-count">${drugs.length}</span>`;
+    title.innerHTML=`<span class="yodawy-copy-all-label">Limited Items</span><span class="yodawy-copy-all-count">${drugs.length}</span>`;
 
     const topActions=document.createElement('div');
     topActions.className='yodawy-copy-all-actions';

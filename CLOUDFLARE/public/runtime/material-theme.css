@@ -5819,17 +5819,17 @@ html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .
     min-height: 36px !important;
     font-size: 13px !important;
 }
-html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button, #tm-alt-call-popup button, .tm-alt-call-box button):not(.yds-button-primary):not(#noitems-start):not(#noitems-resume):not(#ordered-start):not(.ms-stock-primary):not(#ms-stock-search):not(.yd-open-erx-primary) {
+html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button):not(.yds-button-primary):not(#noitems-start):not(#noitems-resume):not(#ordered-start):not(.ms-stock-primary):not(#ms-stock-search):not(.yd-open-erx-primary) {
     border: 1px solid var(--yd-o-outline) !important;
     background: var(--yd-o-surface) !important;
     color: var(--yd-o-action) !important;
 }
-html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button, #tm-alt-call-popup button, .tm-alt-call-box button):not(.yds-button-primary):not(#noitems-start):not(#noitems-resume):not(#ordered-start):not(.ms-stock-primary):not(#ms-stock-search):not(.yd-open-erx-primary):hover:not(:disabled) {
+html body :is(#yds-buttons .yds-button, .yds-panel .yds-button, #noitems-panel .noitems-btn, #ordered-panel .ordered-btn, #ms-stock-panel button, .yd-open-erx-modal button):not(.yds-button-primary):not(#noitems-start):not(#noitems-resume):not(#ordered-start):not(.ms-stock-primary):not(#ms-stock-search):not(.yd-open-erx-primary):hover:not(:disabled) {
     border-color: var(--yd-o-action) !important;
     background: var(--yd-o-action-container) !important;
     color: var(--yd-o-on-action-container) !important;
 }
-html body :is(#noitems-panel, #ordered-panel, #ms-stock-panel, .yds-panel, .yd-open-erx-modal, #tm-alt-call-popup, .tm-alt-call-box) {
+html body :is(#noitems-panel, #ordered-panel, #ms-stock-panel, .yds-panel, .yd-open-erx-modal, .tm-alt-call-box) {
     border-radius: 12px !important;
     color: var(--yd-o-text) !important;
 }
@@ -5997,3 +5997,77 @@ html body #app .tool-icon { border-radius: 8px !important; background: var(--yd-
 html body :is(#login, #app) .notice { border-radius: 8px !important; background: var(--yd-o-info-container) !important; color: var(--yd-o-info) !important; }
 html body :is(#login, #app) .notice.error { background: var(--yd-o-error-container) !important; color: var(--yd-o-error) !important; }
 html body #app .modal-card { border-radius: 16px !important; box-shadow: var(--yd-o-elev-3) !important; }
+
+/* Limited Drug Table call-status dialog.
+   #tm-alt-call-popup is the full-screen scrim, .tm-alt-call-box is the card.
+   Earlier layers styled the scrim as a card, which painted the whole page white. */
+html body div#tm-alt-call-popup {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: rgba(33, 37, 41, 0.48) !important;
+    box-shadow: none !important;
+    backdrop-filter: blur(2px) !important;
+    -webkit-backdrop-filter: blur(2px) !important;
+}
+html body div#tm-alt-call-popup .tm-alt-call-box {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    width: min(320px, 100%) !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    padding: 0 16px 16px !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    background: linear-gradient(#875A7B, #875A7B) top / 100% 24px no-repeat, #ffffff !important;
+    box-shadow: 0 12px 32px rgba(33, 37, 41, 0.28) !important;
+    color: #212529 !important;
+}
+html body div#tm-alt-call-popup .tm-alt-call-box .tm-alt-call-title {
+    box-sizing: border-box !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 -16px 8px !important;
+    padding: 14px 16px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #875A7B !important;
+    color: #ffffff !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    text-align: center !important;
+}
+html body div#tm-alt-call-popup .tm-alt-call-box button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-height: 40px !important;
+    margin: 0 !important;
+    padding: 8px 16px !important;
+    border: 1px solid transparent !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em !important;
+    cursor: pointer !important;
+    transition: background-color .15s ease, border-color .15s ease !important;
+}
+html body div#tm-alt-call-popup .tm-alt-call-box button.tm-with-call { background: #176B3A !important; border-color: #176B3A !important; color: #ffffff !important; }
+html body div#tm-alt-call-popup .tm-alt-call-box button.tm-with-call:hover { background: #15602D !important; border-color: #15602D !important; color: #ffffff !important; }
+html body div#tm-alt-call-popup .tm-alt-call-box button.tm-without-call { background: #B42318 !important; border-color: #B42318 !important; color: #ffffff !important; }
+html body div#tm-alt-call-popup .tm-alt-call-box button.tm-without-call:hover { background: #912018 !important; border-color: #912018 !important; color: #ffffff !important; }
+html body div#tm-alt-call-popup .tm-alt-call-box button.tm-cancel { width: auto !important; align-self: center !important; min-height: 36px !important; margin-top: 4px !important; background: transparent !important; border-color: transparent !important; color: #495057 !important; font-weight: 600 !important; }
+html body div#tm-alt-call-popup .tm-alt-call-box button.tm-cancel:hover { background: #F1F3F5 !important; border-color: transparent !important; color: #212529 !important; }
+html body div#tm-alt-call-popup .tm-alt-call-box button:focus-visible { outline: 2px solid #017E84 !important; outline-offset: 2px !important; }
