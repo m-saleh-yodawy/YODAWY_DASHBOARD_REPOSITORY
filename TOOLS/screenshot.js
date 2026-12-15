@@ -320,17 +320,139 @@ const captureCanvas=async()=>{
     }
 };
 
+// Native tab capture (Chromium): the browser hands over the real pixels of this tab, so the
+// image is exactly what Odoo shows, with no re-rendering. It needs one "Allow" click per shot.
+// Anything else (no API, not Chromium, capture failure) falls back to html2canvas.
+const supportsTabCapture=()=>{
+    if(typeof navigator.mediaDevices?.getDisplayMedia!=='function')return false;
+    const brands=navigator.userAgentData?.brands;
+    if(Array.isArray(brands))return brands.some(b=>/Chromium|Google Chrome|Microsoft Edge/i.test(b.brand));
+    return /Chrome\/|Edg\//.test(navigator.userAgent)&&!/Firefox\//.test(navigator.userAgent);
+};
+
+// Must be called synchronously inside the click handler (needs the user gesture).
+const requestTabStream=()=>{
+    if(!supportsTabCapture())return null;
+    try{
+        return navigator.mediaDevices.getDisplayMedia({
+            video:{displaySurface:'browser',frameRate:{ideal:30}},
+            audio:false,
+            preferCurrentTab:true,
+            selfBrowserSurface:'include',
+            surfaceSwitching:'exclude',
+            systemAudio:'exclude',
+            monitorTypeSurfaces:'exclude'
+        });
+    }catch{
+        return null;
+    }
+};
+
+const stopStream=stream=>{
+    try{stream?.getTracks().forEach(track=>track.stop());}catch{}
+};
+
+const createTabGrabber=async stream=>{
+    const track=stream.getVideoTracks()[0];
+    if(!track||track.getSettings?.().displaySurface&&track.getSettings().displaySurface!=='browser'){
+        stopStream(stream);
+        throw new Error('SCREENSHOT_TAB_ONLY');
+    }
+    const video=document.createElement('video');
+    video.muted=true;
+    video.playsInline=true;
+    video.srcObject=stream;
+    await video.play();
+    // Track every frame the tab sends, so a frame that already shows the clean page is used at once.
+    let latestFrame=0;
+    let waiter=null;
+    const onFrame=(now,meta)=>{
+        // captureTime is when the browser copied the tab; without it fall back to a safe margin.
+        latestFrame=Number.isFinite(meta?.captureTime)?meta.captureTime:now-40;
+        if(waiter&&latestFrame>=waiter.since)waiter.resolve();
+        if(video.srcObject)video.requestVideoFrameCallback(onFrame);
+    };
+    const canTrack=typeof video.requestVideoFrameCallback==='function';
+    if(canTrack)video.requestVideoFrameCallback(onFrame);
+    const freshFrame=since=>new Promise(resolve=>{
+        if(!canTrack||latestFrame>=since){
+            if(canTrack)return resolve();
+            return setTimeout(resolve,120);
+        }
+        const timer=setTimeout(()=>{waiter=null;resolve();},250);
+        waiter={since,resolve:()=>{clearTimeout(timer);waiter=null;resolve();}};
+    });
+    const release=()=>{
+        stopStream(stream);
+        video.srcObject=null;
+    };
+    // cleanSince: time of the first animation frame after the tools were hidden. A frame captured
+    // after it shows the clean page; anything earlier may still show a tool.
+    const grab=async({cleanSince}={})=>{
+        try{
+            await freshFrame(Number.isFinite(cleanSince)?cleanSince:performance.now());
+            const width=video.videoWidth,height=video.videoHeight;
+            if(!width||!height)throw new Error('SCREENSHOT_EMPTY');
+            const canvas=document.createElement('canvas');
+            canvas.width=width;
+            canvas.height=height;
+            canvas.getContext('2d').drawImage(video,0,0,width,height);
+            release();
+            return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('SCREENSHOT_IMAGE_CREATION_FAILED')),'image/png'));
+        }finally{
+            release();
+        }
+    };
+    return {grab,release};
+};
+
+const prepareGrabber=async(streamPromise,signal)=>{
+    if(!streamPromise)return null;
+    let stream;
+    try{
+        stream=await streamPromise;
+    }catch(error){
+        if(error?.name==='NotAllowedError'||error?.name==='AbortError')throw new DOMException('Screenshot cancelled','AbortError');
+        return null;
+    }
+    if(signal?.aborted){
+        stopStream(stream);
+        throw new DOMException('Screenshot cancelled','AbortError');
+    }
+    try{
+        const grabber=await createTabGrabber(stream);
+        signal?.addEventListener('abort',grabber.release,{once:true});
+        return grabber;
+    }catch{
+        stopStream(stream);
+        return null;
+    }
+};
+
 const cleanCapture=async(signal,captureOptions={})=>{
+    const grabber=await prepareGrabber(captureOptions.tabStream,signal);
+    if(signal?.aborted){
+        grabber?.release();
+        throw new DOMException('Screenshot cancelled','AbortError');
+    }
     const coordinator=window.YODAWY_SCREENSHOT_COORDINATOR;
     if(coordinator&&typeof coordinator.capture==='function'){
-        return coordinator.capture({
-            requesterToolId:TOOL_ID,
-            scale:Math.min(2,Math.max(1,window.devicePixelRatio||1)),
-            renderer:typeof window.html2canvas==='function'?window.html2canvas:undefined,
-            destroyTools:captureOptions.destroyTools===true
-        });
+        try{
+            return await coordinator.capture({
+                requesterToolId:TOOL_ID,
+                scale:Math.min(2,Math.max(1,window.devicePixelRatio||1)),
+                renderer:typeof window.html2canvas==='function'?window.html2canvas:undefined,
+                grabFrame:grabber?grabber.grab:undefined,
+                destroyTools:captureOptions.destroyTools===true
+            });
+        }finally{
+            grabber?.release();
+        }
     }
-    if(captureOptions.destroyTools===true)throw new Error('SCREENSHOT_COORDINATOR_UNAVAILABLE');
+    if(captureOptions.destroyTools===true){
+        grabber?.release();
+        throw new Error('SCREENSHOT_COORDINATOR_UNAVAILABLE');
+    }
     const excludedSelectors=[
         '#yd-dashboard-menu-item','#yd-launcher','#yd-dashboard-root','.yd-select-portal-menu',
         '#yodawy-dev-mode-banner','#yd-cloud-error','#yd-screenshot-systray-item','#yd-screenshot-toast',
@@ -348,7 +470,7 @@ const cleanCapture=async(signal,captureOptions={})=>{
     const restoreErrors=[];
     try{
         if(signal?.aborted)throw new DOMException('Screenshot cancelled','AbortError');
-        await ensureLibrary();
+        if(!grabber)await ensureLibrary();
         if(signal?.aborted)throw new DOMException('Screenshot cancelled','AbortError');
         for(const [id,instance] of entries){
             const pauseFn=typeof instance.pause==='function'?instance.pause.bind(instance):typeof instance.suspend==='function'?instance.suspend.bind(instance):null;
@@ -362,12 +484,15 @@ const cleanCapture=async(signal,captureOptions={})=>{
             el.style.setProperty('display','none','important');
             el.style.setProperty('visibility','hidden','important');
         });
+        let cleanSince;
+        requestAnimationFrame(()=>{cleanSince=performance.now();});
         await waitFrame();
         if(signal?.aborted)throw new DOMException('Screenshot cancelled','AbortError');
-        blob=await captureCanvas();
+        blob=grabber?await grabber.grab({cleanSince}):await captureCanvas();
     }catch(error){
         captureError=error;
     }finally{
+        grabber?.release();
         for(const s of hidden.reverse()){
             if(s.d)s.el.style.setProperty('display',s.d,s.dp);else s.el.style.removeProperty('display');
             if(s.v)s.el.style.setProperty('visibility',s.v,s.vp);else s.el.style.removeProperty('visibility');
@@ -440,6 +565,7 @@ const handleClick=(captureOptions={},triggerButton=null)=>{
 
     const abortController=new AbortController();
     state.captureAbortController=abortController;
+    const tabStream=requestTabStream();
 
     showOverlay(()=>{
         abortController.abort();
@@ -447,7 +573,7 @@ const handleClick=(captureOptions={},triggerButton=null)=>{
         showToast('Screenshot cancelled','warning');
     });
 
-    runCapture(abortController.signal,captureOptions).catch(error=>{
+    runCapture(abortController.signal,{...captureOptions,tabStream}).catch(error=>{
         if(abortController.signal.aborted||error?.name==='AbortError')return;
         const message=String(error?.message||'SCREENSHOT_FAILED');
         const detail=message==='SCREENSHOT_CAPTURE_IN_PROGRESS'?'A screenshot capture is already in progress.':message.startsWith('TOOL_BUSY:')?'A tool is currently running: '+message.slice(10)+'. Stop it and try again.':message.startsWith('RESTORE_FAILED:')?'Some tools did not resume: '+message.slice(15)+'. Refresh Odoo before continuing.':message;
@@ -530,5 +656,5 @@ registry[TOOL_ID]=instance;
 addStyle();
 watchNavbar();
 watchNoItemsModal();
-ensureLibrary().catch(()=>{});
+if(!supportsTabCapture())ensureLibrary().catch(()=>{});
 })();

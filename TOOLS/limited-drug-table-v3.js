@@ -49,11 +49,11 @@ ${P}{display:flex!important;flex-direction:column!important;gap:12px!important;p
 ${P} .yodawy-copy-all,${P} .yodawy-accordion-item{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:8px!important;align-items:start!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;user-select:none!important}
 ${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{grid-column:1!important;position:relative!important;display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;min-height:32px!important;box-sizing:border-box!important;margin:0!important;padding:4px 12px 4px 16px!important;border:0!important;border-radius:16px!important;background:${PURPLE}!important;color:#fff!important;overflow:visible!important;transition:background-color .15s ease!important}
 ${P} .yodawy-copy-all-title,${P} .yodawy-copy-all-title:hover{cursor:default!important;background:${PURPLE}!important}
-${P} .yodawy-accordion-header{cursor:pointer!important}
+${P} .yodawy-accordion-header{cursor:pointer!important;transition:background-color .15s ease,border-radius .25s ease!important}
 ${P} .yodawy-accordion-header:hover{background:${DARK}!important;color:#fff!important}
 ${P} .yodawy-accordion-header.open:hover,${P} .yodawy-accordion-header.yd-ldt-closing:hover{background:${PURPLE}!important;color:#fff!important}
 ${P} .yodawy-accordion-header:focus-visible{outline:2px solid #fff!important;outline-offset:-4px!important}
-${P} .yodawy-accordion-header.open,${P} .yodawy-accordion-header.yd-ldt-closing{border-radius:16px 16px 4px 4px!important}
+${P} .yodawy-accordion-header.open{border-radius:16px 16px 4px 4px!important}
 ${P} .yodawy-copy-all-label,${P} .yodawy-drug-title{flex:1 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;background:transparent!important;color:#fff!important;font-size:13px!important;font-weight:700!important;line-height:1.35!important;letter-spacing:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
 ${P} .yodawy-copy-all-label{flex:0 1 auto!important}
 ${P} .yodawy-copy-all-count{flex:0 0 auto!important;min-width:20px!important;margin:0!important;padding:0 6px!important;border-radius:999px!important;background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:20px!important;text-align:center!important}
@@ -77,7 +77,7 @@ ${P} .yodawy-accordion-body table tr:last-child td{border-bottom:0!important}
 ${P} .yodawy-accordion-body table tbody tr:hover td{background:#efe8ed!important;color:#000!important}
 ${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}{color:#000!important;font-weight:600!important}
 ${P} .yodawy-accordion-body table tr:nth-child(n) td.${ALT_CLASS}:hover{text-decoration:underline!important}
-@media (prefers-reduced-motion:reduce){${P} .yodawy-accordion-body,${P} .yodawy-chevron{transition:none!important}}
+@media (prefers-reduced-motion:reduce){${P} .yodawy-accordion-body,${P} .yodawy-chevron,${P} .yodawy-accordion-header{transition:none!important}}
 @media (max-width:600px){${P} .yodawy-copy-all-title,${P} .yodawy-accordion-header{padding:4px 10px 4px 12px!important}${P} .yodawy-copy-all,${P} .yodawy-accordion-item{column-gap:6px!important}${P} .yodawy-accordion-body table th,${P} .yodawy-accordion-body table td,${P} .yodawy-accordion-body table tr:nth-child(odd) td{padding:6px 8px!important}}
 .${ALT_CLASS}{cursor:pointer!important}
 .yodawy-price-loading{font-weight:600!important}

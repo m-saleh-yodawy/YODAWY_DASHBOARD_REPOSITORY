@@ -931,9 +931,14 @@
             let captureError = null;
             let blob = null;
 
-            const html2canvasLib = typeof options.renderer === 'function'
-                ? options.renderer
-                : await ensureHtml2Canvas();
+            // grabFrame: a native tab-capture frame grabber from the requester. When present the
+            // page is captured as real pixels and html2canvas is not loaded at all.
+            const grabFrame = typeof options.grabFrame === 'function' ? options.grabFrame : null;
+            const html2canvasLib = grabFrame
+                ? null
+                : typeof options.renderer === 'function'
+                    ? options.renderer
+                    : await ensureHtml2Canvas();
 
             try {
                 if (options.destroyTools === true) {
@@ -976,6 +981,9 @@
                     element.style.setProperty('visibility', 'hidden', 'important');
                 }
 
+                // First animation frame after hiding: frames captured after it show the clean page.
+                let cleanSince;
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { cleanSince = performance.now(); });
                 try { await document.fonts?.ready; } catch {}
                 await waitCaptureFrames();
 
@@ -990,6 +998,10 @@
                     ? options.scale
                     : (window.devicePixelRatio || 1);
 
+                if (grabFrame) {
+                    blob = await grabFrame({ cleanSince });
+                    if (!blob || !blob.size) throw createError('SCREENSHOT_EMPTY');
+                } else {
                 const rawCanvas = await html2canvasLib(root, {
                     backgroundColor: '#fff',
                     scale,
@@ -1072,6 +1084,7 @@
                         reject(err);
                     }
                 });
+                }
             } catch (error) {
                 captureError = error;
             } finally {
