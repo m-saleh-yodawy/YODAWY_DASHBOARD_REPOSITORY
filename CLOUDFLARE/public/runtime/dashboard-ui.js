@@ -347,7 +347,7 @@
         }),
         SUPER_ADMIN: Object.freeze({
             pages: Object.freeze(['tools', 'overview', 'announcements', 'users', 'permissions', 'visibility', 'logs', 'sites', 'accounts', 'passwords', 'account']),
-            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password', 'apply-all-insurance-passwords', 'add-user', 'edit-user', 'delete-user', 'view-user-password', 'toggle-permission', 'toggle-visibility-bulk', 'toggle-visibility', 'save-allowed-users', 'add-announcement', 'edit-announcement', 'delete-announcement', 'add-site', 'remove-site', 'save-site-access', 'reload-site-access']),
+            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password', 'apply-all-insurance-passwords', 'add-user', 'edit-user', 'delete-user', 'view-user-password', 'edit-ctopia-extension', 'toggle-permission', 'toggle-visibility-bulk', 'toggle-visibility', 'save-allowed-users', 'add-announcement', 'edit-announcement', 'delete-announcement', 'add-site', 'remove-site', 'save-site-access', 'reload-site-access']),
             canManageAnnouncements: true,
             canManageUsers: true,
             canEditUsers: true,
@@ -1503,6 +1503,14 @@ body > .yd-modal-backdrop .yd-user-password-value input:focus {
     border-color: var(--brand);
     box-shadow: 0 0 0 2px var(--brand-ring);
 }
+body > .yd-modal-backdrop .yd-modal-note {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+#yd-dashboard-root .yd-ctopia-extension-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+#yd-dashboard-root .yd-ctopia-extension-cell .yd-id-badge[data-empty="true"] { color: var(--muted); font-style: italic; }
 body > .yd-modal-backdrop .yd-user-password-message {
     margin: 0;
     color: var(--muted);
@@ -3708,12 +3716,17 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const status = pending ? renderPendingBadge(pendingLabel) : '<span class="yd-pill ' + (String(user.status).toLowerCase() === 'active' ? 'green' : 'red') + '">' + escapeHTML(user.status) + '</span>';
             const repository = user._pending ? 'QUEUED' : String(user.repository || 'Provisioning').toUpperCase();
             const roleMarkup = isAdmin && String(user.role || '').toUpperCase() === 'SUPER_ADMIN' ? '' : renderRolePill(user.role);
-            return '<tr' + (pending ? ' class="yd-pending-row"' : '') + '><td><strong>' + escapeHTML(formatName(user.name)) + '</strong></td><td><span class="yd-id-badge">' + escapeHTML(user._pending ? 'ASSIGNING ID' : id) + '</span></td><td>' + roleMarkup + '</td><td>' + status + '</td><td><span class="yd-repository-name">' + escapeHTML(repository) + '</span></td><td><div class="yd-user-actions">' + editButton + deleteButton + viewPasswordButton + '</div></td></tr>';
+            const ctopiaExtension = String(user.ctopiaExtension || '').trim();
+            const ctopiaExtensionButton = context.userRole === 'SUPER_ADMIN' && !user._pending
+                ? '<button type="button" class="yd-icon-btn" data-action="edit-ctopia-extension" data-id="' + escapeHTML(id) + '" title="Set CTOPIA extension" aria-label="Set CTOPIA extension for ' + escapeHTML(formatName(user.name)) + '"' + (pending ? ' disabled' : '') + '>' + editActionIcon + '</button>'
+                : '';
+            const ctopiaMarkup = '<div class="yd-ctopia-extension-cell" data-yd-ctopia-extension="' + escapeHTML(ctopiaExtension) + '"><span class="yd-id-badge"' + (ctopiaExtension ? '' : ' data-empty="true"') + '>' + escapeHTML(ctopiaExtension || 'Not set') + '</span>' + ctopiaExtensionButton + '</div>';
+            return '<tr' + (pending ? ' class="yd-pending-row"' : '') + '><td><strong>' + escapeHTML(formatName(user.name)) + '</strong></td><td><span class="yd-id-badge">' + escapeHTML(user._pending ? 'ASSIGNING ID' : id) + '</span></td><td>' + roleMarkup + '</td><td>' + status + '</td><td>' + ctopiaMarkup + '</td><td><span class="yd-repository-name">' + escapeHTML(repository) + '</span></td><td><div class="yd-user-actions">' + editButton + deleteButton + viewPasswordButton + '</div></td></tr>';
         }).join('');
         return '<section class="yd-welcome"><div><h1>Users Directory</h1><p>' + roleDescription + '</p></div>' + (getRoleAccess().canManageUsers ? '<button class="yd-primary" data-action="add-user"><i class="yd-fa-icon fa-solid fa-plus"></i><span>Add User</span></button>' : '') + '</section>' +
             '<div class="yd-toolbar"><input class="yd-search" id="yd-user-search" placeholder="Search by ID, name, role or repository"><span class="yd-pill">' + users.length + ' users</span></div>' +
-            '<div class="yd-table-wrap yd-users-table"><table><thead><tr><th>User</th><th>User ID</th><th>Role</th><th>Status</th><th>Personal Repository</th><th>Actions</th></tr></thead><tbody>' +
-            (rows || '<tr><td colspan="6" class="yd-empty">No users found.</td></tr>') + '</tbody></table></div>';
+            '<div class="yd-table-wrap yd-users-table"><table><thead><tr><th>User</th><th>User ID</th><th>Role</th><th>Status</th><th>CTOPIA Ext.</th><th>Personal Repository</th><th>Actions</th></tr></thead><tbody>' +
+            (rows || '<tr><td colspan="7" class="yd-empty">No users found.</td></tr>') + '</tbody></table></div>';
     };
 
     const renderPermissions = () => {
@@ -4702,6 +4715,54 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         });
     };
 
+    const openCtopiaExtensionModal = user => {
+        if (context.userRole !== 'SUPER_ADMIN' || !user?.id || !context.api?.setUserCtopiaExtension) throw new Error('Only a SUPER ADMIN can change CTOPIA extensions.');
+        const current = String(user.ctopiaExtension || '').trim();
+        const overlay = document.createElement('div');
+        overlay.className = 'yd-modal-backdrop';
+        overlay.innerHTML = '<form class="yd-modal" id="yd-ctopia-extension-form" novalidate>' +
+            '<h3>CTOPIA Extension</h3>' +
+            '<p class="yd-modal-note">' + escapeHTML(formatName(user.name)) + ' (' + escapeHTML(user.id) + ') signs in to CTOPIA QCC with this extension. CTOPIA Call in Odoo connects this account only to a QCC tab signed in with the same extension.</p>' +
+            '<div class="yd-form-grid"><div class="yd-field"><label for="yd-ctopia-extension-input">Extension</label><input id="yd-ctopia-extension-input" name="extension" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8" pattern="[0-9]{2,8}" value="' + escapeHTML(current) + '" placeholder="e.g. 1345"></div></div>' +
+            '<p class="yd-modal-note" data-ctopia-extension-message role="status">Leave it empty to remove the extension. Saving disconnects this account from its current QCC tab.</p>' +
+            '<div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">Save Extension</button></div></form>';
+        mountModalOverlay(overlay);
+        syncInputSurfaceBackgrounds(overlay);
+        const input = overlay.querySelector('input[name="extension"]');
+        const message = overlay.querySelector('[data-ctopia-extension-message]');
+        const close = () => overlay.remove();
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay || event.target.closest('[data-modal-close]')) close();
+        });
+        input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 8); });
+        setTimeout(() => input.focus(), 0);
+        overlay.querySelector('form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const extension = input.value.trim();
+            if (extension && !/^[0-9]{2,8}$/.test(extension)) {
+                message.textContent = 'The extension must be 2 to 8 digits.';
+                input.focus();
+                return;
+            }
+            if (extension === current) { close(); return; }
+            const submitButton = event.currentTarget.querySelector('[type="submit"]');
+            setButtonLoading(submitButton, 'Saving');
+            try {
+                const result = await context.api.setUserCtopiaExtension(user.id, extension);
+                if (result?.success !== true) throw new Error(result?.message || result?.error || 'Unable to save the CTOPIA extension.');
+                close();
+                showNotice(extension ? 'CTOPIA extension ' + extension + ' saved for ' + formatName(user.name) + '.' : 'CTOPIA extension removed for ' + formatName(user.name) + '.');
+                trackBackground(refresh().catch(() => {}));
+            } catch (error) {
+                submitButton.disabled = false;
+                submitButton.removeAttribute('aria-busy');
+                submitButton.classList.remove('yd-button-loading');
+                submitButton.textContent = 'Save Extension';
+                message.textContent = error?.message || 'Unable to save the CTOPIA extension.';
+            }
+        });
+    };
+
     const openUserModal = user => {
         const editing = Boolean(user);
         const overlay = document.createElement('div');
@@ -5197,6 +5258,9 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             } else if (action === 'edit-user') {
                 if (getPendingUser({ id: button.dataset.id })) return;
                 openUserModal(getUsers().find(user => user.id === button.dataset.id));
+            } else if (action === 'edit-ctopia-extension') {
+                if (context.userRole !== 'SUPER_ADMIN' || getPendingUser({ id: button.dataset.id })) return;
+                openCtopiaExtensionModal(getUsers().find(user => String(user.id).toUpperCase() === String(button.dataset.id).toUpperCase()));
             } else if (action === 'view-user-password') {
                 if (context.userRole !== 'SUPER_ADMIN' || getPendingUser({ id: button.dataset.id })) return;
                 setButtonLoading(button, 'Loading');

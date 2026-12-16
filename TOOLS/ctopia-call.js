@@ -15,7 +15,7 @@
     const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
     const CALL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
     const END_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
-    const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkTimer: 0, checking: false };
+    const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkTimer: 0, linkError: '', extension: '', checking: false };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
     style.textContent = `
@@ -73,7 +73,17 @@
     };
     const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
     const pairDevice = async () => {
-        const result = await API('/api/ctopia/device/auto-pair', { method: 'POST', body: {} });
+        let result;
+        try {
+            result = await API('/api/ctopia/device/auto-pair', { method: 'POST', body: {} });
+        } catch (error) {
+            // The server pairs only with a QCC tab signed in with this account's registered extension.
+            state.linkError = String(error?.data?.message || '');
+            if (error?.data?.extension) state.extension = String(error.data.extension);
+            throw error;
+        }
+        state.linkError = '';
+        state.extension = String(result.extension || '');
         PAGE.localStorage.setItem(DEVICE_KEY, result.deviceId);
         return result.deviceId;
     };
@@ -96,7 +106,7 @@
             refs.status.hidden = !label[mode];
             refs.status.dataset.state = mode;
             refs.status.textContent = label[mode] || '';
-            refs.status.title = label[mode] || '';
+            refs.status.title = mode === 'disconnected' && state.linkError ? state.linkError : (label[mode] || '') + (state.extension && label[mode] ? ' · Extension ' + state.extension : '');
             refs.refresh.hidden = mode !== 'disconnected';
             refs.refresh.disabled = state.checking;
             refs.callButton.hidden = down && !busy;
@@ -136,7 +146,7 @@
             setLink('connected');
         } catch {
             setLink('disconnected');
-            showToast('CTOPIA QCC is still not connected. Activate the QCC bookmarklet, then press Refresh.', 'error');
+            showToast(state.linkError || 'CTOPIA QCC is still not connected. Activate the QCC bookmarklet, then press Refresh.', 'error');
         } finally {
             state.checking = false;
             renderRows();
@@ -256,7 +266,7 @@
             if (result === 'ENDED') showToast('Call ended: ' + phone, 'success');
             else if (result === 'CANCELLED') showToast(active.connectedAt ? 'Call ended: ' + phone : 'Call cancelled: ' + phone, 'info');
         } catch (error) {
-            if (!state.destroyed) showToast(error?.message || 'Could not send the call request to CTOPIA.', 'error');
+            if (!state.destroyed) showToast(error?.data?.message || error?.message || 'Could not send the call request to CTOPIA.', 'error');
         } finally {
             active.ended = true;
             if (state.activeCall === active) state.activeCall = null;

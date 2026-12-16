@@ -739,7 +739,12 @@ const portalAccountRoutes = async (request, env, path) => {
 const ctopiaDeviceFromRequest = async (request, env) => {
   const token = String((request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim());
   if (!/^[a-f0-9]{64}$/i.test(token)) return null;
-  return env.DB.prepare("SELECT device_id, owner_user_id, status, expires_at, last_seen_at FROM ctopia_devices WHERE device_token_hash = ?").bind(await digest(token)).first();
+  return env.DB.prepare("SELECT d.device_id, d.owner_user_id, d.status, d.expires_at, d.last_seen_at, d.extension, u.ctopia_extension AS owner_extension FROM ctopia_devices d LEFT JOIN users u ON u.user_id = d.owner_user_id WHERE d.device_token_hash = ?").bind(await digest(token)).first();
+};
+const CTOPIA_EXTENSION_PATTERN = /^[0-9]{2,8}$/;
+const normalizeCtopiaExtension = value => {
+  const extension = String(value ?? "").trim();
+  return CTOPIA_EXTENSION_PATTERN.test(extension) ? extension : "";
 };
 const ctopiaRoutes = async (request, env, path) => {
   const now = Math.floor(Date.now() / 1000);
@@ -773,20 +778,23 @@ const ctopiaRoutes = async (request, env, path) => {
     if (!odooOrigin) return forbidden();
     const actor = await authenticate(request, env);
     if (!actor) return respond(request, env, { success: false, error: "UNAUTHORIZED" }, 401);
-    const activeOwned = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE owner_user_id = ? AND status = 'PAIRED' AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 2").bind(actor.user_id, now - 15).all();
+    const extensionRow = await env.DB.prepare("SELECT ctopia_extension FROM users WHERE user_id = ?").bind(actor.user_id).first();
+    const extension = normalizeCtopiaExtension(extensionRow?.ctopia_extension);
+    if (!extension) return respond(request, env, { success: false, error: "CTOPIA_EXTENSION_NOT_CONFIGURED", message: "No CTOPIA extension is registered for this account. Ask the super admin to set it in Dashboard settings." }, 409);
+    const activeOwned = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE owner_user_id = ? AND status = 'PAIRED' AND extension = ? AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 2").bind(actor.user_id, extension, now - 15).all();
     const ownedDevices = activeOwned.results || [];
     if (ownedDevices.length > 1) return respond(request, env, { success: false, error: "CTOPIA_MULTIPLE_ACTIVE_DEVICES", message: "More than one active CTOPIA device is already connected to this account." }, 409);
-    if (ownedDevices.length === 1) return respond(request, env, { success: true, deviceId: ownedDevices[0].device_id, paired: true, automatic: true });
-    const candidates = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE owner_user_id IS NULL AND status = 'PAIRING' AND expires_at > ? AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 2").bind(now, now - 15).all();
+    if (ownedDevices.length === 1) return respond(request, env, { success: true, deviceId: ownedDevices[0].device_id, extension, paired: true, automatic: true });
+    const candidates = await env.DB.prepare("SELECT device_id FROM ctopia_devices WHERE owner_user_id IS NULL AND status = 'PAIRING' AND extension = ? AND expires_at > ? AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 2").bind(extension, now, now - 15).all();
     const devices = candidates.results || [];
-    if (!devices.length) return respond(request, env, { success: false, error: "CTOPIA_NO_ACTIVE_DEVICE", message: "No active unpaired CTOPIA QCC tab was found. Open QCC and activate its bookmarklet." }, 404);
-    if (devices.length > 1) return respond(request, env, { success: false, error: "CTOPIA_MULTIPLE_ACTIVE_DEVICES", message: "More than one unpaired CTOPIA QCC device is active. Automatic pairing was stopped to prevent connecting the wrong agent." }, 409);
+    if (!devices.length) return respond(request, env, { success: false, error: "CTOPIA_NO_ACTIVE_DEVICE", extension, message: "No open CTOPIA QCC tab is signed in with extension " + extension + ". Sign in to QCC with your extension and activate its bookmarklet." }, 404);
+    if (devices.length > 1) return respond(request, env, { success: false, error: "CTOPIA_MULTIPLE_ACTIVE_DEVICES", extension, message: "More than one QCC tab is open with extension " + extension + ". Close the extra tab and retry." }, 409);
     const deviceId = devices[0].device_id;
-    const claimed = await env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = ?, status = 'PAIRED', expires_at = 0 WHERE device_id = ? AND owner_user_id IS NULL AND status = 'PAIRING' AND expires_at > ? AND last_seen_at >= ?").bind(actor.user_id, deviceId, now, now - 15).run();
+    const claimed = await env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = ?, status = 'PAIRED', expires_at = 0 WHERE device_id = ? AND owner_user_id IS NULL AND status = 'PAIRING' AND extension = ? AND expires_at > ? AND last_seen_at >= ?").bind(actor.user_id, deviceId, extension, now, now - 15).run();
     if (!claimed.meta?.changes) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_ALREADY_CLAIMED", message: "The active CTOPIA device was claimed by another session. Retry the connection." }, 409);
     await env.DB.prepare("UPDATE ctopia_devices SET status = 'REVOKED' WHERE owner_user_id = ? AND status = 'PAIRED' AND device_id <> ? AND last_seen_at < ?").bind(actor.user_id, deviceId, now - 15).run();
-    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'AUTO_PAIR_CTOPIA_DEVICE', 'CTOPIA_DEVICE', ?, ?, ?)").bind(actor.user_id, deviceId, JSON.stringify({ deviceId, automatic: true }), new Date(now * 1000).toISOString()).run();
-    return respond(request, env, { success: true, deviceId, paired: true, automatic: true });
+    await env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'AUTO_PAIR_CTOPIA_DEVICE', 'CTOPIA_DEVICE', ?, ?, ?)").bind(actor.user_id, deviceId, JSON.stringify({ deviceId, extension, automatic: true }), new Date(now * 1000).toISOString()).run();
+    return respond(request, env, { success: true, deviceId, extension, paired: true, automatic: true });
   }
   if (path === "/api/ctopia/requests" && request.method === "POST") {
     if (!odooOrigin) return forbidden();
@@ -796,7 +804,7 @@ const ctopiaRoutes = async (request, env, path) => {
     const deviceId = String(body.deviceId || "").trim();
     const phone = String(body.phone || "").replace(/\D/g, "");
     if (!/^CT-[A-F0-9]{24}$/.test(deviceId) || phone.length < 7 || phone.length > 15) return respond(request, env, { success: false, error: "INVALID_CTOPIA_CALL_REQUEST" }, 400);
-    const device = await env.DB.prepare("SELECT device_id, last_seen_at FROM ctopia_devices WHERE device_id = ? AND owner_user_id = ? AND status = 'PAIRED'").bind(deviceId, actor.user_id).first();
+    const device = await env.DB.prepare("SELECT d.device_id, d.last_seen_at FROM ctopia_devices d JOIN users u ON u.user_id = d.owner_user_id WHERE d.device_id = ? AND d.owner_user_id = ? AND d.status = 'PAIRED' AND d.extension IS NOT NULL AND d.extension = u.ctopia_extension").bind(deviceId, actor.user_id).first();
     if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_NOT_PAIRED" }, 404);
     if (now - Number(device.last_seen_at || 0) > 15) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_OFFLINE" }, 409);
     const requestId = "CALL-" + randomToken().slice(0, 24).toUpperCase();
@@ -860,11 +868,23 @@ const ctopiaRoutes = async (request, env, path) => {
   if (path === "/api/ctopia/bridge/next" && request.method === "GET") {
     const device = await deviceFromRequest();
     if (!device) return respond(request, env, { success: false, error: "CTOPIA_DEVICE_INVALID_OR_EXPIRED" }, 401);
-    if (now - Number(device.last_seen_at || 0) >= 5) await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
-    if (device.status !== "PAIRED" || !device.owner_user_id) return respond(request, env, { success: true, paired: false, request: null });
+    const extension = normalizeCtopiaExtension(new URL(request.url).searchParams.get("extension"));
+    if (!extension) return respond(request, env, { success: false, error: "CTOPIA_EXTENSION_NOT_DETECTED", message: "The QCC extension signed in on this page could not be read." }, 400);
+    const ownerMismatch = device.status === "PAIRED" && device.owner_user_id && device.owner_extension !== extension;
+    if (ownerMismatch) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = NULL, status = 'PAIRING', extension = ?, expires_at = ?, last_seen_at = ? WHERE device_id = ?").bind(extension, now + 600, now, device.device_id),
+        env.DB.prepare("UPDATE ctopia_call_requests SET status = 'ERROR', result_json = ?, updated_at = ? WHERE device_id = ? AND status IN ('PENDING', 'PROCESSING')").bind(JSON.stringify({ callState: "CANCELLED", message: "The CTOPIA extension on this QCC tab no longer matches the paired account." }), now, device.device_id),
+        env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'UNPAIR_CTOPIA_DEVICE_EXTENSION_MISMATCH', 'CTOPIA_DEVICE', ?, ?, ?)").bind(device.owner_user_id, device.device_id, JSON.stringify({ deviceId: device.device_id, reportedExtension: extension, accountExtension: device.owner_extension || null }), new Date(now * 1000).toISOString())
+      ]);
+      return respond(request, env, { success: true, paired: false, extension, request: null });
+    }
+    if (device.extension !== extension) await env.DB.prepare("UPDATE ctopia_devices SET extension = ?, last_seen_at = ? WHERE device_id = ?").bind(extension, now, device.device_id).run();
+    else if (now - Number(device.last_seen_at || 0) >= 5) await env.DB.prepare("UPDATE ctopia_devices SET last_seen_at = ? WHERE device_id = ?").bind(now, device.device_id).run();
+    if (device.status !== "PAIRED" || !device.owner_user_id) return respond(request, env, { success: true, paired: false, extension, request: null });
     await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'EXPIRED', updated_at = ? WHERE device_id = ? AND status IN ('PENDING', 'PROCESSING') AND expires_at <= ?").bind(now, device.device_id, now).run();
     const pending = await env.DB.prepare("SELECT request_id, phone, expires_at FROM ctopia_call_requests WHERE device_id = ? AND status = 'PENDING' AND expires_at > ? ORDER BY created_at ASC LIMIT 1").bind(device.device_id, now).first();
-    if (!pending) return respond(request, env, { success: true, paired: true, request: null });
+    if (!pending) return respond(request, env, { success: true, paired: true, extension, request: null });
     const claimed = await env.DB.prepare("UPDATE ctopia_call_requests SET status = 'PROCESSING', updated_at = ? WHERE request_id = ? AND status = 'PENDING'").bind(now, pending.request_id).run();
     if (!claimed.meta?.changes) return respond(request, env, { success: true, paired: true, request: null });
     return respond(request, env, { success: true, paired: true, request: { requestId: pending.request_id, phone: pending.phone, expiresAt: Number(pending.expires_at) * 1000 } });
@@ -1025,7 +1045,7 @@ const dashboardRoutes = async (request, env, path) => {
   }
   if (path === "/api/dashboard/bootstrap" && request.method === "GET") {
     const [users, tools, permissions, visibility, visibleUsers, settings, userSettings, announcements, transactions, activity] = await Promise.all([
-      isAdmin ? env.DB.prepare("SELECT user_id AS id, name, role, status, personal_repository AS repository, strftime('%Y-%m-%dT%H:%M:%fZ', created_at) AS createdAt FROM users ORDER BY user_id").all() : Promise.resolve({ results: [] }),
+      isAdmin ? env.DB.prepare("SELECT user_id AS id, name, role, status, personal_repository AS repository, ctopia_extension AS ctopiaExtension, strftime('%Y-%m-%dT%H:%M:%fZ', created_at) AS createdAt FROM users ORDER BY user_id").all() : Promise.resolve({ results: [] }),
       role === "ADMIN"
         ? env.DB.prepare("SELECT DISTINCT t.tool_id AS id, t.name, t.description, t.version, t.asset_path AS path, t.sha256, t.match_patterns, t.enabled, t.icon, t.category FROM tools t INNER JOIN tool_visibility v ON v.tool_id = t.tool_id LEFT JOIN tool_visibility_users vu ON vu.tool_id = t.tool_id AND vu.user_id = ? WHERE t.enabled = 1 AND (v.mode = 'PUBLIC' OR (v.mode = 'SELECTED_USERS' AND vu.user_id IS NOT NULL)) ORDER BY CAST(SUBSTR(t.tool_id, 6) AS INTEGER) ASC, t.tool_id ASC").bind(actor.user_id).all()
         : env.DB.prepare("SELECT tool_id AS id, name, description, version, asset_path AS path, sha256, match_patterns, enabled, icon, category FROM tools WHERE enabled = 1 ORDER BY CAST(SUBSTR(tool_id, 6) AS INTEGER) ASC, tool_id ASC").all(),
@@ -1333,6 +1353,27 @@ const dashboardRoutes = async (request, env, path) => {
     ]);
     return respond(request, env, { success: true, userId });
   }
+  if (path.startsWith("/api/dashboard/users/") && path.endsWith("/ctopia-extension") && request.method === "PUT") {
+    if (!isSuper) return forbidden();
+    const userId = decodeURIComponent(path.split("/").slice(-2, -1)[0]).trim().toUpperCase();
+    const target = await env.DB.prepare("SELECT user_id, name, ctopia_extension FROM users WHERE user_id = ?").bind(userId).first();
+    if (!target) return respond(request, env, { success: false, error: "USER_NOT_FOUND" }, 404);
+    const raw = body.extension === null || body.extension === undefined ? "" : String(body.extension).trim();
+    const extension = raw ? normalizeCtopiaExtension(raw) : "";
+    if (raw && !extension) return respond(request, env, { success: false, error: "INVALID_CTOPIA_EXTENSION", message: "The CTOPIA extension must be 2 to 8 digits." }, 400);
+    const previous = target.ctopia_extension || null;
+    if ((previous || "") === extension) return respond(request, env, { success: true, user: { id: userId, ctopiaExtension: previous } });
+    if (extension) {
+      const owner = await env.DB.prepare("SELECT user_id, name FROM users WHERE ctopia_extension = ? AND user_id <> ? LIMIT 1").bind(extension, userId).first();
+      if (owner) return respond(request, env, { success: false, error: "CTOPIA_EXTENSION_IN_USE", message: "Extension " + extension + " is already registered to " + owner.name + " (" + owner.user_id + ")." }, 409);
+    }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET ctopia_extension = ?, updated_at = ? WHERE user_id = ?").bind(extension || null, now, userId),
+      env.DB.prepare("UPDATE ctopia_devices SET owner_user_id = NULL, status = 'PAIRING', expires_at = ? WHERE owner_user_id = ? AND status = 'PAIRED'").bind(Math.floor(Date.now() / 1000) + 600, userId),
+      env.DB.prepare("INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, details_json, created_at) VALUES (?, 'SET_CTOPIA_EXTENSION', 'USER', ?, ?, ?)").bind(actor.user_id, userId, JSON.stringify({ targetName: target.name, previousExtension: previous, extension: extension || null }), now)
+    ]);
+    return respond(request, env, { success: true, user: { id: userId, ctopiaExtension: extension || null } });
+  }
   if (path.startsWith("/api/dashboard/users/") && request.method === "PATCH") {
     if (!isAdmin) return forbidden();
     const userId = decodeURIComponent(path.split("/").pop()).trim().toUpperCase();
@@ -1371,7 +1412,7 @@ const dashboardRoutes = async (request, env, path) => {
   }
   if (path === "/api/dashboard/users" && request.method === "GET") {
     if (!isAdmin) return forbidden();
-    const result = await env.DB.prepare("SELECT user_id AS id, name, role, status, personal_repository AS repository FROM users ORDER BY user_id").all();
+    const result = await env.DB.prepare("SELECT user_id AS id, name, role, status, personal_repository AS repository, ctopia_extension AS ctopiaExtension FROM users ORDER BY user_id").all();
     return respond(request, env, { success: true, users: result.results || [] });
   }
   if (path === "/api/dashboard/announcements" && request.method === "GET") {

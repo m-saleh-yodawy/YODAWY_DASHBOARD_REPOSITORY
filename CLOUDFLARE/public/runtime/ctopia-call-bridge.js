@@ -10,7 +10,7 @@
         delete DEVICE.pairingCode;
         try { PAGE.localStorage.setItem('__YD_DEV_CTOPIA_DEVICE_V1__', JSON.stringify(DEVICE)); } catch {}
     }
-    const state = { stopped: false, busy: false, timer: 0, lastMessage: '', expectedAgentCall: null, expectedCallTimer: 0, phonePage: null, activeItem: null };
+    const state = { stopped: false, busy: false, extension: '', timer: 0, lastMessage: '', expectedAgentCall: null, expectedCallTimer: 0, phonePage: null, activeItem: null };
     PAGE.__YD_CTOPIA_CALL_BRIDGE__ = state;
     const request = async (path, options = {}) => {
         const response = await PAGE.fetch(API + path, {
@@ -74,6 +74,34 @@
             return;
         }
         await terminateSession(session);
+    };
+    const EXTENSION_PATTERN = /^[0-9]{2,8}$/;
+    const readGlobal = (win, name) => {
+        try {
+            const value = win.eval('typeof ' + name + ' === "undefined" ? "" : String(' + name + ')');
+            return String(value || '').trim();
+        } catch { return ''; }
+    };
+    // The QCC page renders the signed-in agent's extension in several places
+    // (hidden CRM field, Personal_Extension, user button title, WebRTC SIP username).
+    const detectExtension = () => {
+        const doc = PAGE.document;
+        const candidates = [
+            doc.getElementById('mySideCRMnav_Extension')?.value,
+            readGlobal(PAGE, 'Personal_Extension'),
+            (String(doc.getElementById('User_Pic_Button')?.getAttribute('title') || '').match(/User Options\s+([0-9]{2,8})\b/) || [])[1],
+            readGlobal(PAGE, 'SipUsername'),
+            readGlobal(PAGE, 'profileUserID')
+        ];
+        try {
+            const phoneWindow = doc.getElementById('Phone_Frame')?.contentWindow;
+            if (phoneWindow && phoneWindow.location.origin === PAGE.location.origin) candidates.push(readGlobal(phoneWindow, 'SipUsername'), readGlobal(phoneWindow, 'profileUserID'));
+        } catch {}
+        for (const candidate of candidates) {
+            const value = String(candidate || '').trim();
+            if (EXTENSION_PATTERN.test(value)) return value;
+        }
+        return '';
     };
     const readCallControl = async item => request('/api/ctopia/bridge/calls/' + encodeURIComponent(item.requestId));
     const cancellationState = control => control?.result?.callState === 'CANCELLED' || control?.status === 'ERROR' && control?.result?.callState === 'CANCELLED';
@@ -283,18 +311,25 @@
     const poll = async () => {
         if (state.stopped) return;
         try {
-            const result = await request('/api/ctopia/bridge/next');
-            if (!result.paired) show('YODAWY DEVELOPMENT · CTOPIA ready · Waiting for automatic Odoo connection', 'info');
+            const extension = detectExtension();
+            state.extension = extension;
+            if (!extension) {
+                show('CTOPIA · QCC extension not detected · Sign in to QCC with your extension', 'error');
+                return;
+            }
+            const result = await request('/api/ctopia/bridge/next?extension=' + encodeURIComponent(extension));
+            if (!result.paired) show('YODAWY DEVELOPMENT · CTOPIA ready · Extension ' + extension + ' · Waiting for automatic Odoo connection', 'info');
             else {
                 if (result.request) await process(result.request);
-                else show('YODAWY DEVELOPMENT · CTOPIA connected · Waiting for calls', 'success');
+                else show('YODAWY DEVELOPMENT · CTOPIA connected · Extension ' + extension + ' · Waiting for calls', 'success');
             }
         } catch (error) {
             const message = String(error?.message || error || 'CTOPIA connection failed.');
             if (/INVALID_OR_EXPIRED|NOT_PAIRED/.test(message)) show('CTOPIA DEVICE EXPIRED · Run the QCC bookmarklet again.', 'error');
+            else if (/EXTENSION_NOT_DETECTED/.test(message)) show('CTOPIA · QCC extension not detected · Sign in to QCC with your extension', 'error');
             else show('CTOPIA CONNECTION ERROR · ' + message, 'error');
         } finally {
-            if (!state.stopped) state.timer = PAGE.setTimeout(poll, state.busy ? 350 : 900);
+            if (!state.stopped) state.timer = PAGE.setTimeout(poll, state.busy ? 350 : state.extension ? 900 : 3000);
         }
     };
 

@@ -201,7 +201,7 @@
       "name": "CTOPIA Call",
       "description": "Call Odoo customer phone numbers through the active CTOPIA QCC session.",
       "enabled": true,
-      "sha256": "d11efbef885db90769f40af2406734decb67ee3a477d963faabad190c159fb49",
+      "sha256": "e9caad7260ef40b1da77a073d25689e6058bc22eeca3e1dd3d669bd058ed782b",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
