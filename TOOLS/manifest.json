@@ -99,11 +99,11 @@
     {
       "id": "TOOL-014",
       "file": "stock-checker.js",
-      "name": "Stock Checker",
+      "name": "Stock",
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "cdaf9812c2c235359cfae733b8d550f781b1a90a933bb56136d5afcbb4a0bdd6",
+      "sha256": "dd00dc57697bebe06692f8f82932fbd65f76d8828679ee12679ab17e24a121e5",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

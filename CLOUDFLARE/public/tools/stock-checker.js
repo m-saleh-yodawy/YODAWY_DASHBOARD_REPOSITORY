@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         Stock Checker
+// @name         Stock
 // @namespace    https://odoo.yodawy.com/
 // @version      1
 // @author       Mohamed Saleh
@@ -25,12 +25,14 @@ const WAREHOUSE_ROWS=[
     {key:'AR_PLATINUM',group:'Abu Rawash',type:'Platinum',location:'AR-PP/Stock',mode:'independent'},
     {key:'AR_GOLD',group:'Abu Rawash',type:'Gold',location:'GW/Stock',mode:'independent'},
     {key:'AR_SILVER',group:'Abu Rawash',type:'Silver',location:'SIW/Stock',mode:'independent'},
-    {key:'ENGY_PLATINUM',group:'Engy',type:'Platinum',location:'ep/Stock',mode:'combined',pairedLocation:'AR-PP/Stock'},
-    {key:'ENGY_GOLD',group:'Engy',type:'Gold',location:'egw/Stock',mode:'combined',pairedLocation:'GW/Stock'},
-    {key:'ENGY_SILVER',group:'Engy',type:'Silver',location:'esiw/Stock',mode:'combined',pairedLocation:'SIW/Stock'}
+    {key:'ENGY_PLATINUM',group:'Engy',type:'Platinum',location:'ep/Stock',mode:'independent'},
+    {key:'ENGY_GOLD',group:'Engy',type:'Gold',location:'egw/Stock',mode:'independent'},
+    {key:'ENGY_SILVER',group:'Engy',type:'Silver',location:'esiw/Stock',mode:'independent'}
 ];
 const PRODUCT_FIELDS=['id','name','display_name','default_code','barcode','hb_id','lst_price','uom_id'];
 const ID='ms-stock-hzb-checker';
+const STATUS_BOX_ICON='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const STATUS_ALERT_ICON='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.4" fill="currentColor"/></svg>';
 let locationsCache=null;
 let locationsPromise=null;
 const uomCache=new Map();
@@ -76,9 +78,6 @@ function formatFetchQty(value){
     return String(num);
 }
 
-function formatComponentQty(value){
-    return String(cleanFloat(value));
-}
 
 async function rpc(model,method,kwargs={},signal=requestController.signal,args=[]){
     const r=await fetch(`/web/dataset/call_kw/${model}/${method}`,{
@@ -356,6 +355,25 @@ async function searchStockProducts(value,signal){
     });
 }
 
+// Total available stock (on hand - reserved) of each product across the six warehouses, in its own UoM.
+async function stockTotalsForProducts(productIds,signal){
+    const ids=[...new Set((productIds||[]).filter(id=>Number.isInteger(id)&&id>0))];
+    const totals=new Map(ids.map(id=>[id,0]));
+    if(!ids.length)return totals;
+    const locations=await getLocations();
+    const groups=await rpc('stock.quant','read_group',{lazy:false},signal,[
+        ['&',['location_id','in',locations.allLocationIds],['product_id','in',ids]],
+        ['product_id','quantity:sum','reserved_quantity:sum'],
+        ['product_id']
+    ]);
+    for(const group of groups||[]){
+        const id=group.product_id?.[0];
+        if(!totals.has(id))continue;
+        totals.set(id,cleanFloat(Number(group.quantity||0)-Number(group.reserved_quantity||0)));
+    }
+    return totals;
+}
+
 async function stocksForProduct(product,signal){
     const productId=Number(typeof product==='object'?product?.id:product);
     if(!Number.isInteger(productId)||productId<=0)throw Error('Invalid product ID');
@@ -426,29 +444,11 @@ async function stocksForProduct(product,signal){
         const rawOwn=perLocationRaw.get(spec.location)||0;
         const ownQuantity=floatRound(rawOwn,rounding);
 
-        if(spec.mode==='combined'){
-            const pairedLocationName=locations.actualNames.get(spec.pairedLocation)||spec.pairedLocation;
-            const rawPaired=perLocationRaw.get(spec.pairedLocation)||0;
-            const pairedQuantity=floatRound(rawPaired,rounding);
-            const quantity=floatRound(rawOwn+rawPaired,rounding);
-            return {
-                ...spec,
-                locationName,
-                pairedLocationName,
-                ownQuantity,
-                pairedQuantity,
-                quantity,
-                uomName:targetUomName,
-                uom:targetUom
-            };
-        }
-
+        // Every warehouse shows only its own stock: Engy is never added to Abu Rawash.
         return {
             ...spec,
             locationName,
-            pairedLocationName:null,
             ownQuantity,
-            pairedQuantity:null,
             quantity:ownQuantity,
             uomName:targetUomName,
             uom:targetUom
@@ -620,6 +620,11 @@ function createUI(){
 .ms-stock-product-name{display:block!important;color:#18181b!important;font-size:12px!important;font-weight:700!important}
 .ms-stock-product-hzb{display:inline-flex!important;margin-top:5px!important;padding:2px 6px!important;border-radius:4px!important;background:#f4eff2!important;color:#68465f!important;font-size:12px!important;font-weight:700!important}
 .ms-stock-product-price{display:block!important;margin-top:5px!important;color:#875a7b!important;font-size:12px!important;font-weight:700!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:12px!important}
+.ms-stock-product-main{display:block!important;flex:1 1 auto!important;min-width:0!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total{flex:0 0 auto!important;align-self:center!important;padding:3px 8px!important;border:1px solid #b7dfc7!important;border-radius:12px!important;background:#e8f5ee!important;color:#1d6b45!important;font-size:12px!important;font-weight:800!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total:empty{display:none!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total.oos{border-color:#f0d7d9!important;background:#fee2e2!important;color:#b42318!important;text-transform:uppercase!important}
 .ms-stock-dropdown-status{display:block!important;padding:13px!important;color:#71717a!important;font-size:12px!important;text-align:center!important}
 .ms-stock-dropdown-status.error{color:#dc2626!important;font-weight:600!important}
 #ms-stock-result{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:10px!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important}
@@ -646,19 +651,15 @@ function createUI(){
 .ms-stock-group-count{flex:0 0 auto!important;color:#5c636a!important;font-size:12px!important;font-weight:700!important;letter-spacing:.035em!important;white-space:nowrap!important}
 .ms-stock-group-rows{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;gap:7px!important}
 .ms-stock-row{display:flex!important;flex:1 1 0!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-width:0!important;min-height:54px!important;padding:8px 9px!important;margin:0!important;border:1px solid #e9e6ec!important;border-radius:8px!important;background:#fff!important;transition:border-color .12s,background .12s!important}
-.ms-stock-row.combined{min-height:54px!important;background:#fcfbfd!important}
 .ms-stock-row-left{display:flex!important;align-items:center!important;gap:7px!important;min-width:0!important}
 .ms-stock-row-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:67px!important;flex:0 0 auto!important;padding:5px 7px!important;border-radius:8px!important;color:#3f3f46!important;font-size:12px!important;font-weight:700!important;letter-spacing:.025em!important}
-.ms-stock-row-badge.platinum{border:1px solid #e1dfe4!important;background:#f1f0f3!important;color:#44404a!important}
-.ms-stock-row-badge.gold{border:1px solid #efe2bd!important;background:#fbf6e9!important;color:#8a5a00!important}
-.ms-stock-row-badge.silver{border:1px solid #d9e1e8!important;background:#eef3f7!important;color:#56616b!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-row-badge.platinum{border:1px solid #000!important;background:#1c1c1e!important;color:#fff!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-row-badge.gold{border:1px solid #b8961e!important;background:#d4af37!important;color:#2b2100!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-row-badge.silver{border:1px solid #a6a6a6!important;background:#c0c0c0!important;color:#1f2328!important}
 .ms-stock-row-location{display:block!important;overflow:hidden!important;min-width:0!important;color:#5c636a!important;font-size:12px!important;font-weight:600!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 .ms-stock-row-right{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;min-width:0!important;text-align:right!important}
 .ms-stock-row-qty{display:flex!important;align-items:baseline!important;justify-content:flex-end!important;gap:4px!important;color:#875a7b!important;font-size:16px!important;font-weight:800!important;line-height:1.15!important;white-space:nowrap!important}
-.ms-stock-row-qty.oos{color:#5c636a!important}
 .ms-stock-row-uom{color:#71717a!important;font-size:12px!important;font-weight:600!important}
-.ms-stock-row-oos{padding:2px 5px!important;border:1px solid #f0d7d9!important;border-radius:4px!important;background:#fee2e2!important;color:#b42318!important;font-size:12px!important;font-weight:700!important;text-transform:uppercase!important}
-.ms-stock-row-breakdown{display:block!important;max-width:220px!important;margin-top:4px!important;color:#71717a!important;font-size:12px!important;font-weight:600!important;line-height:1.35!important;white-space:normal!important}
 #ms-stock-footer{display:flex!important;flex:0 0 28px!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;height:28px!important;padding:0 16px!important;border-top:1px solid #e8e4ea!important;background:#fff!important;color:#5c636a!important;font-size:12px!important;font-weight:600!important;letter-spacing:.035em!important}
 #ms-stock-footer strong{color:#68465f!important;font-weight:700!important}
 #ms-stock-hzb-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important}
@@ -666,6 +667,19 @@ function createUI(){
 #ms-stock-hzb-systray-button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
 #ms-stock-hzb-systray-button>.yd-stock-icon-host{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;color:inherit!important;line-height:1!important}
 #ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid{display:inline-block!important;width:14px!important;height:14px!important;font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-size:14px!important;font-style:normal!important;line-height:1!important;color:inherit!important}
+/* The dashboard theme restyles #ms-stock-panel (white header text, padded pill buttons); these
+   three-id rules keep the panel's own header, close button and icons readable. */
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-header{background:#fff!important;color:#18181b!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-name strong{color:#18181b!important;font-size:15px!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-name span{color:#5c636a!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-logo,#ms-stock-hzb-checker #ms-stock-panel #ms-stock-logo *{color:#fff!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-live,#ms-stock-hzb-checker #ms-stock-panel #ms-stock-live *{color:#1d6b45!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;padding:0!important;border:1px solid #d9d9de!important;border-radius:8px!important;background:#fff!important;color:#5c636a!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close *{color:inherit!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close:hover{border-color:#d8c7d7!important;background:#f4eff2!important;color:#68465f!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close svg,#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-icon svg{display:block!important;width:16px!important;height:16px!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-icon{color:#5c636a!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-status-icon svg{display:block!important;width:20px!important;height:20px!important}
 @media(max-width:760px){
 #ms-stock-hzb-checker{right:10px!important;bottom:10px!important;width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important}
 #ms-stock-panel{height:min(680px,calc(100vh - 20px))!important;max-height:calc(100vh - 20px)!important}
@@ -687,7 +701,6 @@ function createUI(){
 .ms-stock-row{flex:0 0 auto!important;padding:7px!important}
 .ms-stock-row-badge{min-width:60px!important}
 .ms-stock-row-location{max-width:72px!important}
-.ms-stock-row-breakdown{max-width:150px!important}
 }
 </style>
 
@@ -696,13 +709,13 @@ function createUI(){
         <div id="ms-stock-title">
             <div id="ms-stock-logo"><i class="fa-solid fa-cubes"></i></div>
             <div id="ms-stock-name">
-                <strong>Stock Checker</strong>
+                <strong>Stock</strong>
                 <span>Live warehouse availability</span>
             </div>
         </div>
         <div id="ms-stock-header-actions">
             <span id="ms-stock-live"><span id="ms-stock-live-dot"></span> LIVE DATA</span>
-            <button id="ms-stock-close" type="button" aria-label="Close Stock Checker"><i class="fa-solid fa-xmark"></i></button>
+            <button id="ms-stock-close" type="button" aria-label="Close Stock" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
         </div>
     </div>
 
@@ -710,7 +723,7 @@ function createUI(){
         <form id="ms-stock-form" autocomplete="off" novalidate>
             <div id="ms-stock-search-box">
                 <div id="ms-stock-search-field">
-                    <span id="ms-stock-search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
+                    <span id="ms-stock-search-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
                     <div id="ms-stock-input-wrap">
                         <input id="ms-stock-input" type="search" name="ms_stock_search_x7k9" placeholder="Search product or HZB..." autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" role="combobox" aria-autocomplete="list" aria-expanded="false">
                         <div id="ms-stock-dropdown"></div>
@@ -722,7 +735,7 @@ function createUI(){
 
         <div id="ms-stock-result">
             <div class="ms-stock-status">
-                <div class="ms-stock-status-icon"><i class="fa-solid fa-cubes"></i></div>
+                <div class="ms-stock-status-icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
                 <div class="ms-stock-status-copy">
                     <strong>Ready to check stock</strong>
                     <span>Search for a product or HZB to view availability across Abu Rawash and Engy.</span>
@@ -759,7 +772,7 @@ function createUI(){
 
     const showStatus=(text,isError=false)=>{
         result.innerHTML=`<div class="ms-stock-status${isError?' error':''}">
-            <div class="ms-stock-status-icon"><i class="fa-solid ${isError?'fa-circle-exclamation':'fa-cubes'}"></i></div>
+            <div class="ms-stock-status-icon">${isError?STATUS_ALERT_ICON:STATUS_BOX_ICON}</div>
             <div class="ms-stock-status-copy">
                 <strong>${isError?'Unable to complete lookup':'Stock lookup'}</strong>
                 <span>${escapeHTML(text)}</span>
@@ -809,34 +822,53 @@ function createUI(){
 
         dropdown.innerHTML=products.map((p,i)=>`
             <div class="ms-stock-product" data-index="${i}" role="option">
-                <span class="ms-stock-product-name">${escapeHTML(p.display_name)}</span>
-                ${p.hb_id?`<span class="ms-stock-product-hzb">HZB: ${escapeHTML(p.hb_id)}</span>`:''}
-                <span class="ms-stock-product-price">${priceHTML(p)}</span>
+                <div class="ms-stock-product-main">
+                    <span class="ms-stock-product-name">${escapeHTML(p.display_name)}</span>
+                    ${p.hb_id?`<span class="ms-stock-product-hzb">HZB: ${escapeHTML(p.hb_id)}</span>`:''}
+                    <span class="ms-stock-product-price">${priceHTML(p)}</span>
+                </div>
+                <span class="ms-stock-product-total" data-product-id="${Number(p.id)||0}"></span>
             </div>
         `).join('');
 
         dropdown.classList.add('open');
         input.setAttribute('aria-expanded','true');
+        void fillTotals(products);
+    };
+
+    // Total of the six warehouses next to each product; zero everywhere shows Out of Stock.
+    let totalsId=0;
+    const fillTotals=async list=>{
+        const id=++totalsId;
+        try{
+            const totals=await stockTotalsForProducts(list.map(p=>p.id),requestController.signal);
+            if(destroyed||id!==totalsId||products!==list)return;
+            for(const element of dropdown.querySelectorAll('.ms-stock-product-total')){
+                const total=totals.get(Number(element.dataset.productId));
+                if(total===undefined)continue;
+                const product=list.find(p=>p.id===Number(element.dataset.productId));
+                const unit=Array.isArray(product?.uom_id)?product.uom_id[1]:'';
+                element.classList.toggle('oos',total<=0);
+                element.textContent=total>0?formatFetchQty(total):'Out of Stock';
+                element.title=total>0?`${formatFetchQty(total)} ${unit} in the 6 warehouses`.trim():'Out of stock in the 6 warehouses';
+            }
+        }catch(err){
+            if(isAbortError(err))return;
+        }
     };
 
     const renderRowHTML=stock=>{
         const qtyStr=formatFetchQty(stock.quantity);
         const uomHTML=stock.uomName?` <span class="ms-stock-row-uom">${escapeHTML(stock.uomName)}</span>`:'';
-        const oosHTML=stock.quantity<=0?'<span class="ms-stock-row-oos">Out of Stock</span>':'';
         const locationHTML=`<span class="ms-stock-row-location">${escapeHTML(stock.locationName)}</span>`;
-        const breakdownHTML=stock.mode==='combined'
-            ?`<small class="ms-stock-row-breakdown">${escapeHTML(stock.locationName)}: ${escapeHTML(formatComponentQty(stock.ownQuantity))} + ${escapeHTML(stock.pairedLocationName)}: ${escapeHTML(formatComponentQty(stock.pairedQuantity))}</small>`
-            :'';
-
         return `
-            <div class="ms-stock-row${stock.mode==='combined'?' combined':''}">
+            <div class="ms-stock-row">
                 <div class="ms-stock-row-left">
                     <span class="ms-stock-row-badge ${stock.type.toLowerCase()}">${escapeHTML(stock.type.toUpperCase())}</span>
                     ${locationHTML}
                 </div>
                 <div class="ms-stock-row-right">
-                    <div class="ms-stock-row-qty${stock.quantity<=0?' oos':''}">${escapeHTML(qtyStr)}${uomHTML}${oosHTML}</div>
-                    ${breakdownHTML}
+                    <div class="ms-stock-row-qty">${escapeHTML(qtyStr)}${uomHTML}</div>
                 </div>
             </div>
         `;
@@ -849,7 +881,7 @@ function createUI(){
             <section class="ms-stock-group">
                 <div class="ms-stock-group-header">
                     <span class="ms-stock-group-name">${escapeHTML(name)}</span>
-                    <span class="ms-stock-group-count">${name==='Engy'?'3 COMBINED':`${items.length} LOCATIONS`}</span>
+                    <span class="ms-stock-group-count">${items.length} LOCATIONS</span>
                 </div>
                 <div class="ms-stock-group-rows">${items.map(renderRowHTML).join('')}</div>
             </section>
@@ -1080,7 +1112,7 @@ function createUI(){
     window.YODAWY_SCREENSHOT_COORDINATOR?.registerElement?.(systrayItem,{toolId:TOOL_ID});
     systrayItem.setAttribute('role','menuitem');
     systrayItem.innerHTML=`
-        <button id="ms-stock-hzb-systray-button" type="button" title="Stock Checker" aria-label="Stock Checker">
+        <button id="ms-stock-hzb-systray-button" type="button" title="Stock" aria-label="Stock">
             <span class="yd-stock-icon-host">${window.YODAWY_TOOL_ICONS.renderIconById(TOOL_ID)}</span>
         </button>`;
 

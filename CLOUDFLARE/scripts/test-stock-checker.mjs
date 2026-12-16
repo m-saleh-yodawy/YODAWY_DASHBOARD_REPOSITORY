@@ -17,11 +17,11 @@ const expectedSha = crypto.createHash("sha256").update(source.replace(/\r\n/g, "
 assert.equal(toolEntry.sha256, expectedSha, "TOOLS/manifest.json sha256 must match TOOLS/stock-checker.js");
 
 const nonHeaderLines = source.split(/\r?\n/).slice(9).join("\n");
-assert.equal(/\bconsole\.(?:log|warn|error|debug|info)\b/.test(nonHeaderLines), false, "Stock Checker must not contain console logging");
+assert.equal(/\bconsole\.(?:log|warn|error|debug|info)\b/.test(nonHeaderLines), false, "Stock must not contain console logging");
 
 const instrumentedSource = source.replace(
   "registry[TOOL_ID]=instance;",
-  "window.__TEST_HOOKS__={getLocations,searchStockProducts,stocksForProduct,convertUomQty,floatRound,cleanFloat,formatFetchQty,resetUom:()=>uomCache.clear(),resetLocs:()=>{locationsCache=null;locationsPromise=null;}};\nregistry[TOOL_ID]=instance;"
+  "window.__TEST_HOOKS__={getLocations,searchStockProducts,stocksForProduct,stockTotalsForProducts,convertUomQty,floatRound,cleanFloat,formatFetchQty,resetUom:()=>uomCache.clear(),resetLocs:()=>{locationsCache=null;locationsPromise=null;}};\nregistry[TOOL_ID]=instance;"
 );
 
 class FakeClassList {
@@ -287,15 +287,15 @@ const DEFAULT_PRODUCTS = [
 
   const stock = await env.hooks.stocksForProduct(32415);
   const byKey = Object.fromEntries(stock.rows.map(r => [r.key, r]));
-  // ep/Stock: 5 + (10 - 3) + (20 tablets = 2 strips) = 14 strips; AR-PP/Stock = 7 -> Engy Platinum = 21
+  // ep/Stock: 5 + (10 - 3) + (20 tablets = 2 strips) = 14 strips; AR-PP/Stock = 7. Engy is never added to Abu Rawash.
   assert.equal(byKey.AR_PLATINUM.quantity, 7);
   assert.equal(byKey.ENGY_PLATINUM.ownQuantity, 14);
-  assert.equal(byKey.ENGY_PLATINUM.pairedQuantity, 7);
-  assert.equal(byKey.ENGY_PLATINUM.quantity, 21);
+  assert.equal(byKey.ENGY_PLATINUM.quantity, 14);
+  assert.equal("pairedQuantity" in byKey.ENGY_PLATINUM, false);
   // egw/Stock: (10 - 13) + 5 = 2; GW/Stock: (0.04 + 0.04 tablets = 0.008 strips -> rounds to 0.01!)
   assert.equal(byKey.ENGY_GOLD.ownQuantity, 2);
   assert.equal(byKey.AR_GOLD.quantity, 0.01);
-  assert.equal(byKey.ENGY_GOLD.quantity, 2.01);
+  assert.equal(byKey.ENGY_GOLD.quantity, 2);
   // Silver is 0 in both
   assert.equal(byKey.AR_SILVER.quantity, 0);
   assert.equal(byKey.ENGY_SILVER.quantity, 0);
@@ -305,16 +305,17 @@ const DEFAULT_PRODUCTS = [
   assert.equal(env.hooks.floatRound(14.4, 1), 14);
   assert.equal(env.hooks.floatRound(12.3, 5), 10);
 
-  // Verify UI renders Engy location name + breakdown + Out of Stock badge
+  // Verify UI renders each warehouse on its own: no breakdown, no Out of Stock badge on rows
   const input = env.document.getElementById("ms-stock-input");
   const btn = env.document.getElementById("ms-stock-search");
   const resultEl = env.document.getElementById("ms-stock-result");
   input.value = "40";
   await btn.click();
   await new Promise(r => setTimeout(r, 30));
-  assert.ok(resultEl.innerHTML.includes("ep/Stock: 14 + AR-PP/Stock: 7"), "Engy row must display explicit own + paired breakdown");
+  assert.equal(resultEl.innerHTML.includes("ms-stock-row-breakdown"), false, "Rows must not show a combined breakdown");
+  assert.equal(resultEl.innerHTML.includes("COMBINED"), false, "Engy must not be labelled as combined");
   assert.ok(resultEl.innerHTML.includes("ep/Stock</span>"), "Engy row must display physical location name");
-  assert.ok(resultEl.innerHTML.includes("Out of Stock"), "Zero stock rows must display Out of Stock badge");
+  assert.equal(resultEl.innerHTML.includes("Out of Stock"), false, "Stock rows must not show an Out of Stock badge");
   env.window.YODAWY_TOOL_INSTANCES["TOOL-014"].destroy();
 }
 
@@ -468,4 +469,25 @@ const DEFAULT_PRODUCTS = [
   assert.equal(env.window.YODAWY_TOOL_INSTANCES["TOOL-014"], undefined);
 }
 
-process.stdout.write("Stock Checker regression tests passed: 6-location resolution, hierarchy deduplication, quant pagination, exact HZB search, OOS name search, UOM conversion & rounding, error propagation, stale lookup cancellation, and lifecycle cleanup.\n");
+// Dropdown totals: sum of the six warehouses (on hand - reserved); zero shows Out of Stock
+{
+  let groupCall = null;
+  const env = mountWithMockRpc((model, method, args, kwargs) => {
+    if (model === "stock.location" && method === "search_count") return 6;
+    if (model === "stock.location" && method === "search_read") return DEFAULT_LOCATIONS.slice(0, 6);
+    if (model === "stock.quant" && method === "read_group") {
+      groupCall = { args, kwargs };
+      return [{ product_id: [1, "A"], quantity: 815, reserved_quantity: 15 }, { product_id: [2, "B"], quantity: 3, reserved_quantity: 3 }];
+    }
+    return [];
+  });
+  const totals = await env.hooks.stockTotalsForProducts([1, 2, 3]);
+  assert.equal(totals.get(1), 800);
+  assert.equal(totals.get(2), 0);
+  assert.equal(totals.get(3), 0);
+  assert.deepEqual(groupCall.args[2], ["product_id"]);
+  assert.ok(JSON.stringify(groupCall.args[0]).includes('["product_id","in",[1,2,3]]'));
+  env.window.YODAWY_TOOL_INSTANCES["TOOL-014"].destroy();
+}
+
+process.stdout.write("Stock regression tests passed: 6-location resolution, hierarchy deduplication, quant pagination, exact HZB search, OOS name search, UOM conversion & rounding, error propagation, stale lookup cancellation, and lifecycle cleanup.\n");

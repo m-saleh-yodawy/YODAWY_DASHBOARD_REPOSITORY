@@ -89,7 +89,7 @@ if (settingsTest.status !== 0) failures.push("USER ENABLED settings regression t
 const stockTestPath = path.join(cloudflareRoot, "scripts", "test-stock-checker.mjs");
 checkFile(stockTestPath);
 const stockTest = spawnSync(process.execPath, [stockTestPath], { encoding: "utf8" });
-if (stockTest.status !== 0) failures.push("Stock Checker regression tests failed: " + (stockTest.stderr || stockTest.stdout || "Unknown test failure").trim());
+if (stockTest.status !== 0) failures.push("Stock regression tests failed: " + (stockTest.stderr || stockTest.stdout || "Unknown test failure").trim());
 
 for (const relative of ["CLOUDFLARE/migrations", "CLOUDFLARE/public", "CLOUDFLARE/src"]) {
   try {
@@ -137,7 +137,7 @@ const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.j
 const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
 const screenshotSource = await fs.readFile(path.join(toolsRoot, "screenshot.js"), "utf8");
 if (!splitSource.includes("yd-tool-icon-host") || !splitSource.includes("#ydDirectSplitButton > .yd-tool-icon-host > svg.yd-tool-icon-svg")) failures.push("Split Prescription SVG icon positioning is missing.");
-if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid")) failures.push("Stock Checker Font Awesome icon positioning is missing.");
+if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid")) failures.push("Stock Font Awesome icon positioning is missing.");
 for (const [file, content] of [["tool-icons-engine.js", iconEngine], ["screenshot.js", screenshotSource]]) {
   if (/aria-hidden\\s*=\\s*["']true["']/i.test(content)) failures.push(file + ": aria-hidden=true is not allowed on icons.");
 }
@@ -157,7 +157,7 @@ if (!ctopiaSourceForScreenshot.includes("data-yd-screenshot-exclude") || !ctopia
 
 const stockIcon = manifest.tools.find(tool => tool.id === "TOOL-014")?.icon;
 const orderedIcon = manifest.tools.find(tool => tool.id === "TOOL-012")?.icon;
-if (stockIcon !== "fa-solid fa-cubes") failures.push("Stock Checker must use fa-solid fa-cubes.");
+if (stockIcon !== "fa-solid fa-cubes") failures.push("Stock must use fa-solid fa-cubes.");
 if (orderedIcon !== "fa-solid fa-cart-shopping") failures.push("Ordered By Warehouse must use fa-solid fa-cart-shopping.");
 if (!toolIconEngine.includes("const renderIconById =") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cubes'") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cart-shopping'")) failures.push("Stock and Ordered By Warehouse native Font Awesome renderer is missing.");
 const stockToolSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
