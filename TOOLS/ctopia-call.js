@@ -70,14 +70,14 @@
         const current = String(PAGE.localStorage.getItem(DEVICE_KEY) || '');
         return current || pairDevice();
     };
+    // One attempt on load. When no QCC tab is open the server answers 404 and we stop: the call
+    // button pairs on demand (getDeviceId), so there is no retry loop on every Odoo page.
     const autoConnect = async () => {
-        if (state.destroyed || state.connectAttempts >= 20) return;
+        if (state.destroyed || state.connectAttempts >= 1) return;
         state.connectAttempts++;
         try {
             await pairDevice();
-        } catch {
-            state.connectTimer = PAGE.setTimeout(autoConnect, 3000);
-        }
+        } catch {}
     };
     const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
     const formatDuration = start => {
