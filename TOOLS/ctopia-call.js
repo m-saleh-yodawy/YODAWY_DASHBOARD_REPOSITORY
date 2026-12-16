@@ -25,6 +25,7 @@
     style.textContent = `
 [data-yd-ctopia-row]{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;box-sizing:border-box!important;max-width:100%!important;min-width:0!important;margin:0!important}
 [data-yd-ctopia-row] > :first-child{display:inline-block!important;flex:0 0 auto!important;width:auto!important;margin:0!important;white-space:nowrap!important}
+[data-yd-ctopia-row][data-yd-ctopia-kind=single] > :first-child,[data-yd-ctopia-row][data-yd-ctopia-kind=single] > :first-child *{flex:0 0 auto!important;width:auto!important;min-width:auto!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}
 [data-yd-ctopia-row][data-yd-ctopia-kind=text]{align-items:flex-start!important}
 [data-yd-ctopia-row][data-yd-ctopia-kind=text] > :first-child{flex:0 1 auto!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;unicode-bidi:plaintext!important}
 [data-yd-ctopia-row][data-yd-ctopia-kind=text] > [data-yd-ctopia-controls]{min-height:20px!important}
@@ -501,14 +502,20 @@
             renderRows();
         }
     };
+    // A field that holds only numbers stays on one line; text with letters (a note in Phone) may wrap.
+    const isNumberText = text => {
+        const value = String(text || '').replace(/\s+/g, ' ').trim();
+        return value.length > 0 && value.length <= 40 && !/\p{L}/u.test(value);
+    };
+    const rowKind = node => node.matches('span[name="ticket_phone"]') && !isNumberText(node.textContent) ? 'text' : 'single';
     const bind = node => {
         // Skip nodes already wrapped, and tel: links inside a phone field that is wrapped itself.
         if (!(node instanceof PAGE.Element) || !node.isConnected || node.closest('.modal,.o_dialog,[data-yd-ctopia-row]')) return;
         if (!phonesFor(node).length) return;
         const row = PAGE.document.createElement('span');
         row.setAttribute('data-yd-ctopia-row', '');
-        // Mobile and Mobile 2 stay on one line; the Phone note wraps and its controls stay on its first line.
-        row.setAttribute('data-yd-ctopia-kind', node.matches('span[name="ticket_phone"]') ? 'text' : 'single');
+        // Numbers stay on one line; a Phone note with words wraps and its controls stay on its first line.
+        row.setAttribute('data-yd-ctopia-kind', rowKind(node));
         const controls = PAGE.document.createElement('span');
         controls.setAttribute('data-yd-ctopia-controls', '');
         controls.setAttribute('data-yd-screenshot-exclude', 'true');
@@ -586,6 +593,8 @@
             }
             // Odoo may change the field text in place: no number left means no call buttons.
             const refs = state.rows.get(node);
+            const kind = rowKind(node);
+            if (row.getAttribute('data-yd-ctopia-kind') !== kind) row.setAttribute('data-yd-ctopia-kind', kind);
             const inCall = Boolean(state.activeCall && state.activeCall.cancelButton === refs?.cancelButton);
             const hidden = !inCall && !phonesFor(node).length;
             if (refs && refs.controls.hidden !== hidden) {

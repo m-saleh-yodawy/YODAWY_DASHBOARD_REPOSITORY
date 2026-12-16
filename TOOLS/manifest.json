@@ -78,7 +78,7 @@
       "name": "Move Communication",
       "description": "Move the Communication section above Reference with aligned fields and phone copy.",
       "enabled": true,
-      "sha256": "970539ef781869642328f482de32df2f94aeb5b493f74f90478f88c52942b158",
+      "sha256": "9d4bdf46952e8ae1f93d9e735afc37f4a9acc9d809a203a3dd965ddbfa15b3f7",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -201,7 +201,7 @@
       "name": "Qtopia Call",
       "description": "Call Odoo customer phone numbers through the agent's own Qtopia tab (matched by extension).",
       "enabled": true,
-      "sha256": "c14f46945d91be86ecd4990e2fb263bdaa30cdf34ce2eb9fb090ad3b817e0e5d",
+      "sha256": "df756046b312feac5d5adba359d4ae36ef1f1896fe9452dbe4d9b01b048c8c85",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
