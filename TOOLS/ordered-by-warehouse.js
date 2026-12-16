@@ -45,6 +45,10 @@
     let orderedFound = 0;
     let orderedProgress = 0;
     let deletedLogs = 0;
+    // Whole-run progress: every ticket has three steps (fetch, match, note and move), so the bar moves
+    // across the entire automation instead of jumping once per finished ticket.
+    const STEPS_PER_TICKET = 3;
+    let ticketSteps = new Map();
 
     let report = [];
     let lastLogFormat = 0;
@@ -366,24 +370,40 @@
     async function postLogNote(ticketId, matches) {
         if (!matches.length) return;
         const escapeHtml = value => String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        const fullNames = matches.map(item => cleanDrugName(item.limitedDrug));
-        const shortNames = fullNames.map(value => value.replace(/,\s*\d+(?:\.\d+)?\s+(?:(?:pack|strip|box|bottle|vial|sachet)\s+of\b|(?:unit|tablet|capsule)\b).*$/i, '').trim());
-        const formats = Array.from({ length: 10 }, (_, index) => index + 1).filter(format => format !== lastLogFormat);
-        const format = formats[Math.floor(Math.random() * formats.length)];
+        // 15 plain-text shapes, reviewed with the user. Each note picks one shape at random (never the same
+        // shape twice in a row) and one spelling of the word: ordered, Ordered or ORDERED.
+        const items = matches.map(item => {
+            const hzb = String(item.hzb || '').trim();
+            const full = cleanDrugName(item.limitedDrug);
+            let name = full.replace(/,\s*\d+(?:\.\d+)?\s+(?:(?:pack|strip|box|bottle|vial|sachet)\s+of\b|(?:unit|tablet|capsule)\b).*$/i, '').trim();
+            if (hzb) name = name.replace(new RegExp(`,\\s*${hzb}\\s*$`), '').trim();
+            const quantity = full.slice(name.length).replace(/^\s*,\s*/, '').replace(hzb ? new RegExp(`,?\\s*${hzb}\\s*$`) : /$^/, '').trim();
+            const brand = name.split(/\s*\(|\s+-\s+/)[0].trim() || name;
+            return { full: escapeHtml(full), name: escapeHtml(name), quantity: escapeHtml(quantity), hzb: escapeHtml(hzb), brand: escapeHtml(brand), limited: escapeHtml('Limited Drug: ' + full) };
+        });
+        const words = ['ordered', 'Ordered', 'ORDERED'];
+        const word = words[Math.floor(Math.random() * words.length)];
+        const shapes = [
+            () => [word, ...items.map(item => item.limited)],
+            () => [...items.map(item => item.full), word],
+            () => items.map(item => `${item.name} ---&gt; ${word}`),
+            () => [word],
+            () => items.flatMap((item, index) => index ? ['', item.limited, word] : [item.limited, word]),
+            () => [...items.map(item => item.limited), word],
+            () => items.map(item => `${item.name} - ${item.hzb} --&gt; ${word}`),
+            () => items.map(item => `${item.name}, ${word}`),
+            () => [word, ...items.map(item => `- ${item.name}`)],
+            () => [word, ...items.map(item => `${item.name} (${item.hzb})`)],
+            () => items.map(item => `${item.name}, ${item.quantity} -&gt; ${word}`),
+            () => items.map(item => `${item.name} &gt;&gt; ${word}`),
+            () => [...items.map(item => `${item.name} - ${item.quantity}`), '', word],
+            () => items.map(item => item.brand),
+            () => [word, ...items.map(item => item.brand)]
+        ];
+        const choices = shapes.map((_, index) => index + 1).filter(shape => shape !== lastLogFormat);
+        const format = choices[Math.floor(Math.random() * choices.length)];
         lastLogFormat = format;
-        const full = fullNames.map(escapeHtml);
-        const short = shortNames.map(escapeHtml);
-        let body = '';
-        if (format === 1) body = full.map(name => `Limited Drug: ${name}<br>ORDERED`).join('<br><br>');
-        else if (format === 2) body = full.map(name => `Limited Drug: ${name}`).join('<br>') + '<br>ORDERED';
-        else if (format === 3) body = short.join('<br>') + '<br>ORDERED';
-        else if (format === 4) body = short.map(name => `${name} &gt;&gt;&gt; ORDERED`).join('<br>');
-        else if (format === 5) body = 'ORDERED<br>' + short.join('<br>');
-        else if (format === 6) body = short.map(name => `${name} &gt;&gt;&gt; ORDERED`).join('<br><br>');
-        else if (format === 7) body = '<p><strong>ORDERED</strong></p><ul>' + full.map(name => `<li>${name}</li>`).join('') + '</ul>';
-        else if (format === 8) body = full.map(name => `<p>Limited Drug: ${name} <strong>— ORDERED</strong></p>`).join('');
-        else if (format === 9) body = '<ul>' + short.map(name => `<li><strong>${name}</strong> — ORDERED</li>`).join('') + '</ul>';
-        else body = '<p><strong>ORDERED ITEMS</strong></p><ol>' + full.map(name => `<li>${name}</li>`).join('') + '</ol>';
+        const body = shapes[format - 1]().join('<br>');
         const context = { ...getContext(), active_id: ticketId, active_ids: [ticketId], active_model: 'helpdesk.ticket' };
         await rpc('/web/dataset/call_kw/helpdesk.ticket/message_post', 'helpdesk.ticket', 'message_post', [[ticketId]], { body, message_type: 'comment', subtype_xmlid: 'mail.mt_note', context });
     }
@@ -576,6 +596,7 @@
     async function processTicket(ticketId) {
         if (!running || destroyed) return;
         const outcome = await fetchWithRetry(ticketId);
+        markStep(ticketId, 1);
         if (!outcome) return false;
         let matches = [];
         if (outcome.kind === 'WIZARD') {
@@ -594,6 +615,7 @@
         } else if (outcome.kind === 'CHATTER') {
             matches = getMatchedLimitedDrugsFromTable(outcome.chatter.table.body);
         }
+        markStep(ticketId, 2);
         if (!matches.length) {
             const deleted = await deleteGeneratedLogs(ticketId, outcome.baseline).catch(() => false);
             if (deleted) {
@@ -622,11 +644,6 @@
                   'ordered-found'
               );
 
-        const fetchEl =
-              document.getElementById(
-                  'ordered-fetch-count'
-              );
-
         const progressEl =
               document.getElementById(
                   'ordered-progress-count'
@@ -647,10 +664,7 @@
                 orderedFound;
         }
 
-        if (fetchEl) {
-            fetchEl.textContent =
-                `${completed}/${total}`;
-        }
+        updateProgress();
 
         if (progressEl) {
             progressEl.textContent =
@@ -1385,9 +1399,9 @@
                 <div id="ordered-process">
                     <div class="ordered-progress-row">
                         <span id="ordered-status"><span id="ordered-status-dot"></span><span id="ordered-status-text">IDLE</span></span>
-                        <span id="ordered-fetch-count" class="ordered-progress-value">0/0</span>
+                        <span id="ordered-fetch-count" class="ordered-progress-value">0% · 0/0 tickets</span>
                     </div>
-                    <div class="ordered-progress" role="progressbar" aria-label="Process progress"><div id="ordered-fetch-bar" class="ordered-progress-bar"></div></div>
+                    <div class="ordered-progress" role="progressbar" aria-label="Total progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="ordered-fetch-bar" class="ordered-progress-bar"></div></div>
                 </div>
 
                 <div id="ordered-controls">
@@ -1620,40 +1634,26 @@ function startSystrayWatcher() {
     );
 }
 
+function markStep(ticketId, step) {
+    const previous = ticketSteps.get(ticketId) || 0;
+    if (step <= previous) return;
+    ticketSteps.set(ticketId, Math.min(STEPS_PER_TICKET, step));
+    updateProgress();
+}
+
 function updateProgress() {
-    const fetchBar =
-          document.getElementById(
-              'ordered-fetch-bar'
-          );
-
-
-    if (fetchBar) {
-        const percent =
-              total
-        ? Math.min(
-            100,
-            Math.round(
-                completed /
-                total *
-                100
-            )
-        )
+    let done = 0;
+    for (const value of ticketSteps.values()) done += value;
+    const percent = total
+        ? (completed >= total ? 100 : Math.min(100, Math.floor(done / (total * STEPS_PER_TICKET) * 100)))
         : 0;
-
-        fetchBar.style.width =
-            `${percent}%`;
+    const bar = document.getElementById('ordered-fetch-bar');
+    if (bar) {
+        bar.style.width = `${percent}%`;
+        bar.parentElement?.setAttribute('aria-valuenow', String(percent));
     }
-
-    const fetchCount =
-          document.getElementById(
-              'ordered-fetch-count'
-          );
-
-    if (fetchCount) {
-        fetchCount.textContent =
-            `${completed}/${total}`;
-    }
-
+    const count = document.getElementById('ordered-fetch-count');
+    if (count) count.textContent = `${percent}% · ${completed}/${total} tickets`;
 }
 
 async function runWorker(queue) {
@@ -1669,10 +1669,11 @@ async function runWorker(queue) {
             activeWorkers--;
         }
         if (destroyed || stopRequested) return;
+        markStep(ticketId, STEPS_PER_TICKET);
         completed++;
         updateProgress();
         updateStats();
-        if (completed < total) updateStatus(`FETCH ${completed}/${total}`);
+        if (completed < total) updateStatus('RUNNING');
     }
 }
 
@@ -1718,15 +1719,14 @@ async function runQueue() {
     orderedFound = 0;
     orderedProgress = 0;
     deletedLogs = 0;
+    ticketSteps = new Map();
     report = [];
     lastLogFormat = 0;
 
     updateStats();
     updateProgress();
 
-    updateStatus(
-        `FETCH 0/${total}`
-        );
+    updateStatus('RUNNING');
 
     const queue =
           [...tickets];
@@ -1802,6 +1802,7 @@ function startAutomation() {
     orderedFound = 0;
     orderedProgress = 0;
     deletedLogs = 0;
+    ticketSteps = new Map();
     report = [];
 
     updateStats();
