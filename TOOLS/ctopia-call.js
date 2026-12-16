@@ -15,7 +15,7 @@
     const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
     const CALL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
     const END_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
-    const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), toast: null, toastTimer: 0 };
+    const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkTimer: 0, checking: false };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
     style.textContent = `
@@ -34,6 +34,12 @@
 @keyframes yd-ctopia-ringing{0%,100%{box-shadow:0 0 0 0 rgba(25,135,84,.38)}50%{box-shadow:0 0 0 5px rgba(25,135,84,0)}}
 [data-yd-ctopia-call]:focus-visible,[data-yd-ctopia-cancel]:focus-visible{outline:2px solid #875A7B!important;outline-offset:2px!important}
 [data-yd-ctopia-timer]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;width:76px!important;min-width:76px!important;max-width:76px!important;height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#000!important;font:600 11px/1 Consolas,monospace!important;font-variant-numeric:tabular-nums!important;letter-spacing:0!important;white-space:nowrap!important;flex:0 0 76px!important}
+[data-yd-ctopia-status]{display:inline-flex!important;align-items:center!important;height:24px!important;margin:0!important;padding:0 8px!important;border-radius:999px!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important}
+[data-yd-ctopia-status][data-state=disconnected]{background:#f8d7da!important;color:#842029!important}
+[data-yd-ctopia-status][data-state=connected]{background:#d1e7dd!important;color:#0f5132!important}
+[data-yd-ctopia-status][data-state=checking]{background:#e9ecef!important;color:#495057!important}
+[data-yd-ctopia-refresh]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;height:24px!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:6px!important;background:#875A7B!important;color:#fff!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important;cursor:pointer!important}
+[data-yd-ctopia-refresh]:disabled{opacity:.5!important;cursor:wait!important}
 [data-yd-ctopia-controls] [hidden]{display:none!important}
 #yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:8px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}
 #yd-ctopia-call-toast[data-type=error]{background:#842029}
@@ -68,16 +74,67 @@
     };
     const getDeviceId = async () => {
         const current = String(PAGE.localStorage.getItem(DEVICE_KEY) || '');
-        return current || pairDevice();
+        return current || pairDevice().catch(error => {
+            setLink('disconnected');
+            throw error;
+        });
     };
-    // One attempt on load. When no QCC tab is open the server answers 404 and we stop: the call
-    // button pairs on demand (getDeviceId), so there is no retry loop on every Odoo page.
+    // Link status shown on every call row: 'checking' | 'connected' (5 s) | 'disconnected' | 'idle' | 'unknown'.
+    // Disconnected hides the call button and shows a Refresh button instead.
+    const renderRows = () => {
+        if (state.destroyed) return;
+        const mode = state.link;
+        const down = mode === 'disconnected' || mode === 'checking';
+        const label = { checking: 'Connecting...', connected: 'Connected', disconnected: 'Disconnected' };
+        for (const refs of state.rows.values()) {
+            const busy = Boolean(state.activeCall && state.activeCall.cancelButton === refs.cancelButton);
+            refs.status.hidden = !label[mode];
+            refs.status.dataset.state = mode;
+            refs.status.textContent = label[mode] || '';
+            refs.refresh.hidden = mode !== 'disconnected';
+            refs.refresh.disabled = state.checking;
+            refs.callButton.hidden = down && !busy;
+            refs.cancelButton.hidden = down && !busy;
+        }
+    };
+    const setLink = status => {
+        PAGE.clearTimeout(state.linkTimer);
+        state.link = status;
+        if (status === 'connected') {
+            state.linkTimer = PAGE.setTimeout(() => {
+                state.link = 'idle';
+                renderRows();
+            }, 5000);
+        }
+        renderRows();
+    };
+    const refreshLink = async () => {
+        if (state.checking || state.destroyed) return;
+        state.checking = true;
+        setLink('checking');
+        try {
+            await pairDevice();
+            setLink('connected');
+        } catch {
+            setLink('disconnected');
+            showToast('CTOPIA QCC is still not connected. Activate the QCC bookmarklet, then press Refresh.', 'error');
+        } finally {
+            state.checking = false;
+            renderRows();
+        }
+    };
+    // One attempt on load. When no QCC tab is open the server answers 404 and we stop: the Refresh
+    // button (or a call) pairs on demand, so there is no retry loop on every Odoo page.
     const autoConnect = async () => {
         if (state.destroyed || state.connectAttempts >= 1) return;
         state.connectAttempts++;
+        setLink('checking');
         try {
             await pairDevice();
-        } catch {}
+            setLink('connected');
+        } catch {
+            setLink('disconnected');
+        }
     };
     const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
     const formatDuration = start => {
@@ -169,6 +226,7 @@
             } catch (error) {
                 if (error?.code === 'CTOPIA_DEVICE_NOT_PAIRED' || error?.code === 'CTOPIA_DEVICE_OFFLINE') {
                     PAGE.localStorage.removeItem(DEVICE_KEY);
+                    setLink('disconnected');
                     throw new Error('CTOPIA QCC is offline or no longer paired. Activate the QCC bookmarklet again, then press CALL to pair the device.');
                 }
                 throw error;
@@ -206,6 +264,17 @@
         const controls = PAGE.document.createElement('span');
         controls.setAttribute('data-yd-ctopia-controls', '');
         controls.setAttribute('data-yd-screenshot-exclude', 'true');
+        const status = PAGE.document.createElement('span');
+        status.setAttribute('data-yd-ctopia-status', '');
+        status.setAttribute('aria-live', 'polite');
+        status.hidden = true;
+        const refresh = PAGE.document.createElement('button');
+        refresh.type = 'button';
+        refresh.textContent = 'Refresh';
+        refresh.title = 'Check the CTOPIA QCC connection';
+        refresh.setAttribute('aria-label', 'Refresh CTOPIA connection');
+        refresh.setAttribute('data-yd-ctopia-refresh', '');
+        refresh.hidden = true;
         const callButton = PAGE.document.createElement('button');
         callButton.type = 'button';
         callButton.innerHTML = CALL_ICON;
@@ -223,7 +292,7 @@
         timer.setAttribute('data-yd-ctopia-timer', '');
         timer.setAttribute('aria-live', 'off');
         timer.hidden = true;
-        controls.append(callButton, cancelButton, timer);
+        controls.append(status, refresh, callButton, cancelButton, timer);
         const parent = node.parentNode;
         parent.insertBefore(row, node);
         row.append(node, controls);
@@ -241,7 +310,14 @@
             cancelButton.title = active.connectedAt ? 'Ending call...' : 'Cancelling call...';
             void cancelRequest(active);
         });
+        refresh.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            void refreshLink();
+        });
         state.buttons.set(node, row);
+        state.rows.set(node, { status, refresh, callButton, cancelButton });
+        renderRows();
     };
     const scan = () => {
         if (state.destroyed) return;
@@ -250,6 +326,7 @@
             if (!node.isConnected || !row.isConnected) {
                 row.remove();
                 state.buttons.delete(node);
+                state.rows.delete(node);
             }
         }
     };
@@ -270,6 +347,8 @@
             state.observer?.disconnect();
             PAGE.clearTimeout(state.toastTimer);
             PAGE.clearTimeout(state.connectTimer);
+            PAGE.clearTimeout(state.linkTimer);
+            state.rows.clear();
             if (state.activeCall && !state.activeCall.ended) void cancelRequest(state.activeCall);
             for (const [node, row] of state.buttons) {
                 row.parentNode?.insertBefore(node, row);
