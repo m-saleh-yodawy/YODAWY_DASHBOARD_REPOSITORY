@@ -241,12 +241,11 @@
         const labelWidth=sourceLabel?.getBoundingClientRect().width||165;
         const width=Math.min(referenceRect.width-8,Math.max(180,referenceRect.width*.76));
         if(width<=0)return;
-        state.layer.style.setProperty('--yd-mc-label-width',Math.ceil(labelWidth)+'px');
-        state.layer.style.display='block';
-        state.layer.style.width=width+'px';
-        state.layer.style.height='auto';
-        state.layer.style.left=referenceRect.left-sheetRect.left-elements.sheet.clientLeft+'px';
-        state.layer.style.top=quotationRect.bottom-sheetRect.top-elements.sheet.clientTop+'px';
+        setStyle(state.layer,'--yd-mc-label-width',Math.ceil(labelWidth)+'px');
+        setStyle(state.layer,'display','block');
+        setStyle(state.layer,'width',width+'px');
+        setStyle(state.layer,'height','auto');
+        setStyle(state.layer,'left',referenceRect.left-sheetRect.left-elements.sheet.clientLeft+'px');
         const table=state.layer.querySelector(':scope > table');
         if(!table)return;
         const contentHeight=Math.ceil(table.getBoundingClientRect().height);
@@ -269,7 +268,7 @@
             finalGap=finalReferenceRect.top-quotationRect.bottom;
         }
         const top=quotationRect.bottom-sheetRect.top+Math.max(8,(finalGap-contentHeight)/2)-elements.sheet.clientTop;
-        state.layer.style.top=top+'px';
+        setStyle(state.layer,'top',top+'px');
     };
 
     const place=elements=>{
@@ -327,13 +326,19 @@
         }
     };
 
+    // Layout runs in the next animation frame, never inside a ResizeObserver delivery: changing the
+    // observed sheet there makes Chrome report "ResizeObserver loop completed with undelivered
+    // notifications", which Odoo shows as an error dialog.
     const schedule=()=>{
         if(state.scheduled||state.suspended||state.destroyed)return;
         state.scheduled=true;
-        Promise.resolve().then(()=>{
+        requestAnimationFrame(()=>{
             state.scheduled=false;
-            run();
+            if(!state.suspended&&!state.destroyed)run();
         });
+    };
+    const setStyle=(element,property,value)=>{
+        if(element.style.getPropertyValue(property)!==value)element.style.setProperty(property,value);
     };
 
     const suspend=()=>{

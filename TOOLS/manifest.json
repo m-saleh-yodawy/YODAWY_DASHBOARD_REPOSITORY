@@ -78,7 +78,7 @@
       "name": "Move Communication",
       "description": "Move the Communication section above Reference with aligned fields and phone copy.",
       "enabled": true,
-      "sha256": "e34c3551be76bf7ce18700253b42577eb49fc729051887e2d392e8b7dd46a7dd",
+      "sha256": "b4640125e6a05ba0764f049a3bbd3eb30684aa12f8ae062835df8bb60b4591d4",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
