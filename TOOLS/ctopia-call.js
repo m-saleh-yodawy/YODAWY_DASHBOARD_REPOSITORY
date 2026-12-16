@@ -18,14 +18,18 @@
     const REFRESH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const LONG_POLL_SECONDS = 8;
     const RECHECK_MS = 10000;
-    const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkError: '', extension: '', checking: false, lastCheck: 0, connectAttempts: 0, activeCall: null, tooltip: null, tipTarget: null, chooser: null };
+    const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkError: '', extension: '', checking: false, lastCheck: 0, connectAttempts: 0, activeCall: null, tooltip: null, tipTarget: null, chooser: null, greenUntil: 0, greenTimer: 0 };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
     style.textContent = `
-[data-yd-ctopia-row]{display:block!important;box-sizing:border-box!important;width:auto!important;max-width:100%!important;min-width:0!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}
-[data-yd-ctopia-row] > :first-child{display:inline!important;width:auto!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;unicode-bidi:plaintext!important}
-[data-yd-ctopia-controls]{display:inline-flex!important;align-items:center!important;flex-wrap:wrap!important;gap:4px 8px!important;max-width:100%!important;margin:0!important;margin-inline-start:20px!important;vertical-align:middle!important;white-space:nowrap!important}
-[data-yd-ctopia-controls][hidden]{display:none!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-row]{display:contents!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-controls]{display:none!important}
+[data-yd-ctopia-row]{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;box-sizing:border-box!important;max-width:100%!important;min-width:0!important;margin:0!important}
+[data-yd-ctopia-row] > :first-child{display:inline-block!important;flex:0 0 auto!important;width:auto!important;margin:0!important;white-space:nowrap!important}
+[data-yd-ctopia-row][data-yd-ctopia-kind=text]{align-items:flex-start!important}
+[data-yd-ctopia-row][data-yd-ctopia-kind=text] > :first-child{flex:0 1 auto!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;unicode-bidi:plaintext!important}
+[data-yd-ctopia-row][data-yd-ctopia-kind=text] > [data-yd-ctopia-controls]{min-height:20px!important}
+[data-yd-ctopia-controls]{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;flex-wrap:nowrap!important;gap:8px!important;margin:0!important;margin-inline-start:20px!important;vertical-align:middle!important;white-space:nowrap!important}
+[data-yd-ctopia-controls][hidden]{display:none!important}
+@media (max-width:575.98px){[data-yd-ctopia-row]{flex-wrap:wrap!important;row-gap:4px!important}[data-yd-ctopia-controls]{flex-wrap:wrap!important}}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-row]{display:contents!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-controls]{display:none!important}
 [data-yd-ctopia-call],[data-yd-ctopia-cancel]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:24px!important;min-width:34px!important;min-height:24px!important;max-width:34px!important;max-height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:6px!important;cursor:pointer!important;line-height:1!important;vertical-align:middle!important;flex:0 0 34px!important;transition:opacity .15s ease,filter .15s ease!important}
 [data-yd-ctopia-call]{background:#198754!important;color:#fff!important}
 [data-yd-ctopia-cancel]{background:#dc3545!important;color:#fff!important}
@@ -303,7 +307,9 @@
         for (const refs of state.rows.values()) {
             const busy = Boolean(state.activeCall && state.activeCall.cancelButton === refs.cancelButton);
             const isLead = refs === lead;
-            refs.status.hidden = !isLead || !tips[mode];
+            // Red stays until the link is back; green shows for 3 seconds after connecting, then hides.
+            const showStatus = mode === 'connected' ? Date.now() < state.greenUntil : Boolean(tips[mode]);
+            refs.status.hidden = !isLead || !showStatus;
             refs.status.dataset.state = mode;
             setTip(refs.status, tips[mode] || 'Qtopia');
             refs.refresh.hidden = !isLead || (mode !== 'disconnected' && !(mode === 'checking' && state.checking));
@@ -314,6 +320,11 @@
         }
     };
     const setLink = status => {
+        if (status === 'connected' && state.link !== 'connected') {
+            state.greenUntil = Date.now() + 3000;
+            PAGE.clearTimeout(state.greenTimer);
+            state.greenTimer = PAGE.setTimeout(renderRows, 3050);
+        }
         state.link = status;
         renderRows();
     };
@@ -496,6 +507,8 @@
         if (!phonesFor(node).length) return;
         const row = PAGE.document.createElement('span');
         row.setAttribute('data-yd-ctopia-row', '');
+        // Mobile and Mobile 2 stay on one line; the Phone note wraps and its controls stay on its first line.
+        row.setAttribute('data-yd-ctopia-kind', node.matches('span[name="ticket_phone"]') ? 'text' : 'single');
         const controls = PAGE.document.createElement('span');
         controls.setAttribute('data-yd-ctopia-controls', '');
         controls.setAttribute('data-yd-screenshot-exclude', 'true');
@@ -599,6 +612,7 @@
             state.destroyed = true;
             state.observer?.disconnect();
             PAGE.clearTimeout(state.toastTimer);
+            PAGE.clearTimeout(state.greenTimer);
             PAGE.removeEventListener('focus', onReturn);
             PAGE.document.removeEventListener('visibilitychange', onReturn);
             PAGE.removeEventListener('scroll', hideTip, true);

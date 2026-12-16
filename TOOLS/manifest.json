@@ -201,7 +201,7 @@
       "name": "Qtopia Call",
       "description": "Call Odoo customer phone numbers through the agent's own Qtopia tab (matched by extension).",
       "enabled": true,
-      "sha256": "149105183ef913494ef01075332ca8f18a18d4c76aba8866dd4af23e59c41d49",
+      "sha256": "62c970c10beea682366b047802c9e247290acbf5489a31dfea7252bb1aaa72de",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
