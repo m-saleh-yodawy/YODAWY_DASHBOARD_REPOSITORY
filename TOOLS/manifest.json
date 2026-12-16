@@ -91,7 +91,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "ae45a6c709a9e970a10c8a178603c3c608e129f882740de8fc869ac190076019",
+      "sha256": "b4639db67d8519ebf0cd8e310f12d2574698589bb52d5c0414169b62bef6d105",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -103,7 +103,7 @@
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "df2c7fa5a06a01c7e27f3584a4fa09c3f5da4e518a0a04501148023bbc838e73",
+      "sha256": "ce69b8e8b3caabb4b6bec52f744e1c68f421f524b51982e3a70494941f768ce7",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -201,7 +201,7 @@
       "name": "Qtopia Call",
       "description": "Call Odoo customer phone numbers through the agent's own Qtopia tab (matched by extension).",
       "enabled": true,
-      "sha256": "62c970c10beea682366b047802c9e247290acbf5489a31dfea7252bb1aaa72de",
+      "sha256": "c14f46945d91be86ecd4990e2fb263bdaa30cdf34ce2eb9fb090ad3b817e0e5d",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],

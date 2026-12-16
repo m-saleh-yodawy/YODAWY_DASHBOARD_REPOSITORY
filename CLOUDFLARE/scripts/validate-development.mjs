@@ -137,15 +137,16 @@ const splitSource = await fs.readFile(path.join(toolsRoot, "split-prescription.j
 const stockSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
 const screenshotSource = await fs.readFile(path.join(toolsRoot, "screenshot.js"), "utf8");
 if (!splitSource.includes("yd-tool-icon-host") || !splitSource.includes("#ydDirectSplitButton > .yd-tool-icon-host > svg.yd-tool-icon-svg")) failures.push("Split Prescription SVG icon positioning is missing.");
-if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid")) failures.push("Stock Font Awesome icon positioning is missing.");
+if (!stockSource.includes(".yd-stock-icon-host") || !stockSource.includes("#ms-stock-hzb-systray-button>.yd-stock-icon-host>svg")) failures.push("Stock systray icon positioning is missing.");
 for (const [file, content] of [["tool-icons-engine.js", iconEngine], ["screenshot.js", screenshotSource]]) {
   if (/aria-hidden\\s*=\\s*["']true["']/i.test(content)) failures.push(file + ": aria-hidden=true is not allowed on icons.");
 }
 
 const odooSystrayIconEngine = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "tool-icons-engine.js"), "utf8");
-if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || !odooSystrayIconEngine.includes("fontFamily:") || !odooSystrayIconEngine.includes("i.fa-solid.fa-cubes, i.fa-solid.fa-cart-shopping")) failures.push("Shared Odoo systray icon styling is missing.");
+if (!odooSystrayIconEngine.includes("const applyOdooSystrayStyle = item =>") || !odooSystrayIconEngine.includes("querySelector('svg.yd-tool-icon-svg')")) failures.push("Shared Odoo systray icon styling is missing.");
 const toolsManager = await fs.readFile(path.join(cloudflareRoot, "public", "runtime", "core-tools-manager.js"), "utf8");
-if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 14px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
+// Material Symbols draw inside a 20/24 em box, so 18px matches the visual size of the 14px Odoo systray icons.
+if (!toolsManager.includes("float: left !important;") || !toolsManager.includes("min-width: 34px !important;") || !toolsManager.includes("font-size: 18px !important;")) failures.push("Tools menu trigger does not match Odoo systray dimensions.");
 if (!screenshotSource.includes("No items need to check") || !screenshotSource.includes("button.className=ok.className") || !screenshotSource.includes("handleClick({},button)") || screenshotSource.includes("handleClick({destroyTools:true},button)")) failures.push("Modal Screenshot must use the unified safe capture flow and exclude its own button.");
 if (!noItemsSource.includes("requesterToolId:TOOL_ID") || !noItemsSource.includes("coordinator.capture") || !noItemsSource.includes("stopRequested")) failures.push("No Items Automation must use the shared screenshot coordinator and support safe stop requests.");
 if (!toolsManager.includes("LEGACY_EXCLUDE_ATTR") || !toolsManager.includes("data-yd-screenshot-exclude") || !toolsManager.includes("pendingStops") || !toolsManager.includes("if (!await destroyTool(toolId)) return false;") || !toolsManager.includes("destroyAll: stopAll") || !toolsManager.includes("rebuildAll")) failures.push("Tools Manager must unify screenshot exclusion markers and expose reliable Destroy/Rebuild lifecycle operations.");
@@ -159,11 +160,11 @@ const stockIcon = manifest.tools.find(tool => tool.id === "TOOL-014")?.icon;
 const orderedIcon = manifest.tools.find(tool => tool.id === "TOOL-012")?.icon;
 if (stockIcon !== "fa-solid fa-cubes") failures.push("Stock must use fa-solid fa-cubes.");
 if (orderedIcon !== "fa-solid fa-cart-shopping") failures.push("Ordered By Warehouse must use fa-solid fa-cart-shopping.");
-if (!toolIconEngine.includes("const renderIconById =") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cubes'") || !toolIconEngine.includes("iconClass === 'fa-solid fa-cart-shopping'")) failures.push("Stock and Ordered By Warehouse native Font Awesome renderer is missing.");
+if (!toolIconEngine.includes("const renderIconById =") || !toolIconEngine.includes("const SYMBOL_PATHS") || !toolIconEngine.includes("'fa-cubes': 'inventory_2'") || !toolIconEngine.includes("'fa-cart-shopping': 'shopping_cart'")) failures.push("Tool icons must render Google Material Symbols.");
 const stockToolSource = await fs.readFile(path.join(toolsRoot, "stock-checker.js"), "utf8");
 const orderedToolSource = await fs.readFile(path.join(toolsRoot, "ordered-by-warehouse.js"), "utf8");
 if (!stockToolSource.includes("renderIconById(TOOL_ID)") || !orderedToolSource.includes("renderIconById(TOOL_ID)")) failures.push("Stock and Ordered By Warehouse must use native Font Awesome icons.");
-if (toolIconEngine.includes("'fa-cubes':") || toolIconEngine.includes("'fa-cart-shopping':")) failures.push("Stock and Ordered By Warehouse must not be rendered as SVG.");
+if (toolIconEngine.includes("Font Awesome 6 Free")) failures.push("Tool icons must not depend on the Font Awesome font.");
 
 const developmentPreparation = await fs.readFile(path.join(cloudflareRoot, "scripts", "prepare-development.mjs"), "utf8");
 const developmentWorkflow = await fs.readFile(path.join(repoRoot, ".github", "workflows", "deploy-cloudflare-development.yml"), "utf8");

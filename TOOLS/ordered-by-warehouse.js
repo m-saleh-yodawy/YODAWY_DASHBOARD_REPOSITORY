@@ -978,15 +978,11 @@
                 color:#fff!important
             }
 
-            #ordered-systray-button i.fa-solid{
-                display:inline-block!important;
-                width:14px!important;
-                height:14px!important;
-                font-family:"YD Font Awesome 6 Free",FontAwesome!important;
-                font-weight:900!important;
-                font-size:14px!important;
-                font-style:normal!important;
-                line-height:1!important
+            #ordered-systray-button svg{
+                display:block!important;
+                width:18px!important;
+                height:18px!important;
+                fill:currentColor!important
             }
 
             #ordered-counter{

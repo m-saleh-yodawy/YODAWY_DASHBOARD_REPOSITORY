@@ -565,8 +565,8 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         });
         Object.defineProperty(PAGE, 'YODAWY_CLOUD_CONTEXT', { value: context, configurable: true });
         if (!await loadStyle('fa-icons.css')) {
-            const error = new Error('FONT_AWESOME_STYLESHEET_UNAVAILABLE: ' + runtime + 'fa-icons.css');
-            error.code = 'FONT_AWESOME_STYLESHEET_UNAVAILABLE';
+            const error = new Error('ICON_STYLESHEET_UNAVAILABLE: ' + runtime + 'fa-icons.css');
+            error.code = 'ICON_STYLESHEET_UNAVAILABLE';
             throw error;
         }
         const themeResponse = await workerFetch(runtime + 'material-theme.css?v=' + ASSET_VERSION, { cache: 'no-store', credentials: 'omit' });
@@ -577,9 +577,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
         if (!themeStyle.isConnected) (PAGE.document.head || PAGE.document.documentElement).append(themeStyle);
         if (!themeStyle.sheet) throw new Error('MATERIAL_THEME_STYLESHEET_NOT_APPLIED');
         const fontAssets = [
-            { path: 'webfonts/6.7.2/fa-solid-900.woff2', family: 'YD Font Awesome 6 Free', weight: '900' },
-            { path: 'webfonts/6.7.2/fa-regular-400.woff2', family: 'YD Font Awesome 6 Free', weight: '400' },
-            { path: 'webfonts/6.7.2/fa-brands-400.woff2', family: 'YD Font Awesome 6 Brands', weight: '400' }
+            { path: 'webfonts/material-symbols/yd-material-symbols.woff2', family: 'YD Material Symbols', weight: '400' }
         ];
         await Promise.all(fontAssets.map(async asset => {
             try {

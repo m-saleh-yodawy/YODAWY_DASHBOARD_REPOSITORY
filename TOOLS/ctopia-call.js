@@ -13,9 +13,10 @@
     const API = PAGE.YODAWY_CLOUD_CONTEXT?.request;
     if (typeof API !== 'function') throw new Error('Qtopia Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
     const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
-    const CALL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
-    const END_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
-    const REFRESH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    // Google Material Symbols (Outlined, Apache 2.0).
+    const CALL_ICON = '<svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M798-120q-125 0-247-54.5T329-329Q229-429 174.5-551T120-798q0-18 12-30t30-12h162q14 0 25 9.5t13 22.5l26 140q2 16-1 27t-11 19l-97 98q20 37 47.5 71.5T387-386q31 31 65 57.5t72 48.5l94-94q9-9 23.5-13.5T670-390l138 28q14 4 23 14.5t9 23.5v162q0 18-12 30t-30 12ZM241-600l66-66-17-94h-89q5 41 14 81t26 79Zm358 358q39 17 79.5 27t81.5 13v-88l-94-19-67 67ZM241-600Zm358 358Z"/></svg>';
+    const END_ICON = '<svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="m136-304-92-90q-12-12-12-28t12-28q88-95 203-142.5T480-640q118 0 232.5 47.5T916-450q12 12 12 28t-12 28l-92 90q-11 11-25.5 12t-26.5-8l-116-88q-8-6-12-14t-4-18v-114q-38-12-78-19t-82-7q-42 0-82 7t-78 19v114q0 10-4 18t-12 14l-116 88q-12 9-26.5 8T136-304Zm104-198q-29 15-56 34.5T128-424l40 40 72-56v-62Zm480 2v60l72 56 40-38q-29-26-56-45t-56-33Zm-480-2Zm480 2Z"/></svg>';
+    const REFRESH_ICON = '<svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"/></svg>';
     const LONG_POLL_SECONDS = 8;
     const RECHECK_MS = 10000;
     const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkError: '', extension: '', checking: false, lastCheck: 0, connectAttempts: 0, activeCall: null, tooltip: null, tipTarget: null, chooser: null, greenUntil: 0, greenTimer: 0 };
@@ -34,7 +35,6 @@
 [data-yd-ctopia-call]{background:#198754!important;color:#fff!important}
 [data-yd-ctopia-cancel]{background:#dc3545!important;color:#fff!important}
 [data-yd-ctopia-call] svg,[data-yd-ctopia-cancel] svg{display:block!important;width:18px!important;height:18px!important;flex:0 0 18px!important}
-[data-yd-ctopia-cancel] svg{transform:rotate(135deg)!important}
 [data-yd-ctopia-call]:hover{background:#146c43!important}
 [data-yd-ctopia-cancel]:hover{background:#b02a37!important}
 [data-yd-ctopia-call]:disabled,[data-yd-ctopia-cancel]:disabled{opacity:.45!important;filter:grayscale(.35)!important;cursor:not-allowed!important}

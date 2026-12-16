@@ -31,8 +31,12 @@ const WAREHOUSE_ROWS=[
 ];
 const PRODUCT_FIELDS=['id','name','display_name','default_code','barcode','hb_id','lst_price','uom_id'];
 const ID='ms-stock-hzb-checker';
-const STATUS_BOX_ICON='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-const STATUS_ALERT_ICON='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.4" fill="currentColor"/></svg>';
+// Google Material Symbols (Outlined, Apache 2.0) as inline SVG, so the icons never depend on a web font.
+const STATUS_BOX_ICON='<svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M200-80q-33 0-56.5-23.5T120-160v-451q-18-11-29-28.5T80-680v-120q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v120q0 23-11 40.5T840-611v451q0 33-23.5 56.5T760-80H200Zm0-520v440h560v-440H200Zm-40-80h640v-120H160v120Zm200 280h240v-80H360v80Zm120 20Z"/></svg>';
+const STATUS_ALERT_ICON='<svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+const LOGO_ICON='<svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M200-80q-33 0-56.5-23.5T120-160v-451q-18-11-29-28.5T80-680v-120q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v120q0 23-11 40.5T840-611v451q0 33-23.5 56.5T760-80H200Zm0-520v440h560v-440H200Zm-40-80h640v-120H160v120Zm200 280h240v-80H360v80Zm120 20Z"/></svg>';
+const CLOSE_ICON='<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>';
+const SEARCH_ICON='<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg>';
 let locationsCache=null;
 let locationsPromise=null;
 const uomCache=new Map();
@@ -586,7 +590,6 @@ function createUI(){
 #ms-stock-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;flex:0 0 62px!important;min-height:62px!important;padding:0 18px!important;border-bottom:1px solid #e8e2e7!important;background:#fff!important}
 #ms-stock-title{display:flex!important;align-items:center!important;gap:11px!important;min-width:0!important}
 #ms-stock-logo{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;flex:0 0 36px!important;border:1px solid #875a7b!important;border-radius:12px!important;background:#875a7b!important;color:#fff!important;font-size:15px!important}
-#ms-stock-logo .fa-solid,#ms-stock-search-icon .fa-solid,#ms-stock-close .fa-solid,.ms-stock-status-icon .fa-solid{font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-style:normal!important;line-height:1!important}
 #ms-stock-name{display:flex!important;flex-direction:column!important;min-width:0!important;line-height:1.2!important}
 #ms-stock-name strong{overflow:hidden!important;color:#1d1b1e!important;font-size:14px!important;font-weight:700!important;letter-spacing:-.01em!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 #ms-stock-name span{margin-top:4px!important;color:#5c5560!important;font-size:12px!important;font-weight:500!important}
@@ -620,7 +623,7 @@ function createUI(){
 .ms-stock-product-price{display:block!important;margin-top:5px!important;color:#875a7b!important;font-size:12px!important;font-weight:700!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:12px!important}
 .ms-stock-product-main{display:block!important;flex:1 1 auto!important;min-width:0!important}
-#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total{flex:0 0 auto!important;align-self:center!important;padding:3px 8px!important;border:1px solid #e0f2f1!important;border-radius:12px!important;background:#e0f2f1!important;color:#00494d!important;font-size:12px!important;font-weight:800!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total{flex:0 0 auto!important;align-self:center!important;padding:3px 8px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#e0f2f1!important;color:#00494d!important;font-size:12px!important;font-weight:800!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total:empty{display:none!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total.oos{border-color:#f9dedc!important;background:#f9dedc!important;color:#b3261e!important;text-transform:uppercase!important}
 .ms-stock-dropdown-status{display:block!important;padding:13px!important;color:#5c5560!important;font-size:12px!important;text-align:center!important}
@@ -657,13 +660,11 @@ function createUI(){
 .ms-stock-row-right{display:flex!important;flex:0 0 auto!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;min-width:0!important;text-align:right!important}
 .ms-stock-row-qty{display:flex!important;align-items:baseline!important;justify-content:flex-end!important;gap:4px!important;color:#875a7b!important;font-size:16px!important;font-weight:800!important;line-height:1.15!important;white-space:nowrap!important}
 .ms-stock-row-uom{color:#5c5560!important;font-size:12px!important;font-weight:600!important}
-#ms-stock-footer{display:flex!important;flex:0 0 28px!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;height:28px!important;padding:0 16px!important;border-top:1px solid #e8e2e7!important;background:#fff!important;color:#5c5560!important;font-size:12px!important;font-weight:600!important;letter-spacing:.035em!important}
-#ms-stock-footer strong{color:#68465f!important;font-weight:700!important}
 #ms-stock-hzb-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important}
 #ms-stock-hzb-systray-button{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;outline:0!important}
 #ms-stock-hzb-systray-button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
 #ms-stock-hzb-systray-button>.yd-stock-icon-host{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;color:inherit!important;line-height:1!important}
-#ms-stock-hzb-systray-button>.yd-stock-icon-host>i.fa-solid{display:inline-block!important;width:14px!important;height:14px!important;font-family:"YD Font Awesome 6 Free",FontAwesome!important;font-weight:900!important;font-size:14px!important;font-style:normal!important;line-height:1!important;color:inherit!important}
+#ms-stock-hzb-systray-button>.yd-stock-icon-host>svg{display:block!important;width:18px!important;height:18px!important;margin:0!important;color:inherit!important;fill:currentColor!important}
 /* The dashboard theme restyles #ms-stock-panel (white header text, padded pill buttons); these
    three-id rules keep the panel's own header, close button and icons readable. */
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header{background:#fff!important;color:#1d1b1e!important}
@@ -676,7 +677,7 @@ function createUI(){
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-close svg,#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-icon svg{display:block!important;width:16px!important;height:16px!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-icon{color:#5c5560!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-status-icon svg{display:block!important;width:20px!important;height:20px!important}
-/* Material 3 layer for the Stock panel: one type scale (Roboto), an 8px spacing grid and the Odoo tokens - teal #017e84 for actions and focus, purple #875a7b for where you are. Tier colours mark the warehouse categories. Three-id selectors keep the dashboard theme from overriding them. */
+/* Material 3 layer for the Stock panel: one type scale (Roboto), an 8px spacing grid and the Odoo tokens - teal #875a7b for actions and focus, purple #875a7b for where you are. Tier colours mark the warehouse categories. Three-id selectors keep the dashboard theme from overriding them. */
 #ms-stock-hzb-checker #ms-stock-panel{height:auto!important;min-height:0!important;max-height:calc(100vh - 40px)!important;border:1px solid #e8e2e7!important;border-radius:16px!important;background:#fff!important;color:#1d1b1e!important}
 #ms-stock-hzb-checker #ms-stock-panel,#ms-stock-hzb-checker #ms-stock-panel *{font-family:Roboto,"Nunito Sans",Cairo,system-ui,-apple-system,sans-serif!important;letter-spacing:normal!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header{flex:0 0 auto!important;min-height:64px!important;padding:12px 16px!important;border-bottom:1px solid #e8e2e7!important;background:#fff!important}
@@ -691,11 +692,11 @@ function createUI(){
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-box{padding:8px 8px 8px 16px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-field{gap:12px!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-icon{color:#5c5560!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-input{height:48px!important;min-height:48px!important;padding:0 16px!important;border:1px solid #cfc6cd!important;border-radius:8px!important;background:#fff!important;color:#1d1b1e!important;font-size:15px!important;font-weight:500!important;line-height:normal!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-input:focus{border-color:#017e84!important;box-shadow:inset 0 0 0 1px #017e84!important;outline:0!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-input{height:48px!important;min-height:48px!important;padding:0 16px!important;border:1px solid #cfc6cd!important;border-radius:8px!important;background:#fff!important;color:#1d1b1e!important;font-size:16px!important;font-weight:500!important;line-height:normal!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-input:focus{border-color:#875a7b!important;box-shadow:inset 0 0 0 1px #875a7b!important;outline:0!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-input::placeholder{color:#5c5560!important;font-weight:400!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search{height:40px!important;min-height:40px!important;padding:0 24px!important;border:0!important;border-radius:20px!important;background:#017e84!important;color:#fff!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;text-transform:none!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search:hover{background:#01666b!important;color:#fff!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search{height:40px!important;min-height:40px!important;padding:0 24px!important;border:0!important;border-radius:20px!important;background:#875a7b!important;color:#fff!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;text-transform:none!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search:hover{background:#68465f!important;color:#fff!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-dropdown{border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important;box-shadow:0 4px 12px rgba(29,27,30,.16)!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product{gap:16px!important;padding:12px 16px!important;border:0!important;border-bottom:1px solid #e8e2e7!important;background:#fff!important;color:#1d1b1e!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product:hover,#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product.active{background:#f8f5f7!important}
@@ -718,20 +719,24 @@ function createUI(){
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-row-badge{min-width:80px!important;height:28px!important;padding:0 12px!important;border-radius:8px!important;font-size:12px!important;font-weight:500!important;letter-spacing:normal!important;text-transform:none!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-row-qty{color:#1d1b1e!important;font-size:22px!important;font-weight:500!important;line-height:28px!important;font-variant-numeric:tabular-nums!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-row-uom{color:#5c5560!important;font-size:12px!important;font-weight:400!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-footer{flex:0 0 auto!important;min-height:32px!important;padding:0 16px!important;border-top:1px solid #e8e2e7!important;background:#fff!important;color:#5c5560!important;font-size:12px!important;font-weight:500!important;letter-spacing:normal!important;text-transform:none!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-footer *{color:#5c5560!important;font-weight:500!important}
 html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header #ms-stock-header-actions #ms-stock-close#ms-stock-close{border:0!important;box-shadow:none!important;outline:0!important;background:transparent!important;color:#5c5560!important}
 html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header #ms-stock-header-actions #ms-stock-close#ms-stock-close:hover{background:#f8f5f7!important;color:#1d1b1e!important}
-#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close:focus-visible{box-shadow:0 0 0 2px #017e84!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close:focus-visible{box-shadow:0 0 0 2px #875a7b!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product .ms-stock-price-values{justify-content:flex-start!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-main{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;min-width:0!important;text-align:start!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-price,#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-price *,#ms-stock-hzb-checker #ms-stock-panel .ms-stock-result-price .ms-stock-price-values,#ms-stock-hzb-checker #ms-stock-panel .ms-stock-result-price .ms-stock-price-values *{color:#5c5560!important;font-size:12px!important;font-weight:500!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-result-price .ms-stock-price-values,#ms-stock-hzb-checker #ms-stock-panel .ms-stock-result-price .ms-stock-price-values *{color:#1d1b1e!important;font-size:14px!important}
-#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total{background:#e0f2f1!important;color:#00494d!important}
+#ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total{background:#f8f5f7!important;color:#1d1b1e!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-product-total.oos{border:0!important;background:#f9dedc!important;color:#b3261e!important;text-transform:none!important}
 #ms-stock-hzb-checker #ms-stock-panel #ms-stock-input::-webkit-search-cancel-button{-webkit-appearance:none!important;appearance:none!important;width:20px!important;height:20px!important;margin:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235c5560' d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E") center/20px 20px no-repeat!important;cursor:pointer!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-result-title .ms-stock-product-identity{flex-wrap:nowrap!important}
 #ms-stock-hzb-checker #ms-stock-panel .ms-stock-result-title .ms-stock-product-name{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+/* One input size whether typed or picked from the dropdown. */
+html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-box #ms-stock-input,html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-box #ms-stock-input:focus,html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-box #ms-stock-input:not(:placeholder-shown),html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-box #ms-stock-input:-webkit-autofill{font-size:16px!important;font-weight:500!important;line-height:24px!important;font-family:Roboto,"Nunito Sans",Cairo,system-ui,-apple-system,sans-serif!important;letter-spacing:normal!important;text-transform:none!important;-webkit-text-fill-color:#1d1b1e!important}
+html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-box #ms-stock-input::placeholder{font-size:16px!important;font-weight:400!important;-webkit-text-fill-color:#5c5560!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-logo svg,#ms-stock-hzb-checker #ms-stock-panel .ms-stock-status-icon svg{display:block!important;width:24px!important;height:24px!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-close svg,#ms-stock-hzb-checker #ms-stock-panel #ms-stock-search-icon svg{display:block!important;width:20px!important;height:20px!important}
+#ms-stock-hzb-checker #ms-stock-panel #ms-stock-logo{width:40px!important;height:40px!important;flex:0 0 40px!important;border:0!important;border-radius:12px!important;background:#875a7b!important;color:#fff!important}
 @media(max-width:760px){
 #ms-stock-hzb-checker{right:10px!important;bottom:10px!important;width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important}
 #ms-stock-panel{height:min(680px,calc(100vh - 20px))!important;max-height:calc(100vh - 20px)!important}
@@ -757,14 +762,14 @@ html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header #ms-stock-heade
 <div id="ms-stock-panel">
     <div id="ms-stock-header">
         <div id="ms-stock-title">
-            <div id="ms-stock-logo"><i class="fa-solid fa-cubes"></i></div>
+            <div id="ms-stock-logo">${LOGO_ICON}</div>
             <div id="ms-stock-name">
                 <strong>Stock</strong>
                 <span>Live warehouse availability</span>
             </div>
         </div>
         <div id="ms-stock-header-actions">
-            <button id="ms-stock-close" type="button" aria-label="Close Stock" title="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+            <button id="ms-stock-close" type="button" aria-label="Close Stock" title="Close">${CLOSE_ICON}</button>
         </div>
     </div>
 
@@ -772,7 +777,7 @@ html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header #ms-stock-heade
         <form id="ms-stock-form" autocomplete="off" novalidate>
             <div id="ms-stock-search-box">
                 <div id="ms-stock-search-field">
-                    <span id="ms-stock-search-icon"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+                    <span id="ms-stock-search-icon">${SEARCH_ICON}</span>
                     <div id="ms-stock-input-wrap">
                         <input id="ms-stock-input" type="search" name="ms_stock_search_x7k9" placeholder="Search product or HZB..." autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" role="combobox" aria-autocomplete="list" aria-expanded="false">
                         <div id="ms-stock-dropdown"></div>
@@ -784,7 +789,7 @@ html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header #ms-stock-heade
 
         <div id="ms-stock-result">
             <div class="ms-stock-status">
-                <div class="ms-stock-status-icon"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
+                <div class="ms-stock-status-icon">${STATUS_BOX_ICON}</div>
                 <div class="ms-stock-status-copy">
                     <strong>Ready to check stock</strong>
                     <span>Search for a product or HZB to view availability across Abu Rawash and Engy.</span>
@@ -793,7 +798,6 @@ html body #ms-stock-hzb-checker #ms-stock-panel #ms-stock-header #ms-stock-heade
         </div>
     </div>
 
-    <div id="ms-stock-footer"><span>Yodawy Stock</span><strong>6 warehouse locations</strong></div>
 </div>`;
 
     const panel=host.querySelector('#ms-stock-panel');

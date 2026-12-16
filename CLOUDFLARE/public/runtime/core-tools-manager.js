@@ -1227,27 +1227,27 @@
     ]);
     let updateSystrayBadgesFn = () => {};
 
-    const ensureFontAwesomeLoaded = () => {
+    const ensureIconFontLoaded = () => {
         try {
             if (typeof document === 'undefined' || !document.fonts?.check) return;
-            if (document.fonts.check('900 16px "YD Font Awesome 6 Free"')) return;
+            if (document.fonts.check('400 16px "YD Material Symbols"')) return;
             const styleEl = document.getElementById('yd-fa-icons-style');
             const fontBase = styleEl?.dataset?.workerHref || styleEl?.href;
             if (!fontBase) return;
-            const fontUrl = new URL('./webfonts/6.7.2/fa-solid-900.woff2', fontBase).toString();
+            const fontUrl = new URL('./webfonts/material-symbols/yd-material-symbols.woff2', fontBase).toString();
             const fetchAsset = page.YODAWY_CLOUD_CONTEXT?.fetch || page.fetch?.bind(page);
             if (typeof page.FontFace !== 'function' || typeof fetchAsset !== 'function') return;
             fetchAsset(fontUrl, { mode: 'cors', credentials: 'omit' })
                 .then(res => res.ok ? res.arrayBuffer() : null)
                 .then(buf => {
                     if (!buf) return null;
-                    const face = new page.FontFace('YD Font Awesome 6 Free', buf, { weight: '900', style: 'normal' });
+                    const face = new page.FontFace('YD Material Symbols', buf, { weight: '400', style: 'normal' });
                     return face.load();
                 })
                 .then(loaded => {
                     if (loaded && loaded.status === 'loaded') {
                         document.fonts.add(loaded);
-                        return document.fonts.load('900 16px "YD Font Awesome 6 Free"');
+                        return document.fonts.load('400 16px "YD Material Symbols"');
                     }
                     return null;
                 })
@@ -1261,7 +1261,7 @@
         const DROPDOWN_ID = 'yd-tools-systray-dropdown';
         const STYLE_ID = 'yd-tools-systray-style';
 
-        ensureFontAwesomeLoaded();
+        ensureIconFontLoaded();
 
         const ensureStyles = () => {
             if (document.getElementById(STYLE_ID)) return;
@@ -1363,14 +1363,14 @@
 
                 #${BUTTON_ID} i.yd-fa-icon {
                     display: inline-block !important;
-                    font-family: "YD Font Awesome 6 Free" !important;
-                    font-weight: 900 !important;
+                    font-family: "YD Material Symbols" !important;
+                    font-weight: 400 !important;
                     font-style: normal !important;
                     font-variant: normal !important;
-                    font-size: 14px !important;
+                    font-size: 18px !important;
                     line-height: 1 !important;
-                    width: 14px !important;
-                    height: 14px !important;
+                    width: 18px !important;
+                    height: 18px !important;
                     text-align: center !important;
                     color: inherit !important;
                     visibility: visible !important;
@@ -1451,11 +1451,11 @@
 
                 #${DROPDOWN_ID} .yd-tools-dropdown-item .yd-tools-menu-icon > i.fa-solid {
                     display: inline-block !important;
-                    width: 14px !important;
-                    height: 14px !important;
-                    font-family: "YD Font Awesome 6 Free" !important;
-                    font-weight: 900 !important;
-                    font-size: 14px !important;
+                    width: 18px !important;
+                    height: 18px !important;
+                    font-family: "YD Material Symbols" !important;
+                    font-weight: 400 !important;
+                    font-size: 18px !important;
                     font-style: normal !important;
                     line-height: 1 !important;
                 }
