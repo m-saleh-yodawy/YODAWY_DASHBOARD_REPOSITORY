@@ -314,7 +314,8 @@ const DEFAULT_PRODUCTS = [
   await new Promise(r => setTimeout(r, 30));
   assert.equal(resultEl.innerHTML.includes("ms-stock-row-breakdown"), false, "Rows must not show a combined breakdown");
   assert.equal(resultEl.innerHTML.includes("COMBINED"), false, "Engy must not be labelled as combined");
-  assert.ok(resultEl.innerHTML.includes("ep/Stock</span>"), "Engy row must display physical location name");
+  assert.equal(resultEl.innerHTML.includes("ms-stock-row-location"), false, "Rows must not show location names");
+  assert.equal(resultEl.innerHTML.includes("ep/Stock"), false, "Rows must not show the physical location path");
   assert.equal(resultEl.innerHTML.includes("Out of Stock"), false, "Stock rows must not show an Out of Stock badge");
   env.window.YODAWY_TOOL_INSTANCES["TOOL-014"].destroy();
 }
