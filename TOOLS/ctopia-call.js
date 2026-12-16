@@ -18,13 +18,14 @@
     const REFRESH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const LONG_POLL_SECONDS = 8;
     const RECHECK_MS = 10000;
-    const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkError: '', extension: '', checking: false, lastCheck: 0, connectAttempts: 0, activeCall: null, tooltip: null, tipTarget: null };
+    const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkError: '', extension: '', checking: false, lastCheck: 0, connectAttempts: 0, activeCall: null, tooltip: null, tipTarget: null, chooser: null };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
     style.textContent = `
-[data-yd-ctopia-row]{display:inline-flex!important;align-items:center!important;gap:20px!important;width:max-content!important;max-width:none!important;flex-wrap:nowrap!important;margin:0!important;white-space:nowrap!important;vertical-align:middle!important}
-[data-yd-ctopia-row] > :first-child{display:inline-block!important;white-space:nowrap!important;width:max-content!important;min-width:max-content!important;max-width:none!important;flex:0 0 auto!important;overflow:visible!important}
-[data-yd-ctopia-controls]{display:inline-flex!important;align-items:center!important;gap:8px!important;margin:0!important;vertical-align:middle!important;white-space:nowrap!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-row]{display:contents!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-controls]{display:none!important}
+[data-yd-ctopia-row]{display:block!important;box-sizing:border-box!important;width:auto!important;max-width:100%!important;min-width:0!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}
+[data-yd-ctopia-row] > :first-child{display:inline!important;width:auto!important;min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;unicode-bidi:plaintext!important}
+[data-yd-ctopia-controls]{display:inline-flex!important;align-items:center!important;flex-wrap:wrap!important;gap:4px 8px!important;max-width:100%!important;margin:0!important;margin-inline-start:20px!important;vertical-align:middle!important;white-space:nowrap!important}
+[data-yd-ctopia-controls][hidden]{display:none!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-row]{display:contents!important}html[data-yd-screenshotshot-clean="true"] [data-yd-ctopia-controls]{display:none!important}
 [data-yd-ctopia-call],[data-yd-ctopia-cancel]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:24px!important;min-width:34px!important;min-height:24px!important;max-width:34px!important;max-height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:6px!important;cursor:pointer!important;line-height:1!important;vertical-align:middle!important;flex:0 0 34px!important;transition:opacity .15s ease,filter .15s ease!important}
 [data-yd-ctopia-call]{background:#198754!important;color:#fff!important}
 [data-yd-ctopia-cancel]{background:#dc3545!important;color:#fff!important}
@@ -54,6 +55,15 @@
 #yd-ctopia-call-toast[data-type=success]{background:#276749}
 #yd-qtopia-tooltip{position:fixed;z-index:2147483647;max-width:280px;padding:6px 9px;border-radius:6px;background:#212529;color:#fff;font:12px/1.45 Arial,sans-serif;box-shadow:0 4px 14px #0003;pointer-events:none;white-space:normal;opacity:0;transition:opacity .12s ease}
 #yd-qtopia-tooltip[data-visible=true]{opacity:1}
+#yd-qtopia-chooser{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(33,37,41,.45)}
+#yd-qtopia-chooser [data-yd-chooser-box]{box-sizing:border-box;width:min(360px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:16px;border-radius:8px;background:#fff;color:#212529;font:13px/1.5 Arial,sans-serif;box-shadow:0 8px 28px #0004}
+#yd-qtopia-chooser [data-yd-chooser-title]{margin:0 0 12px;font-size:15px;font-weight:700}
+#yd-qtopia-chooser [data-yd-chooser-list]{display:flex;flex-direction:column;gap:8px}
+#yd-qtopia-chooser button{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:8px 12px;border:1px solid #ced4da;border-radius:6px;background:#fff;color:#212529;font:600 14px/1.2 Consolas,monospace;font-variant-numeric:tabular-nums;text-align:start;cursor:pointer;direction:ltr}
+#yd-qtopia-chooser button[data-yd-ctopia-choice]::before{content:"";flex:0 0 8px;height:8px;border-radius:50%;background:#198754}
+#yd-qtopia-chooser button:hover{border-color:#017E84;background:#f2f9f9}
+#yd-qtopia-chooser button:focus-visible{outline:2px solid #875A7B;outline-offset:2px}
+#yd-qtopia-chooser button[data-yd-chooser-cancel]{justify-content:center;margin-top:12px;border-color:transparent;background:#f1f3f5;font:600 13px/1.2 Arial,sans-serif;direction:inherit}
 @media (prefers-reduced-motion: reduce){[data-yd-ctopia-status][data-state=checking],[data-yd-ctopia-call][data-calling=true],[data-yd-ctopia-refresh]:disabled svg{animation:none!important}}
 `;
     (PAGE.document.head || PAGE.document.documentElement).append(style);
@@ -64,6 +74,66 @@
         else if (number.startsWith('20') && number.length === 12) number = '0' + number.slice(2);
         const digits = number.replace(/\D/g, '');
         return digits.length >= 7 && digits.length <= 15 ? digits : '';
+    };
+    const asciiDigits = value => String(value || '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x06F0));
+    // Egyptian numbers: mobile 01[0125] + 8 digits (11 digits); landline Cairo/Giza 02 + 8 digits and other
+    // governorates 0XX + 7 digits (10 digits), Alexandria 03 + 7 digits (9 digits). +20 / 0020 / 20 become 0.
+    const EG_NUMBERS = [/^01[0125]\d{8}/, /^02\d{8}/, /^03\d{7}/, /^0(?:1[35]|[4-9]\d)\d{7}/];
+    const matchNumber = digits => {
+        for (const pattern of EG_NUMBERS) {
+            const found = digits.match(pattern);
+            if (found) return found[0];
+        }
+        return '';
+    };
+    // Phone may hold a note with zero, one or several numbers. Digit groups split only by spaces, dashes,
+    // dots, slashes or brackets are read together, so "0100 101 0100" is one number and
+    // "02xxxxxxxx-01xxxxxxxxx" or "02xxxxxxxx/01xxxxxxxxx" are two.
+    const extractPhones = value => {
+        const found = [];
+        for (const stretch of asciiDigits(value).match(/\+?\d+(?:[\s\-./()]{1,3}\+?\d+)*/g) || []) {
+            const runs = stretch.match(/\d+/g);
+            const digits = runs.join('');
+            const bounds = [];
+            let offset = 0;
+            for (const run of runs) bounds.push(offset += run.length);
+            let at = 0;
+            while (at < digits.length) {
+                let number = '';
+                let end = at;
+                for (const prefix of ['0020', '20', '']) {
+                    if (!digits.startsWith(prefix, at)) continue;
+                    const rest = digits.slice(at + prefix.length);
+                    if (prefix && rest.startsWith('0')) continue;
+                    number = matchNumber(prefix ? '0' + rest : rest);
+                    if (number) {
+                        end = at + prefix.length + number.length - (prefix ? 1 : 0);
+                        break;
+                    }
+                }
+                // A number ends where its digit group ends, or where the next number starts with 0.
+                if (number && (bounds.includes(end) || digits[end] === '0')) {
+                    if (!found.includes(number)) found.push(number);
+                    at = end;
+                } else {
+                    at = bounds.find(bound => bound > at) ?? digits.length;
+                }
+            }
+        }
+        return found;
+    };
+    // Mobile and Mobile 2 hold one number each; Phone is free text and may hold several numbers or none.
+    const phonesFor = node => {
+        if (!(node instanceof PAGE.Element) || node.classList.contains('o_invisible_modifier')) return [];
+        let raw = node.textContent;
+        if (node.matches('a[href^="tel:"]')) {
+            raw = node.getAttribute('href').slice(4);
+            try { raw = decodeURIComponent(raw); } catch {}
+        }
+        const phones = extractPhones(raw);
+        if (node.matches('span[name="ticket_phone"]')) return phones;
+        const single = phones[0] || normalizePhone(raw);
+        return single ? [single] : [];
     };
     const showToast = (message, type = 'info') => {
         if (state.destroyed) return;
@@ -118,6 +188,72 @@
         element.addEventListener('focus', () => placeTip(element));
         element.addEventListener('blur', hideTip);
     };
+    const closeChooser = () => {
+        state.chooser?.close?.('');
+        state.chooser = null;
+    };
+    // Phone holds several numbers: ask which one to call. Resolves '' when the agent closes the dialog.
+    const chooseNumber = (phones, returnFocus) => new Promise(resolve => {
+        closeChooser();
+        const overlay = PAGE.document.createElement('div');
+        overlay.id = 'yd-qtopia-chooser';
+        overlay.setAttribute('data-yd-screenshot-exclude', 'true');
+        const box = PAGE.document.createElement('div');
+        box.setAttribute('data-yd-chooser-box', '');
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+        box.setAttribute('aria-labelledby', 'yd-qtopia-chooser-title');
+        const title = PAGE.document.createElement('p');
+        title.id = 'yd-qtopia-chooser-title';
+        title.setAttribute('data-yd-chooser-title', '');
+        title.textContent = 'Which number do you want to call?';
+        const list = PAGE.document.createElement('div');
+        list.setAttribute('data-yd-chooser-list', '');
+        const onKey = event => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            finish('');
+        };
+        let done = false;
+        const finish = value => {
+            if (done) return;
+            done = true;
+            PAGE.document.removeEventListener('keydown', onKey, true);
+            overlay.remove();
+            if (state.chooser?.overlay === overlay) state.chooser = null;
+            if (returnFocus?.isConnected) returnFocus.focus();
+            resolve(value);
+        };
+        for (const phone of phones) {
+            const option = PAGE.document.createElement('button');
+            option.type = 'button';
+            option.setAttribute('data-yd-ctopia-choice', phone);
+            option.textContent = phone;
+            option.addEventListener('click', event => {
+                event.preventDefault();
+                finish(phone);
+            });
+            list.append(option);
+        }
+        const cancel = PAGE.document.createElement('button');
+        cancel.type = 'button';
+        cancel.setAttribute('data-yd-chooser-cancel', '');
+        cancel.textContent = 'Cancel';
+        cancel.addEventListener('click', event => {
+            event.preventDefault();
+            finish('');
+        });
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) finish('');
+        });
+        box.append(title, list, cancel);
+        overlay.append(box);
+        PAGE.document.addEventListener('keydown', onKey, true);
+        PAGE.document.body?.append(overlay);
+        state.chooser = { overlay, close: finish };
+        list.querySelector('button')?.focus();
+    });
     const connectHelp = () => 'Qtopia is not connected. Open Qtopia, sign in with ' + (state.extension ? 'extension ' + state.extension : 'your extension') + ', run its bookmarklet, then press reconnect.';
     // The Worker pairs this account only with a Qtopia tab signed in with the account's own extension.
     const pairDevice = async () => {
@@ -159,12 +295,18 @@
             connected: 'Qtopia connected' + (state.extension ? ' · Extension ' + state.extension : ''),
             disconnected: state.linkError || connectHelp()
         };
+        // The link status and reconnect button belong to the page, not to a number: show them once, on the
+        // first callable number of the form.
+        const lead = [...state.rows.entries()]
+            .filter(([node, refs]) => node.isConnected && !refs.controls.hidden)
+            .sort(([a], [b]) => (a.compareDocumentPosition(b) & 4) ? -1 : 1)[0]?.[1];
         for (const refs of state.rows.values()) {
             const busy = Boolean(state.activeCall && state.activeCall.cancelButton === refs.cancelButton);
-            refs.status.hidden = !tips[mode];
+            const isLead = refs === lead;
+            refs.status.hidden = !isLead || !tips[mode];
             refs.status.dataset.state = mode;
             setTip(refs.status, tips[mode] || 'Qtopia');
-            refs.refresh.hidden = mode !== 'disconnected' && !(mode === 'checking' && state.checking);
+            refs.refresh.hidden = !isLead || (mode !== 'disconnected' && !(mode === 'checking' && state.checking));
             refs.refresh.disabled = state.checking;
             setTip(refs.refresh, state.checking ? 'Connecting to Qtopia...' : 'Reconnect to Qtopia');
             refs.callButton.hidden = down && !busy;
@@ -284,10 +426,9 @@
         if (active.cancelled) return 'CANCELLED';
         return 'STOPPED';
     };
-    const call = async (node, controls) => {
+    const call = async (controls, phone) => {
         if (state.busy || state.destroyed) return;
         const { callButton, cancelButton, timer } = controls;
-        const phone = normalizePhone(node?.matches('a[href^="tel:"]') ? node.getAttribute('href')?.slice(4) : node?.textContent);
         if (!phone) {
             showToast('Invalid phone number.', 'error');
             return;
@@ -350,9 +491,9 @@
         }
     };
     const bind = node => {
-        if (!(node instanceof PAGE.Element) || !node.isConnected || node.closest('.modal,.o_dialog') || node.parentElement?.hasAttribute('data-yd-ctopia-row')) return;
-        const value = node.matches('a[href^="tel:"]') ? node.getAttribute('href')?.slice(4) : node.textContent;
-        if (!normalizePhone(value)) return;
+        // Skip nodes already wrapped, and tel: links inside a phone field that is wrapped itself.
+        if (!(node instanceof PAGE.Element) || !node.isConnected || node.closest('.modal,.o_dialog,[data-yd-ctopia-row]')) return;
+        if (!phonesFor(node).length) return;
         const row = PAGE.document.createElement('span');
         row.setAttribute('data-yd-ctopia-row', '');
         const controls = PAGE.document.createElement('span');
@@ -389,11 +530,15 @@
         const parent = node.parentNode;
         parent.insertBefore(row, node);
         row.append(node, controls);
-        callButton.addEventListener('click', event => {
+        callButton.addEventListener('click', async event => {
             event.preventDefault();
             event.stopPropagation();
             hideTip();
-            void call(node, { container: controls, callButton, cancelButton, timer });
+            if (state.busy || state.destroyed) return;
+            const phones = phonesFor(node);
+            if (!phones.length) return showToast('No phone number found in this field.', 'error');
+            const phone = phones.length > 1 ? await chooseNumber(phones, callButton) : phones[0];
+            if (phone) void call({ container: controls, callButton, cancelButton, timer }, phone);
         });
         cancelButton.addEventListener('click', event => {
             event.preventDefault();
@@ -416,14 +561,26 @@
     const scan = () => {
         if (state.destroyed) return;
         for (const node of PAGE.document.querySelectorAll('span[name="mobile"],span[name="ticket_mobile2"],span[name="ticket_phone"],a[href^="tel:"]')) bind(node);
+        let changed = false;
         for (const [node, row] of state.buttons) {
             if (!node.isConnected || !row.isConnected) {
                 if (state.tipTarget && row.contains(state.tipTarget)) hideTip();
                 row.remove();
                 state.buttons.delete(node);
                 state.rows.delete(node);
+                changed = true;
+                continue;
+            }
+            // Odoo may change the field text in place: no number left means no call buttons.
+            const refs = state.rows.get(node);
+            const inCall = Boolean(state.activeCall && state.activeCall.cancelButton === refs?.cancelButton);
+            const hidden = !inCall && !phonesFor(node).length;
+            if (refs && refs.controls.hidden !== hidden) {
+                refs.controls.hidden = hidden;
+                changed = true;
             }
         }
+        if (changed) renderRows();
     };
     // Odoo mutates the DOM constantly: scan at most once per frame.
     const schedule = () => {
@@ -455,6 +612,7 @@
                 row.remove();
             }
             state.buttons.clear();
+            closeChooser();
             state.toast?.remove();
             state.tooltip?.remove();
             style.remove();
