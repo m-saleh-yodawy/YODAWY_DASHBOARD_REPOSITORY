@@ -347,7 +347,7 @@
         }),
         SUPER_ADMIN: Object.freeze({
             pages: Object.freeze(['tools', 'overview', 'announcements', 'users', 'permissions', 'visibility', 'logs', 'sites', 'accounts', 'passwords', 'account']),
-            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password', 'apply-all-insurance-passwords', 'add-user', 'edit-user', 'delete-user', 'view-user-password', 'edit-ctopia-extension', 'toggle-permission', 'toggle-visibility-bulk', 'toggle-visibility', 'save-allowed-users', 'add-announcement', 'edit-announcement', 'delete-announcement', 'add-site', 'remove-site', 'save-site-access', 'reload-site-access']),
+            actions: Object.freeze(['refresh-connection', 'save-settings', 'toggle-my-tool', 'change-password', 'refresh-insurance-passwords', 'toggle-insurance-password', 'save-insurance-password', 'use-shared-insurance-password', 'apply-all-insurance-passwords', 'add-user', 'edit-user', 'delete-user', 'view-user-password', 'toggle-permission', 'toggle-visibility-bulk', 'toggle-visibility', 'save-allowed-users', 'add-announcement', 'edit-announcement', 'delete-announcement', 'add-site', 'remove-site', 'save-site-access', 'reload-site-access']),
             canManageAnnouncements: true,
             canManageUsers: true,
             canEditUsers: true,
@@ -3703,7 +3703,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const pendingAction = String(pending?.action || '').toUpperCase();
             const pendingLabel = pendingAction === 'ADD_USER' ? 'Adding' : pendingAction === 'DELETE_USER' ? 'Deleting' : 'Updating';
             const canDelete = getRoleAccess().canDeleteUsers && !isSelf && !user._pending && (!isAdmin || String(user.role || 'USER').toUpperCase() === 'USER');
-            const canEdit = getRoleAccess().canEditUsers && !user._pending && !(context.userRole === 'SUPER_ADMIN' && isSelf) && (!isAdmin || String(user.role || '').toUpperCase() === 'USER');
+            const canEdit = getRoleAccess().canEditUsers && !user._pending && (!isAdmin || String(user.role || '').toUpperCase() === 'USER');
             const editButton = canEdit
                 ? '<button type="button" class="yd-icon-btn" data-action="edit-user" data-id="' + escapeHTML(id) + '" title="Edit user" aria-label="Edit user"' + (pending ? ' disabled' : '') + '>' + editActionIcon + '</button>'
                 : '';
@@ -3717,10 +3717,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const repository = user._pending ? 'QUEUED' : String(user.repository || 'Provisioning').toUpperCase();
             const roleMarkup = isAdmin && String(user.role || '').toUpperCase() === 'SUPER_ADMIN' ? '' : renderRolePill(user.role);
             const ctopiaExtension = String(user.ctopiaExtension || '').trim();
-            const ctopiaExtensionButton = context.userRole === 'SUPER_ADMIN' && !user._pending
-                ? '<button type="button" class="yd-icon-btn" data-action="edit-ctopia-extension" data-id="' + escapeHTML(id) + '" title="Set CTOPIA extension" aria-label="Set CTOPIA extension for ' + escapeHTML(formatName(user.name)) + '"' + (pending ? ' disabled' : '') + '>' + editActionIcon + '</button>'
-                : '';
-            const ctopiaMarkup = '<div class="yd-ctopia-extension-cell" data-yd-ctopia-extension="' + escapeHTML(ctopiaExtension) + '"><span class="yd-id-badge"' + (ctopiaExtension ? '' : ' data-empty="true"') + '>' + escapeHTML(ctopiaExtension || 'Not set') + '</span>' + ctopiaExtensionButton + '</div>';
+            const ctopiaMarkup = '<div class="yd-ctopia-extension-cell" data-yd-ctopia-extension="' + escapeHTML(ctopiaExtension) + '"><span class="yd-id-badge"' + (ctopiaExtension ? '' : ' data-empty="true"') + '>' + escapeHTML(ctopiaExtension || 'Not set') + '</span></div>';
             return '<tr' + (pending ? ' class="yd-pending-row"' : '') + '><td><strong>' + escapeHTML(formatName(user.name)) + '</strong></td><td><span class="yd-id-badge">' + escapeHTML(user._pending ? 'ASSIGNING ID' : id) + '</span></td><td>' + roleMarkup + '</td><td>' + status + '</td><td>' + ctopiaMarkup + '</td><td><span class="yd-repository-name">' + escapeHTML(repository) + '</span></td><td><div class="yd-user-actions">' + editButton + deleteButton + viewPasswordButton + '</div></td></tr>';
         }).join('');
         return '<section class="yd-welcome"><div><h1>Users Directory</h1><p>' + roleDescription + '</p></div>' + (getRoleAccess().canManageUsers ? '<button class="yd-primary" data-action="add-user"><i class="yd-fa-icon fa-solid fa-plus"></i><span>Add User</span></button>' : '') + '</section>' +
@@ -4715,59 +4712,19 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         });
     };
 
-    const openCtopiaExtensionModal = user => {
-        if (context.userRole !== 'SUPER_ADMIN' || !user?.id || !context.api?.setUserCtopiaExtension) throw new Error('Only a SUPER ADMIN can change CTOPIA extensions.');
-        const current = String(user.ctopiaExtension || '').trim();
-        const overlay = document.createElement('div');
-        overlay.className = 'yd-modal-backdrop';
-        overlay.innerHTML = '<form class="yd-modal" id="yd-ctopia-extension-form" novalidate>' +
-            '<h3>CTOPIA Extension</h3>' +
-            '<p class="yd-modal-note">' + escapeHTML(formatName(user.name)) + ' (' + escapeHTML(user.id) + ') signs in to CTOPIA QCC with this extension. CTOPIA Call in Odoo connects this account only to a QCC tab signed in with the same extension.</p>' +
-            '<div class="yd-form-grid"><div class="yd-field"><label for="yd-ctopia-extension-input">Extension</label><input id="yd-ctopia-extension-input" name="extension" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8" pattern="[0-9]{2,8}" value="' + escapeHTML(current) + '" placeholder="e.g. 1345"></div></div>' +
-            '<p class="yd-modal-note" data-ctopia-extension-message role="status">Leave it empty to remove the extension. Saving disconnects this account from its current QCC tab.</p>' +
-            '<div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">Save Extension</button></div></form>';
-        mountModalOverlay(overlay);
-        syncInputSurfaceBackgrounds(overlay);
-        const input = overlay.querySelector('input[name="extension"]');
-        const message = overlay.querySelector('[data-ctopia-extension-message]');
-        const close = () => overlay.remove();
-        overlay.addEventListener('click', event => {
-            if (event.target === overlay || event.target.closest('[data-modal-close]')) close();
-        });
-        input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 8); });
-        setTimeout(() => input.focus(), 0);
-        overlay.querySelector('form').addEventListener('submit', async event => {
-            event.preventDefault();
-            const extension = input.value.trim();
-            if (extension && !/^[0-9]{2,8}$/.test(extension)) {
-                message.textContent = 'The extension must be 2 to 8 digits.';
-                input.focus();
-                return;
-            }
-            if (extension === current) { close(); return; }
-            const submitButton = event.currentTarget.querySelector('[type="submit"]');
-            setButtonLoading(submitButton, 'Saving');
-            try {
-                const result = await context.api.setUserCtopiaExtension(user.id, extension);
-                if (result?.success !== true) throw new Error(result?.message || result?.error || 'Unable to save the CTOPIA extension.');
-                close();
-                showNotice(extension ? 'CTOPIA extension ' + extension + ' saved for ' + formatName(user.name) + '.' : 'CTOPIA extension removed for ' + formatName(user.name) + '.');
-                trackBackground(refresh().catch(() => {}));
-            } catch (error) {
-                submitButton.disabled = false;
-                submitButton.removeAttribute('aria-busy');
-                submitButton.classList.remove('yd-button-loading');
-                submitButton.textContent = 'Save Extension';
-                message.textContent = error?.message || 'Unable to save the CTOPIA extension.';
-            }
-        });
-    };
-
     const openUserModal = user => {
         const editing = Boolean(user);
+        const superAdmin = context.userRole === 'SUPER_ADMIN';
+        // A SUPER ADMIN can only change their own CTOPIA extension here (the server refuses self role/status edits).
+        const selfEdit = editing && String(user.id || '').trim().toUpperCase() === String(context.userId || context.user?.id || '').trim().toUpperCase();
+        if (selfEdit && !superAdmin) return;
+        const currentExtension = String(user?.ctopiaExtension || '').trim();
+        const extensionField = superAdmin && editing && context.api?.setUserCtopiaExtension
+            ? '<div class="yd-field"><label for="yd-user-ctopia-extension">CTOPIA Extension</label><input id="yd-user-ctopia-extension" name="ctopiaExtension" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8" value="' + escapeHTML(currentExtension) + '" placeholder="e.g. 1345"></div>'
+            : '';
         const overlay = document.createElement('div');
         overlay.className = 'yd-modal-backdrop';
-        const roleOptions = context.userRole === 'SUPER_ADMIN'
+        const roleOptions = selfEdit ? [] : context.userRole === 'SUPER_ADMIN'
             ? [{ value: 'USER', label: 'USER' }, { value: 'ADMIN', label: 'ADMIN' }, { value: 'SUPER_ADMIN', label: 'SUPER ADMIN' }]
             : context.userRole === 'ADMIN' && !editing
                 ? [{ value: 'USER', label: 'USER' }, { value: 'ADMIN', label: 'ADMIN' }]
@@ -4775,14 +4732,14 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         const roleDropdown = roleOptions.length
             ? '<div class="yd-field"><label>Role</label>' + renderDropdown('role', user?.role || 'USER', roleOptions, { 'data-label': 'Roles' }) + '</div>'
             : '';
-        const statusDropdown = '<div class="yd-field"><label>Status</label>' + renderDropdown('status', user?.status || 'Active', [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }], { 'data-label': 'Status' }) + '</div>';
+        const statusDropdown = selfEdit ? '' : '<div class="yd-field"><label>Status</label>' + renderDropdown('status', user?.status || 'Active', [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }], { 'data-label': 'Status' }) + '</div>';
         overlay.innerHTML = '<form class="yd-modal" id="yd-user-form">' +
             '<h3>' + (editing ? 'Edit User' : 'Add User') + '</h3>' +
             '<div class="yd-form-grid">' +
-                '<div class="yd-field"><label>Full Name</label><input name="name" required value="' + escapeHTML(formatName(user?.name || '')) + '" placeholder="Employee full name"></div>' +
-                (editing ? '<div class="yd-field"><label>Reset Password (Optional)</label><input name="password" type="password"  autocomplete="new-password" placeholder="Leave blank to keep current password"></div>' : '<div class="yd-field"><label>Initial Password</label><input name="password" type="password"  autocomplete="new-password" required placeholder="Enter any password"></div>') +
-                roleDropdown + statusDropdown +
-            '</div><div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">' + (editing ? 'Save Changes' : 'Create User') + '</button></div></form>';
+                '<div class="yd-field"><label>Full Name</label><input name="name" required' + (selfEdit ? ' readonly tabindex="-1"' : '') + ' value="' + escapeHTML(formatName(user?.name || '')) + '" placeholder="Employee full name"></div>' +
+                (selfEdit ? '' : editing ? '<div class="yd-field"><label>Reset Password (Optional)</label><input name="password" type="password"  autocomplete="new-password" placeholder="Leave blank to keep current password"></div>' : '<div class="yd-field"><label>Initial Password</label><input name="password" type="password"  autocomplete="new-password" required placeholder="Enter any password"></div>') +
+                roleDropdown + statusDropdown + extensionField +
+            '</div>' + (extensionField ? '<p class="yd-modal-note" data-ctopia-extension-message role="status">CTOPIA Call in Odoo connects this account only to a QCC tab signed in with this extension. Leave it empty to remove it.</p>' : '') + '<div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">' + (editing ? 'Save Changes' : 'Create User') + '</button></div></form>';
         mountModalOverlay(overlay);
         syncInputSurfaceBackgrounds(overlay);
         const close = () => {
@@ -4792,9 +4749,38 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         overlay.addEventListener('click', event => {
             if (event.target === overlay || event.target.closest('[data-modal-close]')) close();
         });
+        const extensionInput = overlay.querySelector('input[name="ctopiaExtension"]');
+        extensionInput?.addEventListener('input', () => { extensionInput.value = extensionInput.value.replace(/\D/g, '').slice(0, 8); });
         overlay.querySelector('form').addEventListener('submit', async event => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
+            const nextExtension = extensionInput ? extensionInput.value.trim() : currentExtension;
+            const extensionChanged = Boolean(extensionInput) && nextExtension !== currentExtension;
+            if (extensionInput && nextExtension && !/^[0-9]{2,8}$/.test(nextExtension)) {
+                showMessageDialog('Invalid CTOPIA Extension', 'The CTOPIA extension must be 2 to 8 digits.');
+                return;
+            }
+            const saveExtension = async () => {
+                if (!extensionChanged) return;
+                const result = await context.api.setUserCtopiaExtension(user.id, nextExtension);
+                if (result?.success !== true) throw new Error(result?.message || result?.error || 'Unable to save the CTOPIA extension.');
+                trackBackground(refresh().catch(() => {}));
+            };
+            if (selfEdit) {
+                const submitButton = event.currentTarget.querySelector('[type="submit"]');
+                setButtonLoading(submitButton, 'Saving');
+                try {
+                    await saveExtension();
+                    close();
+                } catch (error) {
+                    submitButton.disabled = false;
+                    submitButton.removeAttribute('aria-busy');
+                    submitButton.classList.remove('yd-button-loading');
+                    submitButton.textContent = 'Save Changes';
+                    showMessageDialog('Unable to save CTOPIA extension', error?.data?.message || error?.message || 'The request could not be submitted.');
+                }
+                return;
+            }
             const payload = {
                 name: String(form.get('name') || '').trim(),
                 status: form.get('status') || 'Active',
@@ -4821,6 +4807,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const submitButton = event.currentTarget.querySelector('[type="submit"]');
             setButtonLoading(submitButton, 'Submitting');
             try {
+                await saveExtension();
                 await runNetworkOperation(editing ? 'Updating user' : 'Creating user', async () => {
                     if (!editing) return engine.addUser(payload);
                     const result = await engine.editUser(user.id, payload);
@@ -4833,7 +4820,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 submitButton.removeAttribute('aria-busy');
                 submitButton.classList.remove('yd-button-loading');
                 submitButton.textContent = editing ? 'Save Changes' : 'Create User';
-                showMessageDialog('Unable to submit user request', error?.message || 'The request could not be submitted.');
+                showMessageDialog('Unable to submit user request', error?.data?.message || error?.message || 'The request could not be submitted.');
             }
         });
     };
@@ -5258,9 +5245,6 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             } else if (action === 'edit-user') {
                 if (getPendingUser({ id: button.dataset.id })) return;
                 openUserModal(getUsers().find(user => user.id === button.dataset.id));
-            } else if (action === 'edit-ctopia-extension') {
-                if (context.userRole !== 'SUPER_ADMIN' || getPendingUser({ id: button.dataset.id })) return;
-                openCtopiaExtensionModal(getUsers().find(user => String(user.id).toUpperCase() === String(button.dataset.id).toUpperCase()));
             } else if (action === 'view-user-password') {
                 if (context.userRole !== 'SUPER_ADMIN' || getPendingUser({ id: button.dataset.id })) return;
                 setButtonLoading(button, 'Loading');
