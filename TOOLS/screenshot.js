@@ -239,11 +239,56 @@ const ensureLibrary=async()=>{
     return state.libraryPromise;
 };
 
+// html2canvas parses every element, even content scrolled out of view. Mark the topmost
+// subtrees that cannot reach the viewport; the clone hides them with visibility:hidden (layout
+// unchanged) and html2canvas skips them. Same image, several times faster on long pages.
+const SKIP_ATTR='data-yd-screenshot-skip';
+const markOffscreenSubtrees=()=>{
+    const marked=[];
+    if(!document.body)return marked;
+    const M=64,vw=window.innerWidth||document.documentElement.clientWidth||0,vh=window.innerHeight||document.documentElement.clientHeight||0;
+    const viewport={l:-M,t:-M,r:vw+M,b:vh+M};
+    const intersects=(r,c)=>r.right>=c.l&&r.left<=c.r&&r.bottom>=c.t&&r.top<=c.b;
+    const walk=(el,clip)=>{
+        const cs=getComputedStyle(el);
+        if(cs.display==='none')return true;
+        const own=cs.position==='fixed'||cs.position==='absolute'?viewport:clip;
+        const rect=el.getBoundingClientRect();
+        let box=rect;
+        const clips=cs.overflowX!=='visible'||cs.overflowY!=='visible';
+        if(!clips){
+            const dx=Math.max(0,el.scrollWidth-el.clientWidth),dy=Math.max(0,el.scrollHeight-el.clientHeight);
+            if(dx||dy)box={left:rect.left-dx,top:rect.top-dy,right:rect.right+dx,bottom:rect.bottom+dy};
+        }
+        const outside=!intersects(box,own);
+        if(el instanceof SVGElement||/^(IFRAME|VIDEO|CANVAS|IMG|TEXTAREA|SELECT)$/.test(el.tagName))return outside;
+        const childClip=clips?{l:Math.max(own.l,rect.left-M),t:Math.max(own.t,rect.top-M),r:Math.min(own.r,rect.right+M),b:Math.min(own.b,rect.bottom+M)}:own;
+        const hiddenChildren=[];
+        let allHidden=true;
+        for(const child of el.children){
+            if(walk(child,childClip))hiddenChildren.push(child);
+            else allHidden=false;
+        }
+        if(outside&&allHidden)return true;
+        marked.push(...hiddenChildren);
+        return false;
+    };
+    try{
+        walk(document.body,viewport);
+        marked.forEach(el=>el.setAttribute(SKIP_ATTR,''));
+    }catch{
+        marked.forEach(el=>el.removeAttribute(SKIP_ATTR));
+        marked.length=0;
+    }
+    return marked;
+};
+
 const captureCanvas=async()=>{
     await ensureLibrary();
     const root=document.documentElement;
     const body=document.body;
     const fixed=[];
+    let offscreen=[];
     // Viewport-only dimensions: capture strictly visible webpage viewport inside the active tab
     const viewportWidth=Math.max(1,Math.round(window.visualViewport?.width||window.innerWidth||root.clientWidth||0));
     const viewportHeight=Math.max(1,Math.round(window.visualViewport?.height||window.innerHeight||root.clientHeight||0));
@@ -254,6 +299,7 @@ const captureCanvas=async()=>{
     try{
         try{await document.fonts?.ready;}catch{}
         await waitFrame();
+        offscreen=markOffscreenSubtrees();
         const rawCanvas=await window.html2canvas(root,{
             backgroundColor:'#fff',
             scale,
@@ -270,6 +316,9 @@ const captureCanvas=async()=>{
             scrollX:0,
             scrollY:0,
             onclone:clonedDocument=>{
+                const skipStyle=clonedDocument.createElement('style');
+                skipStyle.textContent='['+SKIP_ATTR+']{visibility:hidden!important}';
+                (clonedDocument.head||clonedDocument.documentElement).appendChild(skipStyle);
                 clonedDocument.querySelectorAll('body *').forEach(element=>{
                     const marker=element.getAttribute(MARKER);
                     if(!marker)return;
@@ -313,6 +362,7 @@ const captureCanvas=async()=>{
             finalCanvas.toBlob(blob=>blob?resolve(blob):reject(new Error('SCREENSHOT_IMAGE_CREATION_FAILED')),'image/png');
         });
     }finally{
+        offscreen.forEach(element=>element.removeAttribute(SKIP_ATTR));
         fixed.forEach(({element,previous})=>{
             if(previous===null)element.removeAttribute(MARKER);
             else element.setAttribute(MARKER,previous);
@@ -371,116 +421,8 @@ const createHelperGrabber=()=>({
     release(){}
 });
 
-// Native tab capture (Chromium): the browser hands over the real pixels of this tab, so the
-// image is exactly what Odoo shows, with no re-rendering. It needs one "Allow" click per shot.
-// Anything else (no API, not Chromium, capture failure) falls back to html2canvas.
-const supportsTabCapture=()=>{
-    if(typeof navigator.mediaDevices?.getDisplayMedia!=='function')return false;
-    const brands=navigator.userAgentData?.brands;
-    if(Array.isArray(brands))return brands.some(b=>/Chromium|Google Chrome|Microsoft Edge/i.test(b.brand));
-    return /Chrome\/|Edg\//.test(navigator.userAgent)&&!/Firefox\//.test(navigator.userAgent);
-};
-
-// Must be called synchronously inside the click handler (needs the user gesture).
-const requestTabStream=()=>{
-    if(!supportsTabCapture())return null;
-    try{
-        return navigator.mediaDevices.getDisplayMedia({
-            video:{displaySurface:'browser',frameRate:{ideal:30}},
-            audio:false,
-            preferCurrentTab:true,
-            selfBrowserSurface:'include',
-            surfaceSwitching:'exclude',
-            systemAudio:'exclude',
-            monitorTypeSurfaces:'exclude'
-        });
-    }catch{
-        return null;
-    }
-};
-
-const stopStream=stream=>{
-    try{stream?.getTracks().forEach(track=>track.stop());}catch{}
-};
-
-const createTabGrabber=async stream=>{
-    const track=stream.getVideoTracks()[0];
-    if(!track||track.getSettings?.().displaySurface&&track.getSettings().displaySurface!=='browser'){
-        stopStream(stream);
-        throw new Error('SCREENSHOT_TAB_ONLY');
-    }
-    const video=document.createElement('video');
-    video.muted=true;
-    video.playsInline=true;
-    video.srcObject=stream;
-    await video.play();
-    // Frames reach the page a little after the browser captures them, so a frame delivered just
-    // after the tools were hidden can still show them. Wait SETTLE_MS after the clean paint and
-    // make sure at least one frame arrived after it; then the video shows the clean page.
-    const SETTLE_MS=150;
-    let lastDelivered=0;
-    const canTrack=typeof video.requestVideoFrameCallback==='function';
-    const onFrame=now=>{
-        lastDelivered=now;
-        if(video.srcObject)video.requestVideoFrameCallback(onFrame);
-    };
-    if(canTrack)video.requestVideoFrameCallback(onFrame);
-    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,Math.max(0,ms)));
-    const settle=async cleanSince=>{
-        const since=Number.isFinite(cleanSince)?cleanSince:performance.now();
-        await sleep(since+SETTLE_MS-performance.now());
-        const deadline=since+SETTLE_MS*2;
-        while(canTrack&&lastDelivered<since&&performance.now()<deadline)await sleep(16);
-    };
-    const release=()=>{
-        stopStream(stream);
-        video.srcObject=null;
-    };
-    // cleanSince: time of the first animation frame after the tools were hidden. A frame captured
-    // after it shows the clean page; anything earlier may still show a tool.
-    const grab=async({cleanSince}={})=>{
-        try{
-            await settle(cleanSince);
-            const width=video.videoWidth,height=video.videoHeight;
-            if(!width||!height)throw new Error('SCREENSHOT_EMPTY');
-            const canvas=document.createElement('canvas');
-            canvas.width=width;
-            canvas.height=height;
-            canvas.getContext('2d').drawImage(video,0,0,width,height);
-            release();
-            return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('SCREENSHOT_IMAGE_CREATION_FAILED')),'image/png'));
-        }finally{
-            release();
-        }
-    };
-    return {grab,release};
-};
-
-const prepareGrabber=async(streamPromise,signal)=>{
-    if(!streamPromise)return null;
-    let stream;
-    try{
-        stream=await streamPromise;
-    }catch(error){
-        if(error?.name==='NotAllowedError'||error?.name==='AbortError')throw new DOMException('Screenshot cancelled','AbortError');
-        return null;
-    }
-    if(signal?.aborted){
-        stopStream(stream);
-        throw new DOMException('Screenshot cancelled','AbortError');
-    }
-    try{
-        const grabber=await createTabGrabber(stream);
-        signal?.addEventListener('abort',grabber.release,{once:true});
-        return grabber;
-    }catch{
-        stopStream(stream);
-        return null;
-    }
-};
-
 const cleanCapture=async(signal,captureOptions={})=>{
-    const grabber=captureOptions.useHelper?createHelperGrabber():await prepareGrabber(captureOptions.tabStream,signal);
+    const grabber=captureOptions.useHelper?createHelperGrabber():null;
     if(signal?.aborted){
         grabber?.release();
         throw new DOMException('Screenshot cancelled','AbortError');
@@ -616,7 +558,6 @@ const handleClick=(captureOptions={},triggerButton=null)=>{
     const abortController=new AbortController();
     state.captureAbortController=abortController;
     const useHelper=hasScreenshotHelper();
-    const tabStream=useHelper?null:requestTabStream();
 
     showOverlay(()=>{
         abortController.abort();
@@ -624,7 +565,7 @@ const handleClick=(captureOptions={},triggerButton=null)=>{
         showToast('Screenshot cancelled','warning');
     });
 
-    runCapture(abortController.signal,{...captureOptions,tabStream,useHelper}).catch(error=>{
+    runCapture(abortController.signal,{...captureOptions,useHelper}).catch(error=>{
         if(abortController.signal.aborted||error?.name==='AbortError')return;
         const message=String(error?.message||'SCREENSHOT_FAILED');
         const detail=message==='SCREENSHOT_CAPTURE_IN_PROGRESS'?'A screenshot capture is already in progress.':message.startsWith('TOOL_BUSY:')?'A tool is currently running: '+message.slice(10)+'. Stop it and try again.':message.startsWith('RESTORE_FAILED:')?'Some tools did not resume: '+message.slice(15)+'. Refresh Odoo before continuing.':message;
@@ -707,5 +648,6 @@ registry[TOOL_ID]=instance;
 addStyle();
 watchNavbar();
 watchNoItemsModal();
-if(!supportsTabCapture()&&!hasScreenshotHelper())ensureLibrary().catch(()=>{});
+// Load html2canvas while the page is idle so the first click does not wait for the download.
+(window.requestIdleCallback||(fn=>setTimeout(fn,1500)))(()=>{if(!state.destroyed&&!hasScreenshotHelper())ensureLibrary().catch(()=>{});});
 })();

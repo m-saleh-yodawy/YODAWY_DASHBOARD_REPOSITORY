@@ -867,6 +867,64 @@
         return false;
     };
 
+    // Speed-up for html2canvas: it parses the style and text of every element, even content
+    // scrolled out of view (old chatter messages, long lists). Mark the topmost subtrees that
+    // cannot reach the viewport; the clone hides them with visibility:hidden, which keeps the
+    // layout identical, and html2canvas then skips them entirely. The image is unchanged.
+    const SKIP_ATTR = 'data-yd-screenshot-skip';
+    const SKIP_MARGIN = 64;
+    const markOffscreenSubtrees = () => {
+        const marked = [];
+        const body = document.body;
+        if (!body) return marked;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        const viewport = { l: -SKIP_MARGIN, t: -SKIP_MARGIN, r: vw + SKIP_MARGIN, b: vh + SKIP_MARGIN };
+        const intersects = (r, c) => r.right >= c.l && r.left <= c.r && r.bottom >= c.t && r.top <= c.b;
+        // Returns true when nothing of the element or its descendants can show in the viewport.
+        const walk = (el, clip) => {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none') return true;
+            const own = cs.position === 'fixed' || cs.position === 'absolute' ? viewport : clip;
+            const rect = el.getBoundingClientRect();
+            let box = rect;
+            const clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
+            if (!clips) {
+                const dx = Math.max(0, el.scrollWidth - el.clientWidth);
+                const dy = Math.max(0, el.scrollHeight - el.clientHeight);
+                if (dx || dy) box = { left: rect.left - dx, top: rect.top - dy, right: rect.right + dx, bottom: rect.bottom + dy };
+            }
+            const outside = !intersects(box, own);
+            // SVG and media render as one image: never look inside them.
+            if (el instanceof SVGElement || /^(IFRAME|VIDEO|CANVAS|IMG|TEXTAREA|SELECT)$/.test(el.tagName)) return outside;
+            const childClip = clips
+                ? { l: Math.max(own.l, rect.left - SKIP_MARGIN), t: Math.max(own.t, rect.top - SKIP_MARGIN), r: Math.min(own.r, rect.right + SKIP_MARGIN), b: Math.min(own.b, rect.bottom + SKIP_MARGIN) }
+                : own;
+            const hiddenChildren = [];
+            let allHidden = true;
+            for (const child of el.children) {
+                if (walk(child, childClip)) hiddenChildren.push(child);
+                else allHidden = false;
+            }
+            if (outside && allHidden) return true;
+            marked.push(...hiddenChildren);
+            return false;
+        };
+        try {
+            walk(body, viewport);
+            for (const el of marked) el.setAttribute(SKIP_ATTR, '');
+        } catch {
+            for (const el of marked) el.removeAttribute(SKIP_ATTR);
+            marked.length = 0;
+        }
+        return marked;
+    };
+    const hideMarkedInClone = clonedDocument => {
+        const style = clonedDocument.createElement('style');
+        style.textContent = '[' + SKIP_ATTR + ']{visibility:hidden!important}';
+        (clonedDocument.head || clonedDocument.documentElement).appendChild(style);
+    };
+
     const waitCaptureFrames = () => new Promise(resolve => {
         if (typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(() => requestAnimationFrame(resolve));
@@ -930,6 +988,7 @@
             const restoreErrors = [];
             let captureError = null;
             let blob = null;
+            let offscreenMarked = [];
 
             // grabFrame: a native tab-capture frame grabber from the requester. When present the
             // page is captured as real pixels and html2canvas is not loaded at all.
@@ -1002,6 +1061,7 @@
                     blob = await grabFrame({ cleanSince });
                     if (!blob || !blob.size) throw createError('SCREENSHOT_EMPTY');
                 } else {
+                offscreenMarked = markOffscreenSubtrees();
                 const rawCanvas = await html2canvasLib(root, {
                     backgroundColor: '#fff',
                     scale,
@@ -1018,6 +1078,7 @@
                     scrollX: 0,
                     scrollY: 0,
                     onclone: clonedDocument => {
+                        hideMarkedInClone(clonedDocument);
                         // Keep fixed elements in place relative to the cloned document viewport
                         clonedDocument.querySelectorAll('[' + MARKER + ']').forEach(element => {
                             const marker = element.getAttribute(MARKER);
@@ -1088,6 +1149,7 @@
             } catch (error) {
                 captureError = error;
             } finally {
+                offscreenMarked.forEach(element => element.removeAttribute(SKIP_ATTR));
                 fixedSnapshots.forEach(({ element, previous }) => {
                     if (previous === null) element.removeAttribute(MARKER);
                     else element.setAttribute(MARKER, previous);
