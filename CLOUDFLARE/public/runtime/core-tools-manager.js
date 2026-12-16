@@ -24,9 +24,14 @@
         'TOOL-004',
         'TOOL-018',
         'TOOL-020',
-        'TOOL-012',
         'TOOL-008',
         'TOOL-001'
+    ]);
+
+    // Tools that work on the Quotation Station ticket list itself (not on one
+    // ticket): they load on that station's routes in any view, and nowhere else.
+    const QUOTATION_STATION_LIST_TOOL_IDS = new Set([
+        'TOOL-012'
     ]);
 
     const getOdooHashParams = () => new URLSearchParams(String(page.location?.hash || '').replace(/^#/, ''));
@@ -80,6 +85,15 @@
             params.get('action') === '542' &&
             params.get('menu_id') === '320';
         return contactTicketsRoute && getTicketTeamId() === 69;
+    };
+
+    const isQuotationStationRoute = () => {
+        if (page.location?.hostname?.toLowerCase() !== 'odoo.yodawy.com') return false;
+        const params = getOdooHashParams();
+        return params.get('model') === 'helpdesk.ticket' &&
+            params.get('action') === '548' &&
+            params.get('active_id') === '69' &&
+            params.get('menu_id') === '366';
     };
 
     let quotationTicketObserver = null;
@@ -322,6 +336,7 @@
     const canLoad = (tool, dependencies) => {
         if (isOdooHome() || !matchesPage(tool)) return false;
         if (QUOTATION_STATION_TOOL_IDS.has(tool.id) && !isQuotationStation()) return false;
+        if (QUOTATION_STATION_LIST_TOOL_IDS.has(tool.id) && !isQuotationStationRoute()) return false;
         const { AUTH, PERMISSIONS, SETTINGS, VISIBILITY } = dependencies;
         const userId = AUTH.getUserId();
 
