@@ -22,6 +22,14 @@
     const ORDERED_STAGE_ID = 458;
     const PREVIOUS_STATE_ID = 467;
     const MAX_CONCURRENT = 10;
+    // Google Material Symbols (Outlined, Apache 2.0) as inline SVG.
+    const ICONS = Object.freeze({
+        close: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>',
+        upload: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M440-200h80v-167l64 64 56-57-160-160-160 160 57 56 63-63v167ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></svg>',
+        start: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>',
+        pause: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M520-200v-560h240v560H520Zm-320 0v-560h240v560H200Zm400-80h80v-400h-80v400Zm-320 0h80v-400h-80v400Zm0-400v400-400Zm320 0v400-400Z"/></svg>',
+        resume: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>'
+    });
 
     let ORDERED_CODES = new Set();
     let running = false;
@@ -624,11 +632,6 @@
                   'ordered-progress-count'
               );
 
-        const deletedEl =
-              document.getElementById(
-                  'ordered-deleted'
-              );
-
         const codeEl =
               document.getElementById(
                   'ordered-code-count'
@@ -652,11 +655,6 @@
         if (progressEl) {
             progressEl.textContent =
                 `${orderedProgress}/${orderedFound}`;
-        }
-
-        if (deletedEl) {
-            deletedEl.textContent =
-                deletedLogs;
         }
 
         if (codeEl) {
@@ -686,15 +684,13 @@
 
         if (dot) {
             dot.style.background =
-                text === 'RUNNING'
-                ? '#28a745'
-            : text === 'PAUSED'
-                ? '#f0ad4e'
+                text === 'RUNNING' || String(text).startsWith('FETCH') || String(text).startsWith('FINISHED')
+                ? '#1e7e34'
+            : text === 'PAUSED' || text === 'STOPPING'
+                ? '#b26b00'
             : text === 'ERROR'
-                ? '#d9534f'
-            : text === 'FINISHED'
-                ? '#28a745'
-            : '#666';
+                ? '#b3261e'
+            : '#5c5560';
         }
 
         updateCounter();
@@ -1008,7 +1004,7 @@
                 position:fixed;
                 right:20px;
                 bottom:20px;
-                width:430px;
+                width:600px;
                 z-index:999999;
                 background:#fff;
                 color:#666;
@@ -1287,17 +1283,49 @@
                 opacity:1
             }
 
-            #ordered-footer{
-                height:26px;
-                display:flex;
-                align-items:center;
-                justify-content:center;
-                border-top:1px solid #e6e6e6;
-                background:#fafafa;
-                color:#5c636a;
-                font-size:12px
-            }
-
+            /* Material 3 layer, shared with the Stock panel: Roboto type scale, 8px grid, Odoo purple #875a7b for
+               actions, one neutral palette. The :is() id chain lifts these rules above the dashboard theme. */
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift){width:600px!important;max-width:calc(100vw - 40px)!important;border:1px solid #e8e2e7!important;border-radius:16px!important;background:#fff!important;color:#1d1b1e!important;box-shadow:0 8px 24px rgba(29,27,30,.16)!important;overflow:hidden!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift),html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) *{font-family:Roboto,"Nunito Sans",Cairo,system-ui,-apple-system,sans-serif!important;letter-spacing:normal!important;text-transform:none!important;box-sizing:border-box!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;height:auto!important;min-height:64px!important;padding:12px 16px!important;border-bottom:1px solid #e8e2e7!important;background:#fff!important;color:#1d1b1e!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-title{display:flex!important;align-items:center!important;gap:12px!important;min-width:0!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-logo{display:grid!important;place-items:center!important;width:40px!important;height:40px!important;flex:0 0 40px!important;border:0!important;border-radius:12px!important;background:#875a7b!important;color:#fff!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-logo svg{display:block!important;width:24px!important;height:24px!important;color:#fff!important;fill:currentColor!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-name{display:flex!important;flex-direction:column!important;min-width:0!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-name strong{color:#1d1b1e!important;font-size:16px!important;font-weight:500!important;line-height:24px!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-name span{margin:0!important;color:#5c5560!important;font-size:12px!important;font-weight:400!important;line-height:16px!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-close{display:grid!important;place-items:center!important;width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:0!important;border:0!important;border-radius:20px!important;background:transparent!important;color:#5c5560!important;box-shadow:none!important;cursor:pointer!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-close svg *,html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-upload-button svg *,html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-btn svg *{fill:currentColor!important;color:inherit!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-close:hover{background:#f8f5f7!important;color:#1d1b1e!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-close svg{display:block!important;width:20px!important;height:20px!important;color:inherit!important;fill:currentColor!important;visibility:visible!important;opacity:1!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-body{display:flex!important;flex-direction:column!important;gap:12px!important;padding:16px!important;background:#f8f5f7!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-upload{display:flex!important;align-items:center!important;gap:12px!important;min-height:0!important;margin:0!important;padding:12px 16px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-upload-button{display:inline-flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important;height:40px!important;min-height:40px!important;padding:0 16px 0 12px!important;border:1px solid #cfc6cd!important;border-radius:20px!important;background:#fff!important;color:#875a7b!important;font-size:14px!important;font-weight:500!important;white-space:nowrap!important;cursor:pointer!important;box-shadow:none!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-upload-button:hover{background:#f8f5f7!important;color:#68465f!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-upload-button svg,html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-btn svg{display:block!important;width:20px!important;height:20px!important;flex:0 0 20px!important;fill:currentColor!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-file-name{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;color:#5c5560!important;font-size:14px!important;font-weight:400!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-info{display:inline-flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-label{color:#5c5560!important;font-size:12px!important;font-weight:500!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-count{display:inline-flex!important;align-items:center!important;height:24px!important;padding:0 8px!important;border-radius:8px!important;background:#eee7ed!important;color:#68465f!important;font-size:13px!important;font-weight:500!important;font-variant-numeric:tabular-nums!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;min-height:72px!important;padding:12px 16px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat-label{color:#5c5560!important;font-size:12px!important;font-weight:500!important;line-height:16px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat-value{margin:0!important;color:#1d1b1e!important;font-size:22px!important;font-weight:500!important;line-height:28px!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-process{display:flex!important;flex-direction:column!important;gap:12px!important;padding:12px 16px 16px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-progress-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;margin:0!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-status{display:inline-flex!important;align-items:center!important;gap:8px!important;height:auto!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-status-dot{width:8px!important;height:8px!important;flex:0 0 8px!important;border-radius:50%!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-status-text{overflow:hidden!important;color:#1d1b1e!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-progress-value{flex:0 0 auto!important;color:#5c5560!important;font-size:14px!important;font-weight:500!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-progress{height:8px!important;margin:0!important;border-radius:4px!important;background:#eee7ed!important;overflow:hidden!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-progress-bar{height:100%!important;border-radius:4px!important;background:#875a7b!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;height:40px!important;min-height:40px!important;padding:0 16px!important;border-radius:20px!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;white-space:nowrap!important;box-shadow:none!important;opacity:1!important;cursor:pointer!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-start,html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-resume{border:1px solid #875a7b!important;background:#875a7b!important;color:#fff!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-start:hover:not(:disabled),html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-resume:hover:not(:disabled){border-color:#68465f!important;background:#68465f!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-pause{border:1px solid #cfc6cd!important;background:#fff!important;color:#875a7b!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-pause:hover:not(:disabled){background:#f8f5f7!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-controls button.ordered-btn:disabled,html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-controls button.ordered-btn:disabled:hover{border-color:#e8e2e7!important;background:#eee7ed!important;color:#8a8090!important;cursor:not-allowed!important}
             @media(max-width:600px){
                 #ordered-panel{
                     right:10px;
@@ -1322,188 +1350,51 @@
         panel.innerHTML = `
             <div id="ordered-header">
                 <div id="ordered-title">
-                    <div id="ordered-logo">O</div>
-
+                    <div id="ordered-logo">${window.YODAWY_TOOL_ICONS?.renderIconById?.(TOOL_ID, 24) || ''}</div>
                     <div id="ordered-name">
                         <strong>Ordered By Warehouse</strong>
-                        
+                        <span>Moves ordered tickets to the warehouse stage</span>
                     </div>
                 </div>
-
-                <button
-                    id="ordered-close"
-                    type="button"
-                >
-                    ×
-                </button>
+                <button id="ordered-close" type="button" aria-label="Close Ordered By Warehouse" title="Close">${ICONS.close}</button>
             </div>
 
             <div id="ordered-body">
-
-                <div id="ordered-code-info">
-                    <span id="ordered-code-label">
-                        EXCEL HZB
-                    </span>
-
-                    <span id="ordered-code-count">
-                        0 HZB
-                    </span>
-                </div>
-
                 <div id="ordered-upload">
-                    <button
-                        id="ordered-upload-button"
-                        type="button"
-                    >
-                        UPLOAD EXCEL
-                    </button>
-
-                    <span id="ordered-file-name">
-                        No Excel loaded
-                    </span>
-
-                    <input
-                        id="ordered-excel-file"
-                        type="file"
-                        accept=".xlsx,.xls"
-                    >
+                    <button id="ordered-upload-button" type="button">${ICONS.upload}<span>Upload Excel</span></button>
+                    <span id="ordered-file-name">No Excel loaded</span>
+                    <span id="ordered-code-info"><span id="ordered-code-label">Excel HZB</span><span id="ordered-code-count">0 HZB</span></span>
+                    <input id="ordered-excel-file" type="file" accept=".xlsx,.xls">
                 </div>
 
                 <div id="ordered-stats">
-
                     <div class="ordered-stat">
-                        <div class="ordered-stat-label">
-                            TOTAL TICKETS
-                        </div>
-
-                        <div
-                            id="ordered-total"
-                            class="ordered-stat-value"
-                        >
-                            0
-                        </div>
+                        <div class="ordered-stat-label">Total tickets</div>
+                        <div id="ordered-total" class="ordered-stat-value">0</div>
                     </div>
-
                     <div class="ordered-stat">
-                        <div class="ordered-stat-label">
-                            ORDERED FOUND
-                        </div>
-
-                        <div
-                            id="ordered-found"
-                            class="ordered-stat-value"
-                        >
-                            0
-                        </div>
+                        <div class="ordered-stat-label">Ordered found</div>
+                        <div id="ordered-found" class="ordered-stat-value">0</div>
                     </div>
-
                     <div class="ordered-stat">
-                        <div class="ordered-stat-label">
-                            DELETED LOGS
-                        </div>
-
-                        <div
-                            id="ordered-deleted"
-                            class="ordered-stat-value"
-                        >
-                            0
-                        </div>
+                        <div class="ordered-stat-label">Ordered moved</div>
+                        <div id="ordered-progress-count" class="ordered-stat-value">0/0</div>
                     </div>
+                </div>
 
-                    <div class="ordered-stat">
-                        <div class="ordered-stat-label">
-                            ORDERED PROGRESS
-                        </div>
-
-                        <div
-                            id="ordered-progress-count"
-                            class="ordered-stat-value"
-                        >
-                            0/0
-                        </div>
+                <div id="ordered-process">
+                    <div class="ordered-progress-row">
+                        <span id="ordered-status"><span id="ordered-status-dot"></span><span id="ordered-status-text">IDLE</span></span>
+                        <span id="ordered-fetch-count" class="ordered-progress-value">0/0</span>
                     </div>
-
-                </div>
-
-                <div class="ordered-progress-row">
-                    <span class="ordered-progress-label">
-                        FETCH PROGRESS
-                    </span>
-
-                    <span
-                        id="ordered-fetch-count"
-                        class="ordered-progress-value"
-                    >
-                        0/0
-                    </span>
-                </div>
-
-                <div class="ordered-progress">
-                    <div
-                        id="ordered-fetch-bar"
-                        class="ordered-progress-bar"
-                    ></div>
-                </div>
-
-                <div class="ordered-progress-row">
-                    <span class="ordered-progress-label">
-                        ORDERED PROGRESS
-                    </span>
-
-                    <span
-                        id="ordered-ordered-count"
-                        class="ordered-progress-value"
-                    >
-                        0/0
-                    </span>
-                </div>
-
-                <div class="ordered-progress">
-                    <div
-                        id="ordered-ordered-bar"
-                        class="ordered-progress-bar"
-                    ></div>
-                </div>
-
-                <div id="ordered-status">
-                    <div id="ordered-status-dot"></div>
-
-                    <div id="ordered-status-text">
-                        IDLE
-                    </div>
+                    <div class="ordered-progress" role="progressbar" aria-label="Process progress"><div id="ordered-fetch-bar" class="ordered-progress-bar"></div></div>
                 </div>
 
                 <div id="ordered-controls">
-                    <button
-                        id="ordered-start"
-                        class="ordered-btn"
-                        type="button"
-                    >
-                        ▶ START ORDERED
-                    </button>
-
-                    <button
-                        id="ordered-pause"
-                        class="ordered-btn"
-                        type="button"
-                        disabled
-                    >
-                        Ⅱ PAUSE
-                    </button>
-
-                    <button
-                        id="ordered-resume"
-                        class="ordered-btn"
-                        type="button"
-                        disabled
-                    >
-                        ▶ RESUME
-                    </button>
+                    <button id="ordered-start" class="ordered-btn" type="button">${ICONS.start}<span>Start</span></button>
+                    <button id="ordered-pause" class="ordered-btn" type="button" disabled>${ICONS.pause}<span>Pause</span></button>
+                    <button id="ordered-resume" class="ordered-btn" type="button" disabled>${ICONS.resume}<span>Resume</span></button>
                 </div>
-            </div>
-
-            <div id="ordered-footer">
-                YODAWY • ORDERED BY WAREHOUSE
             </div>
         `;
 
@@ -1735,10 +1626,6 @@ function updateProgress() {
               'ordered-fetch-bar'
           );
 
-    const orderedBar =
-          document.getElementById(
-              'ordered-ordered-bar'
-          );
 
     if (fetchBar) {
         const percent =
@@ -1757,31 +1644,9 @@ function updateProgress() {
             `${percent}%`;
     }
 
-    if (orderedBar) {
-        const percent =
-              orderedFound
-        ? Math.min(
-            100,
-            Math.round(
-                orderedProgress /
-                orderedFound *
-                100
-            )
-        )
-        : 0;
-
-        orderedBar.style.width =
-            `${percent}%`;
-    }
-
     const fetchCount =
           document.getElementById(
               'ordered-fetch-count'
-          );
-
-    const orderedCount =
-          document.getElementById(
-              'ordered-ordered-count'
           );
 
     if (fetchCount) {
@@ -1789,10 +1654,6 @@ function updateProgress() {
             `${completed}/${total}`;
     }
 
-    if (orderedCount) {
-        orderedCount.textContent =
-            `${orderedProgress}/${orderedFound}`;
-    }
 }
 
 async function runWorker(queue) {

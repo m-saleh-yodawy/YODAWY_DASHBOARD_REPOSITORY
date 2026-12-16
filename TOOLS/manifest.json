@@ -55,7 +55,7 @@
       "icon": "fa-solid fa-list-check",
       "description": "Find tickets with no items to check, capture evidence, and add log notes.",
       "enabled": true,
-      "sha256": "e9b0d95ef4b024eb42114a7cf08ee2468ba087952f10c1247be0c2364b03811e",
+      "sha256": "5cfc480562596a3a51fae0a222808500f6ac24b14a54804bca36dc7faad35ec7",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -91,7 +91,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "b4639db67d8519ebf0cd8e310f12d2574698589bb52d5c0414169b62bef6d105",
+      "sha256": "b6e41066b4cffde38b0759ae32691b2f98abbb22e7cdf051898fbbd5afdda09c",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
