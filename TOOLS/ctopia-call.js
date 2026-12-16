@@ -34,12 +34,17 @@
 @keyframes yd-ctopia-ringing{0%,100%{box-shadow:0 0 0 0 rgba(25,135,84,.38)}50%{box-shadow:0 0 0 5px rgba(25,135,84,0)}}
 [data-yd-ctopia-call]:focus-visible,[data-yd-ctopia-cancel]:focus-visible{outline:2px solid #875A7B!important;outline-offset:2px!important}
 [data-yd-ctopia-timer]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;width:76px!important;min-width:76px!important;max-width:76px!important;height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#000!important;font:600 11px/1 Consolas,monospace!important;font-variant-numeric:tabular-nums!important;letter-spacing:0!important;white-space:nowrap!important;flex:0 0 76px!important}
-[data-yd-ctopia-status]{display:inline-flex!important;align-items:center!important;height:24px!important;margin:0!important;padding:0 8px!important;border-radius:999px!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important}
+[data-yd-ctopia-status]{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;height:24px!important;margin:0!important;padding:0 8px!important;border-radius:999px!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important}
 [data-yd-ctopia-status][data-state=disconnected]{background:#f8d7da!important;color:#842029!important}
 [data-yd-ctopia-status][data-state=connected]{background:#d1e7dd!important;color:#0f5132!important}
 [data-yd-ctopia-status][data-state=checking]{background:#e9ecef!important;color:#495057!important}
 [data-yd-ctopia-refresh]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;height:24px!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:6px!important;background:#875A7B!important;color:#fff!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important;cursor:pointer!important}
 [data-yd-ctopia-refresh]:disabled{opacity:.5!important;cursor:wait!important}
+[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-status]{width:12px!important;min-width:12px!important;height:12px!important;padding:0!important;border-radius:50%!important;font-size:0!important;background:#dc3545!important}
+[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-status][data-state=connected]{background:#198754!important}
+[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-status][data-state=checking]{background:#6c757d!important}
+[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-refresh]{width:28px!important;min-width:28px!important;padding:0!important;justify-content:center!important;font-size:0!important}
+[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-refresh]::before{content:'\\21bb';font-size:15px;line-height:1}
 [data-yd-ctopia-controls] [hidden]{display:none!important}
 #yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:8px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}
 #yd-ctopia-call-toast[data-type=error]{background:#842029}
@@ -91,10 +96,24 @@
             refs.status.hidden = !label[mode];
             refs.status.dataset.state = mode;
             refs.status.textContent = label[mode] || '';
+            refs.status.title = label[mode] || '';
             refs.refresh.hidden = mode !== 'disconnected';
             refs.refresh.disabled = state.checking;
             refs.callButton.hidden = down && !busy;
             refs.cancelButton.hidden = down && !busy;
+        }
+        PAGE.requestAnimationFrame(fitRows);
+    };
+    // The row is max-content wide; when it would cross the form sheet edge (the page then scrolls
+    // sideways) the status becomes a dot and Refresh an icon.
+    const fitRows = () => {
+        if (state.destroyed) return;
+        for (const refs of state.rows.values()) {
+            refs.controls.removeAttribute('data-compact');
+            const box = refs.row.closest('.o_form_sheet') || PAGE.document.documentElement;
+            const limit = box.getBoundingClientRect().right - 12;
+            const right = refs.row.getBoundingClientRect().right;
+            if (right > limit && right > 0) refs.controls.setAttribute('data-compact', '');
         }
     };
     const setLink = status => {
@@ -292,7 +311,7 @@
         timer.setAttribute('data-yd-ctopia-timer', '');
         timer.setAttribute('aria-live', 'off');
         timer.hidden = true;
-        controls.append(status, refresh, callButton, cancelButton, timer);
+        controls.append(refresh, callButton, cancelButton, timer, status);
         const parent = node.parentNode;
         parent.insertBefore(row, node);
         row.append(node, controls);
@@ -316,7 +335,8 @@
             void refreshLink();
         });
         state.buttons.set(node, row);
-        state.rows.set(node, { status, refresh, callButton, cancelButton });
+        state.rows.set(node, { row, controls, status, refresh, callButton, cancelButton });
+        PAGE.setTimeout(fitRows, 600);
         renderRows();
     };
     const scan = () => {
@@ -348,6 +368,7 @@
             PAGE.clearTimeout(state.toastTimer);
             PAGE.clearTimeout(state.connectTimer);
             PAGE.clearTimeout(state.linkTimer);
+            PAGE.removeEventListener('resize', state.onResize);
             state.rows.clear();
             if (state.activeCall && !state.activeCall.ended) void cancelRequest(state.activeCall);
             for (const [node, row] of state.buttons) {
@@ -361,6 +382,8 @@
             return true;
         }
     };
+    state.onResize = () => PAGE.requestAnimationFrame(fitRows);
+    PAGE.addEventListener('resize', state.onResize);
     registry[TOOL_ID] = instance;
     scan();
     void autoConnect();
