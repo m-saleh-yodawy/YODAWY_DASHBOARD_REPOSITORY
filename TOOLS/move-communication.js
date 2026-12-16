@@ -55,10 +55,15 @@
         const tables=[...sheet.querySelectorAll('table.o_inner_group')];
         const quotation=tables.find(table=>normalize(table.querySelector('strong')?.textContent)==='quotation criteria:');
         const reference=tables.find(table=>normalize(table.querySelector('strong')?.textContent)==='reference:');
-        const mobile=sheet.querySelector('span[name="mobile"]');
-        const mobile2=sheet.querySelector('span[name="ticket_mobile2"]');
-        const phone=sheet.querySelector('span[name="ticket_phone"]');
-        const communication=mobile?.closest('table');
+        // Some ticket views also carry hidden copies of these fields (for example under "Communication
+        // Channels"): use the "Communication:" table, and otherwise only fields that are actually shown.
+        const shown=element=>Boolean(element)&&!element.closest('.o_invisible_modifier')&&(element.closest('.yd-mc-layer')||element.getClientRects().length>0);
+        const titled=tables.find(table=>normalize(table.querySelector('strong')?.textContent)==='communication:'&&table.querySelector('span[name="mobile"]'));
+        const pick=name=>titled?.querySelector(`span[name="${name}"]`)||[...sheet.querySelectorAll(`span[name="${name}"]`)].find(shown)||null;
+        const mobile=pick('mobile');
+        const mobile2=pick('ticket_mobile2');
+        const phone=pick('ticket_phone');
+        const communication=titled||mobile?.closest('table');
         if(!quotation||!reference||!communication)return null;
         return{sheet,quotation,reference,communication,mobile,mobile2,phone};
     };
