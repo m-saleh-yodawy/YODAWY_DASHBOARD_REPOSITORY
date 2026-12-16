@@ -3722,7 +3722,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         }).join('');
         return '<section class="yd-welcome"><div><h1>Users Directory</h1><p>' + roleDescription + '</p></div>' + (getRoleAccess().canManageUsers ? '<button class="yd-primary" data-action="add-user"><i class="yd-fa-icon fa-solid fa-plus"></i><span>Add User</span></button>' : '') + '</section>' +
             '<div class="yd-toolbar"><input class="yd-search" id="yd-user-search" placeholder="Search by ID, name, role or repository"><span class="yd-pill">' + users.length + ' users</span></div>' +
-            '<div class="yd-table-wrap yd-users-table"><table><thead><tr><th>User</th><th>User ID</th><th>Role</th><th>Status</th><th>CTOPIA Ext.</th><th>Personal Repository</th><th>Actions</th></tr></thead><tbody>' +
+            '<div class="yd-table-wrap yd-users-table"><table><thead><tr><th>User</th><th>User ID</th><th>Role</th><th>Status</th><th>Qtopia Ext.</th><th>Personal Repository</th><th>Actions</th></tr></thead><tbody>' +
             (rows || '<tr><td colspan="7" class="yd-empty">No users found.</td></tr>') + '</tbody></table></div>';
     };
 
@@ -4715,12 +4715,12 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
     const openUserModal = user => {
         const editing = Boolean(user);
         const superAdmin = context.userRole === 'SUPER_ADMIN';
-        // A SUPER ADMIN can only change their own CTOPIA extension here (the server refuses self role/status edits).
+        // A SUPER ADMIN can only change their own Qtopia extension here (the server refuses self role/status edits).
         const selfEdit = editing && String(user.id || '').trim().toUpperCase() === String(context.userId || context.user?.id || '').trim().toUpperCase();
         if (selfEdit && !superAdmin) return;
         const currentExtension = String(user?.ctopiaExtension || '').trim();
         const extensionField = superAdmin && editing && context.api?.setUserCtopiaExtension
-            ? '<div class="yd-field"><label for="yd-user-ctopia-extension">CTOPIA Extension</label><input id="yd-user-ctopia-extension" name="ctopiaExtension" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8" value="' + escapeHTML(currentExtension) + '" placeholder="e.g. 1345"></div>'
+            ? '<div class="yd-field"><label for="yd-user-ctopia-extension">Qtopia Extension</label><input id="yd-user-ctopia-extension" name="ctopiaExtension" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8" value="' + escapeHTML(currentExtension) + '" placeholder="e.g. 1234"></div>'
             : '';
         const overlay = document.createElement('div');
         overlay.className = 'yd-modal-backdrop';
@@ -4739,7 +4739,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 '<div class="yd-field"><label>Full Name</label><input name="name" required' + (selfEdit ? ' readonly tabindex="-1"' : '') + ' value="' + escapeHTML(formatName(user?.name || '')) + '" placeholder="Employee full name"></div>' +
                 (selfEdit ? '' : editing ? '<div class="yd-field"><label>Reset Password (Optional)</label><input name="password" type="password"  autocomplete="new-password" placeholder="Leave blank to keep current password"></div>' : '<div class="yd-field"><label>Initial Password</label><input name="password" type="password"  autocomplete="new-password" required placeholder="Enter any password"></div>') +
                 roleDropdown + statusDropdown + extensionField +
-            '</div>' + (extensionField ? '<p class="yd-modal-note" data-ctopia-extension-message role="status">CTOPIA Call in Odoo connects this account only to a QCC tab signed in with this extension. Leave it empty to remove it.</p>' : '') + '<div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">' + (editing ? 'Save Changes' : 'Create User') + '</button></div></form>';
+            '</div>' + (extensionField ? '<p class="yd-modal-note" data-ctopia-extension-message role="status">Qtopia Call in Odoo connects this account only to a Qtopia tab signed in with this extension. Leave it empty to remove it.</p>' : '') + '<div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">' + (editing ? 'Save Changes' : 'Create User') + '</button></div></form>';
         mountModalOverlay(overlay);
         syncInputSurfaceBackgrounds(overlay);
         const close = () => {
@@ -4757,13 +4757,13 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const nextExtension = extensionInput ? extensionInput.value.trim() : currentExtension;
             const extensionChanged = Boolean(extensionInput) && nextExtension !== currentExtension;
             if (extensionInput && nextExtension && !/^[0-9]{2,8}$/.test(nextExtension)) {
-                showMessageDialog('Invalid CTOPIA Extension', 'The CTOPIA extension must be 2 to 8 digits.');
+                showMessageDialog('Invalid Qtopia Extension', 'The Qtopia extension must be 2 to 8 digits.');
                 return;
             }
             const saveExtension = async () => {
                 if (!extensionChanged) return;
                 const result = await context.api.setUserCtopiaExtension(user.id, nextExtension);
-                if (result?.success !== true) throw new Error(result?.message || result?.error || 'Unable to save the CTOPIA extension.');
+                if (result?.success !== true) throw new Error(result?.message || result?.error || 'Unable to save the Qtopia extension.');
                 trackBackground(refresh().catch(() => {}));
             };
             if (selfEdit) {
@@ -4777,7 +4777,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                     submitButton.removeAttribute('aria-busy');
                     submitButton.classList.remove('yd-button-loading');
                     submitButton.textContent = 'Save Changes';
-                    showMessageDialog('Unable to save CTOPIA extension', error?.data?.message || error?.message || 'The request could not be submitted.');
+                    showMessageDialog('Unable to save Qtopia extension', error?.data?.message || error?.message || 'The request could not be submitted.');
                 }
                 return;
             }

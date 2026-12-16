@@ -198,10 +198,10 @@
     {
       "id": "TOOL-025",
       "file": "ctopia-call.js",
-      "name": "CTOPIA Call",
-      "description": "Call Odoo customer phone numbers through the active CTOPIA QCC session.",
+      "name": "Qtopia Call",
+      "description": "Call Odoo customer phone numbers through the agent's own Qtopia tab (matched by extension).",
       "enabled": true,
-      "sha256": "e9caad7260ef40b1da77a073d25689e6058bc22eeca3e1dd3d669bd058ed782b",
+      "sha256": "8d04e76b459a08ab1c869f3b8f96d55f0b4a9e910572fd8977206236ce63e3ad",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],

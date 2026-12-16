@@ -1,7 +1,7 @@
-// @name         CTOPIA Call
+// @name         Qtopia Call
 // @version      1
 // @author       Mohamed Saleh
-// @description  Send Odoo customer phone numbers to the active CTOPIA QCC session through the Development Worker.
+// @description  Call Odoo customer phone numbers through the agent's own Qtopia tab (matched by extension).
 // @match        https://odoo.yodawy.com/web*
 // @grant        none
 
@@ -11,11 +11,14 @@
     const registry = PAGE.YODAWY_TOOL_INSTANCES ||= Object.create(null);
     if (registry[TOOL_ID]) return;
     const API = PAGE.YODAWY_CLOUD_CONTEXT?.request;
-    if (typeof API !== 'function') throw new Error('CTOPIA Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
+    if (typeof API !== 'function') throw new Error('Qtopia Call requires the authenticated YODAWY Development Dashboard bookmarklet.');
     const DEVICE_KEY = 'yd-dev:ctopia-paired-device-v1';
     const CALL_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
     const END_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z" fill="currentColor"/></svg>';
-    const state = { observer: null, destroyed: false, busy: false, scheduled: false, connectTimer: 0, connectAttempts: 0, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkTimer: 0, linkError: '', extension: '', checking: false };
+    const REFRESH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const LONG_POLL_SECONDS = 8;
+    const RECHECK_MS = 10000;
+    const state = { observer: null, destroyed: false, busy: false, scheduled: false, buttons: new Map(), rows: new Map(), toast: null, toastTimer: 0, link: 'unknown', linkError: '', extension: '', checking: false, lastCheck: 0, connectAttempts: 0, activeCall: null, tooltip: null, tipTarget: null };
     const style = PAGE.document.createElement('style');
     style.id = 'yd-ctopia-call-style';
     style.textContent = `
@@ -32,23 +35,26 @@
 [data-yd-ctopia-call]:disabled,[data-yd-ctopia-cancel]:disabled{opacity:.45!important;filter:grayscale(.35)!important;cursor:not-allowed!important}
 [data-yd-ctopia-call][data-calling=true]{animation:yd-ctopia-ringing 2.2s ease-in-out infinite!important}
 @keyframes yd-ctopia-ringing{0%,100%{box-shadow:0 0 0 0 rgba(25,135,84,.38)}50%{box-shadow:0 0 0 5px rgba(25,135,84,0)}}
-[data-yd-ctopia-call]:focus-visible,[data-yd-ctopia-cancel]:focus-visible{outline:2px solid #875A7B!important;outline-offset:2px!important}
+[data-yd-ctopia-call]:focus-visible,[data-yd-ctopia-cancel]:focus-visible,[data-yd-ctopia-refresh]:focus-visible,[data-yd-ctopia-status]:focus-visible{outline:2px solid #875A7B!important;outline-offset:2px!important}
 [data-yd-ctopia-timer]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;width:76px!important;min-width:76px!important;max-width:76px!important;height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#000!important;font:600 11px/1 Consolas,monospace!important;font-variant-numeric:tabular-nums!important;letter-spacing:0!important;white-space:nowrap!important;flex:0 0 76px!important}
-[data-yd-ctopia-status]{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;height:24px!important;margin:0!important;padding:0 8px!important;border-radius:999px!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important}
-[data-yd-ctopia-status][data-state=disconnected]{background:#f8d7da!important;color:#842029!important}
-[data-yd-ctopia-status][data-state=connected]{background:#d1e7dd!important;color:#0f5132!important}
-[data-yd-ctopia-status][data-state=checking]{background:#e9ecef!important;color:#495057!important}
-[data-yd-ctopia-refresh]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;height:24px!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:6px!important;background:#875A7B!important;color:#fff!important;font:600 11px/1 Arial,sans-serif!important;white-space:nowrap!important;cursor:pointer!important}
-[data-yd-ctopia-refresh]:disabled{opacity:.5!important;cursor:wait!important}
-[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-status]{width:12px!important;min-width:12px!important;height:12px!important;padding:0!important;border-radius:50%!important;font-size:0!important;background:#dc3545!important}
-[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-status][data-state=connected]{background:#198754!important}
-[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-status][data-state=checking]{background:#6c757d!important}
-[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-refresh]{width:28px!important;min-width:28px!important;padding:0!important;justify-content:center!important;font-size:0!important}
-[data-yd-ctopia-controls][data-compact] [data-yd-ctopia-refresh]::before{content:'\\21bb';font-size:15px;line-height:1}
+[data-yd-ctopia-status]{box-sizing:border-box!important;display:inline-block!important;flex:0 0 10px!important;width:10px!important;height:10px!important;min-width:10px!important;margin:0 3px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#adb5bd!important;box-shadow:0 0 0 3px rgba(173,181,189,.25)!important;cursor:help!important;vertical-align:middle!important}
+[data-yd-ctopia-status][data-state=connected]{background:#198754!important;box-shadow:0 0 0 3px rgba(25,135,84,.22)!important}
+[data-yd-ctopia-status][data-state=disconnected]{background:#dc3545!important;box-shadow:0 0 0 3px rgba(220,53,69,.22)!important}
+[data-yd-ctopia-status][data-state=checking]{background:#f0ad4e!important;animation:yd-ctopia-checking 1s ease-in-out infinite!important}
+@keyframes yd-ctopia-checking{0%,100%{box-shadow:0 0 0 0 rgba(240,173,78,.55)}50%{box-shadow:0 0 0 4px rgba(240,173,78,0)}}
+[data-yd-ctopia-refresh]{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:28px!important;min-width:28px!important;height:24px!important;margin:0!important;padding:0!important;border:0!important;border-radius:6px!important;background:#017E84!important;color:#fff!important;cursor:pointer!important;flex:0 0 28px!important}
+[data-yd-ctopia-refresh]:hover{background:#01666b!important}
+[data-yd-ctopia-refresh] svg{display:block!important;width:16px!important;height:16px!important}
+[data-yd-ctopia-refresh]:disabled{opacity:.55!important;cursor:wait!important}
+[data-yd-ctopia-refresh]:disabled svg{animation:yd-ctopia-spin .9s linear infinite!important}
+@keyframes yd-ctopia-spin{to{transform:rotate(360deg)}}
 [data-yd-ctopia-controls] [hidden]{display:none!important}
 #yd-ctopia-call-toast{position:fixed;z-index:2147483647;top:14px;right:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 14px;border-radius:8px;background:#343a40;color:#fff;font:13px/1.5 Arial,sans-serif;box-shadow:0 4px 18px #0003}
 #yd-ctopia-call-toast[data-type=error]{background:#842029}
 #yd-ctopia-call-toast[data-type=success]{background:#276749}
+#yd-qtopia-tooltip{position:fixed;z-index:2147483647;max-width:280px;padding:6px 9px;border-radius:6px;background:#212529;color:#fff;font:12px/1.45 Arial,sans-serif;box-shadow:0 4px 14px #0003;pointer-events:none;white-space:normal;opacity:0;transition:opacity .12s ease}
+#yd-qtopia-tooltip[data-visible=true]{opacity:1}
+@media (prefers-reduced-motion: reduce){[data-yd-ctopia-status][data-state=checking],[data-yd-ctopia-call][data-calling=true],[data-yd-ctopia-refresh]:disabled svg{animation:none!important}}
 `;
     (PAGE.document.head || PAGE.document.documentElement).append(style);
     const normalizePhone = value => {
@@ -72,18 +78,66 @@
         state.toastTimer = PAGE.setTimeout(() => state.toast?.remove(), 6000);
     };
     const wait = ms => new Promise(resolve => PAGE.setTimeout(resolve, ms));
+    // One shared tooltip, fixed to the viewport so Odoo's scroll and overflow containers never clip it.
+    const hideTip = () => {
+        state.tipTarget = null;
+        if (state.tooltip) state.tooltip.dataset.visible = 'false';
+    };
+    const placeTip = target => {
+        const text = target?.getAttribute('data-yd-tip') || '';
+        if (!text || !target.isConnected) return hideTip();
+        if (!state.tooltip?.isConnected) {
+            state.tooltip = PAGE.document.createElement('div');
+            state.tooltip.id = 'yd-qtopia-tooltip';
+            state.tooltip.setAttribute('role', 'tooltip');
+            state.tooltip.setAttribute('data-yd-screenshot-exclude', 'true');
+            PAGE.document.body?.append(state.tooltip);
+        }
+        const tip = state.tooltip;
+        state.tipTarget = target;
+        tip.textContent = text;
+        tip.style.left = '0px';
+        tip.style.top = '0px';
+        const box = target.getBoundingClientRect();
+        const size = tip.getBoundingClientRect();
+        const left = Math.min(Math.max(8, box.left + box.width / 2 - size.width / 2), PAGE.innerWidth - size.width - 8);
+        const above = box.top - size.height - 8;
+        tip.style.left = Math.round(left) + 'px';
+        tip.style.top = Math.round(above >= 8 ? above : box.bottom + 8) + 'px';
+        tip.dataset.visible = 'true';
+    };
+    const setTip = (element, text) => {
+        element.setAttribute('data-yd-tip', text);
+        element.setAttribute('aria-label', text);
+        element.removeAttribute('title');
+        if (state.tipTarget === element) placeTip(element);
+    };
+    const attachTip = element => {
+        element.addEventListener('pointerenter', () => placeTip(element));
+        element.addEventListener('pointerleave', hideTip);
+        element.addEventListener('focus', () => placeTip(element));
+        element.addEventListener('blur', hideTip);
+    };
+    const connectHelp = () => 'Qtopia is not connected. Open Qtopia, sign in with ' + (state.extension ? 'extension ' + state.extension : 'your extension') + ', run its bookmarklet, then press reconnect.';
+    // The Worker pairs this account only with a Qtopia tab signed in with the account's own extension.
     const pairDevice = async () => {
         let result;
         try {
             result = await API('/api/ctopia/device/auto-pair', { method: 'POST', body: {} });
         } catch (error) {
-            // The server pairs only with a QCC tab signed in with this account's registered extension.
             state.linkError = String(error?.data?.message || '');
             if (error?.data?.extension) state.extension = String(error.data.extension);
             throw error;
         }
+        if (result?.extension) state.extension = String(result.extension);
+        if (result?.success !== true || !result.deviceId) {
+            state.linkError = String(result?.message || '');
+            const error = new Error(result?.error || 'CTOPIA_NO_ACTIVE_DEVICE');
+            error.code = result?.error || 'CTOPIA_NO_ACTIVE_DEVICE';
+            error.data = result || {};
+            throw error;
+        }
         state.linkError = '';
-        state.extension = String(result.extension || '');
         PAGE.localStorage.setItem(DEVICE_KEY, result.deviceId);
         return result.deviceId;
     };
@@ -94,76 +148,61 @@
             throw error;
         });
     };
-    // Link status shown on every call row: 'checking' | 'connected' (5 s) | 'disconnected' | 'idle' | 'unknown'.
-    // Disconnected hides the call button and shows a Refresh button instead.
+    // Status dot on every call row: green connected, red disconnected, amber connecting. Disconnected hides
+    // the call button and shows the reconnect button instead.
     const renderRows = () => {
         if (state.destroyed) return;
         const mode = state.link;
         const down = mode === 'disconnected' || mode === 'checking';
-        const label = { checking: 'Connecting...', connected: 'Connected', disconnected: 'Disconnected' };
+        const tips = {
+            checking: 'Connecting to Qtopia...',
+            connected: 'Qtopia connected' + (state.extension ? ' · Extension ' + state.extension : ''),
+            disconnected: state.linkError || connectHelp()
+        };
         for (const refs of state.rows.values()) {
             const busy = Boolean(state.activeCall && state.activeCall.cancelButton === refs.cancelButton);
-            refs.status.hidden = !label[mode];
+            refs.status.hidden = !tips[mode];
             refs.status.dataset.state = mode;
-            refs.status.textContent = label[mode] || '';
-            refs.status.title = mode === 'disconnected' && state.linkError ? state.linkError : (label[mode] || '') + (state.extension && label[mode] ? ' · Extension ' + state.extension : '');
-            refs.refresh.hidden = mode !== 'disconnected';
+            setTip(refs.status, tips[mode] || 'Qtopia');
+            refs.refresh.hidden = mode !== 'disconnected' && !(mode === 'checking' && state.checking);
             refs.refresh.disabled = state.checking;
+            setTip(refs.refresh, state.checking ? 'Connecting to Qtopia...' : 'Reconnect to Qtopia');
             refs.callButton.hidden = down && !busy;
             refs.cancelButton.hidden = down && !busy;
         }
-        PAGE.requestAnimationFrame(fitRows);
-    };
-    // The row is max-content wide; when it would cross the form sheet edge (the page then scrolls
-    // sideways) the status becomes a dot and Refresh an icon.
-    const fitRows = () => {
-        if (state.destroyed) return;
-        for (const refs of state.rows.values()) {
-            refs.controls.removeAttribute('data-compact');
-            const box = refs.row.closest('.o_form_sheet') || PAGE.document.documentElement;
-            const limit = box.getBoundingClientRect().right - 12;
-            const right = refs.row.getBoundingClientRect().right;
-            if (right > limit && right > 0) refs.controls.setAttribute('data-compact', '');
-        }
     };
     const setLink = status => {
-        PAGE.clearTimeout(state.linkTimer);
         state.link = status;
-        if (status === 'connected') {
-            state.linkTimer = PAGE.setTimeout(() => {
-                state.link = 'idle';
-                renderRows();
-            }, 5000);
-        }
         renderRows();
     };
-    const refreshLink = async () => {
+    // silent: keep the current dot while checking (used when the agent comes back to the Odoo tab).
+    const checkLink = async ({ silent = false, toast = false } = {}) => {
         if (state.checking || state.destroyed) return;
         state.checking = true;
-        setLink('checking');
+        state.lastCheck = Date.now();
+        if (!silent) setLink('checking');
         try {
             await pairDevice();
             setLink('connected');
         } catch {
             setLink('disconnected');
-            showToast(state.linkError || 'CTOPIA QCC is still not connected. Activate the QCC bookmarklet, then press Refresh.', 'error');
+            if (toast) showToast(state.linkError || connectHelp(), 'error');
         } finally {
             state.checking = false;
             renderRows();
         }
     };
-    // One attempt on load. When no QCC tab is open the server answers 404 and we stop: the Refresh
-    // button (or a call) pairs on demand, so there is no retry loop on every Odoo page.
+    const refreshLink = () => checkLink({ toast: true });
+    // One attempt on load; after that the link is checked only when the agent returns to this tab or
+    // presses reconnect. There is no background retry loop.
     const autoConnect = async () => {
         if (state.destroyed || state.connectAttempts >= 1) return;
         state.connectAttempts++;
-        setLink('checking');
-        try {
-            await pairDevice();
-            setLink('connected');
-        } catch {
-            setLink('disconnected');
-        }
+        await checkLink();
+    };
+    const onReturn = () => {
+        if (state.destroyed || state.busy || PAGE.document.visibilityState !== 'visible' || Date.now() - state.lastCheck < RECHECK_MS) return;
+        void checkLink({ silent: true });
     };
     const sendRequest = async (deviceId, phone) => API('/api/ctopia/requests', { method: 'POST', body: { deviceId, phone } });
     const formatDuration = start => {
@@ -184,46 +223,66 @@
             active.cancelSent = false;
             if (active.cancelButton?.isConnected) {
                 active.cancelButton.disabled = false;
-                active.cancelButton.title = active.connectedAt ? 'End active call' : 'Cancel outgoing call';
+                setTip(active.cancelButton, active.connectedAt ? 'End the active call' : 'Cancel outgoing call');
             }
-            if (!state.destroyed) showToast(error?.message || 'Could not cancel the CTOPIA call.', 'error');
+            if (!state.destroyed) showToast(error?.data?.message || 'Could not cancel the Qtopia call. Try again.', 'error');
         }
     };
+    const startTicker = active => {
+        if (active.ticker) return;
+        const tick = () => { if (active.timer.isConnected) active.timer.textContent = formatDuration(active.connectedAt); };
+        tick();
+        active.ticker = PAGE.setInterval(tick, 1000);
+    };
+    // Long polling: the Worker answers when the call state changes (or after LONG_POLL_SECONDS), so a
+    // call costs a handful of requests instead of two per second. Only ringing has a time limit; an
+    // answered call may last as long as it needs.
     const waitForCallState = async active => {
-        const deadline = Date.now() + 190000;
-        while (!state.destroyed && state.activeCall === active && Date.now() < deadline) {
+        const ringDeadline = Date.now() + 190000;
+        let since = '';
+        let failures = 0;
+        while (!state.destroyed && state.activeCall === active) {
+            if (!active.connectedAt && Date.now() > ringDeadline) throw new Error('Qtopia did not start the call in time. Try again.');
             if (active.cancelled && !active.cancelSent && active.requestId) await cancelRequest(active);
-            if (active.requestId) {
-                const result = await API('/api/ctopia/requests/' + encodeURIComponent(active.requestId));
-                const phase = String(result.result?.callState || '');
-                if (result.status === 'ERROR' && phase === 'CANCELLED') {
-                    active.cancelled = true;
-                    return 'CANCELLED';
-                }
-                if (result.status === 'ERROR') throw new Error(result.result?.message || 'CTOPIA call failed.');
-                if (result.status === 'EXPIRED') throw new Error(result.result?.message || 'CTOPIA call request expired.');
-                if (result.status === 'SENT' && phase === 'CONNECTED') {
-                    if (!active.connectedAt) active.connectedAt = Number(result.result?.connectedAt || Date.now());
-                    active.timer.hidden = false;
-                    active.timer.textContent = formatDuration(active.connectedAt);
-                    active.button.dataset.calling = 'false';
-                    active.button.title = 'Call connected';
-                    active.button.disabled = true;
-                    active.cancelButton.disabled = false;
-                    active.cancelButton.title = 'End the active call';
-                } else if (result.status === 'SENT' && phase === 'ENDING') {
-                    active.cancelButton.title = 'Ending call...';
-                    active.cancelButton.disabled = true;
-                } else if (result.status === 'SENT' && phase === 'ENDED') {
-                    return 'ENDED';
-                }
-            }
             if (active.cancelled && !active.requestId) return 'CANCELLED';
-            await wait(active.connectedAt ? 500 : 650);
+            let result;
+            try {
+                result = await API('/api/ctopia/requests/' + encodeURIComponent(active.requestId) + (since ? '?wait=' + LONG_POLL_SECONDS + '&since=' + encodeURIComponent(since) : ''));
+                failures = 0;
+            } catch (error) {
+                if (error?.status === 404 || ++failures >= 6) throw error;
+                await wait(Math.min(5000, 500 * 2 ** failures));
+                continue;
+            }
+            since = String(result.key || '');
+            const phase = String(result.result?.callState || '');
+            if (result.status === 'ERROR' && phase === 'CANCELLED') {
+                active.cancelled = true;
+                return 'CANCELLED';
+            }
+            if (result.status === 'ERROR') throw new Error(result.result?.message || 'The Qtopia call failed.');
+            if (result.status === 'EXPIRED') throw new Error(result.result?.message || 'The Qtopia call request expired.');
+            if (result.status === 'SENT' && phase === 'CONNECTED') {
+                if (!active.connectedAt) active.connectedAt = Number(result.result?.connectedAt || Date.now());
+                active.timer.hidden = false;
+                active.timer.textContent = formatDuration(active.connectedAt);
+                startTicker(active);
+                active.button.dataset.calling = 'false';
+                setTip(active.button, 'Call connected');
+                active.button.disabled = true;
+                active.cancelButton.disabled = false;
+                setTip(active.cancelButton, 'End the active call');
+            } else if (result.status === 'SENT' && phase === 'ENDING') {
+                setTip(active.cancelButton, 'Ending call...');
+                active.cancelButton.disabled = true;
+            } else if (result.status === 'SENT' && phase === 'ENDED') {
+                return 'ENDED';
+            }
+            if (!since) await wait(800);
         }
         if (state.destroyed) return 'STOPPED';
         if (active.cancelled) return 'CANCELLED';
-        throw new Error('CTOPIA did not complete the call within the allowed time.');
+        return 'STOPPED';
     };
     const call = async (node, controls) => {
         if (state.busy || state.destroyed) return;
@@ -233,18 +292,19 @@
             showToast('Invalid phone number.', 'error');
             return;
         }
-        const active = { phone, requestId: '', button: callButton, cancelButton, timer, connectedAt: 0, cancelled: false, cancelSent: false, ended: false };
+        const active = { phone, requestId: '', button: callButton, cancelButton, timer, connectedAt: 0, cancelled: false, cancelSent: false, ended: false, ticker: 0 };
         state.activeCall = active;
         state.busy = true;
         callButton.disabled = true;
         callButton.dataset.calling = 'true';
-        callButton.title = 'Calling or ringing...';
+        setTip(callButton, 'Calling or ringing...');
         cancelButton.disabled = false;
-        cancelButton.title = 'Cancel outgoing call';
+        setTip(cancelButton, 'Cancel outgoing call');
         timer.hidden = true;
         timer.textContent = '';
+        renderRows();
         try {
-            const deviceId = await getDeviceId();
+            let deviceId = await getDeviceId();
             if (active.cancelled) {
                 showToast('Call cancelled: ' + phone, 'info');
                 return;
@@ -253,35 +313,40 @@
             try {
                 created = await sendRequest(deviceId, phone);
             } catch (error) {
-                if (error?.code === 'CTOPIA_DEVICE_NOT_PAIRED' || error?.code === 'CTOPIA_DEVICE_OFFLINE') {
-                    PAGE.localStorage.removeItem(DEVICE_KEY);
+                if (error?.code !== 'CTOPIA_DEVICE_NOT_PAIRED' && error?.code !== 'CTOPIA_DEVICE_OFFLINE') throw error;
+                // The stored link is stale (Qtopia was reloaded): pair again once and retry.
+                PAGE.localStorage.removeItem(DEVICE_KEY);
+                try {
+                    deviceId = await pairDevice();
+                } catch {
                     setLink('disconnected');
-                    throw new Error('CTOPIA QCC is offline or no longer paired. Activate the QCC bookmarklet again, then press CALL to pair the device.');
+                    throw new Error(state.linkError || connectHelp());
                 }
-                throw error;
+                setLink('connected');
+                if (active.cancelled) return;
+                created = await sendRequest(deviceId, phone);
             }
+            if (state.link !== 'connected') setLink('connected');
             active.requestId = created.requestId;
             if (active.cancelled) await cancelRequest(active);
             const result = await waitForCallState(active);
             if (result === 'ENDED') showToast('Call ended: ' + phone, 'success');
             else if (result === 'CANCELLED') showToast(active.connectedAt ? 'Call ended: ' + phone : 'Call cancelled: ' + phone, 'info');
         } catch (error) {
-            if (!state.destroyed) showToast(error?.data?.message || error?.message || 'Could not send the call request to CTOPIA.', 'error');
+            if (!state.destroyed) showToast(error?.data?.message || error?.message || 'Could not send the call to Qtopia.', 'error');
         } finally {
             active.ended = true;
+            PAGE.clearInterval(active.ticker);
             if (state.activeCall === active) state.activeCall = null;
             state.busy = false;
             callButton.dataset.calling = 'false';
             callButton.disabled = false;
-            callButton.title = 'Call via CTOPIA QCC';
+            setTip(callButton, 'Call via Qtopia');
             cancelButton.disabled = true;
-            cancelButton.title = 'End call';
+            setTip(cancelButton, 'End call');
             timer.hidden = true;
             timer.textContent = '';
-            if (!state.destroyed && callButton.isConnected) {
-                callButton.disabled = false;
-                callButton.title = 'Call via CTOPIA QCC';
-            }
+            renderRows();
         }
     };
     const bind = node => {
@@ -295,32 +360,31 @@
         controls.setAttribute('data-yd-screenshot-exclude', 'true');
         const status = PAGE.document.createElement('span');
         status.setAttribute('data-yd-ctopia-status', '');
-        status.setAttribute('aria-live', 'polite');
+        status.setAttribute('role', 'img');
+        status.tabIndex = 0;
         status.hidden = true;
         const refresh = PAGE.document.createElement('button');
         refresh.type = 'button';
-        refresh.textContent = 'Refresh';
-        refresh.title = 'Check the CTOPIA QCC connection';
-        refresh.setAttribute('aria-label', 'Refresh CTOPIA connection');
+        refresh.innerHTML = REFRESH_ICON;
         refresh.setAttribute('data-yd-ctopia-refresh', '');
         refresh.hidden = true;
         const callButton = PAGE.document.createElement('button');
         callButton.type = 'button';
         callButton.innerHTML = CALL_ICON;
-        callButton.title = 'Call via CTOPIA QCC';
-        callButton.setAttribute('aria-label', 'Call via CTOPIA QCC');
         callButton.setAttribute('data-yd-ctopia-call', '');
         const cancelButton = PAGE.document.createElement('button');
         cancelButton.type = 'button';
         cancelButton.innerHTML = END_ICON;
-        cancelButton.title = 'Cancel outgoing call';
-        cancelButton.setAttribute('aria-label', 'Cancel outgoing call');
         cancelButton.setAttribute('data-yd-ctopia-cancel', '');
         cancelButton.disabled = true;
         const timer = PAGE.document.createElement('span');
         timer.setAttribute('data-yd-ctopia-timer', '');
         timer.setAttribute('aria-live', 'off');
         timer.hidden = true;
+        setTip(refresh, 'Reconnect to Qtopia');
+        setTip(callButton, 'Call via Qtopia');
+        setTip(cancelButton, 'End call');
+        for (const element of [status, refresh, callButton, cancelButton]) attachTip(element);
         controls.append(refresh, callButton, cancelButton, timer, status);
         const parent = node.parentNode;
         parent.insertBefore(row, node);
@@ -328,6 +392,7 @@
         callButton.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();
+            hideTip();
             void call(node, { container: controls, callButton, cancelButton, timer });
         });
         cancelButton.addEventListener('click', event => {
@@ -336,7 +401,7 @@
             const active = state.activeCall;
             if (!active || active.cancelButton !== cancelButton || active.cancelled) return;
             cancelButton.disabled = true;
-            cancelButton.title = active.connectedAt ? 'Ending call...' : 'Cancelling call...';
+            setTip(cancelButton, active.connectedAt ? 'Ending call...' : 'Cancelling call...');
             void cancelRequest(active);
         });
         refresh.addEventListener('click', event => {
@@ -346,7 +411,6 @@
         });
         state.buttons.set(node, row);
         state.rows.set(node, { row, controls, status, refresh, callButton, cancelButton });
-        PAGE.setTimeout(fitRows, 600);
         renderRows();
     };
     const scan = () => {
@@ -354,16 +418,18 @@
         for (const node of PAGE.document.querySelectorAll('span[name="mobile"],span[name="ticket_mobile2"],span[name="ticket_phone"],a[href^="tel:"]')) bind(node);
         for (const [node, row] of state.buttons) {
             if (!node.isConnected || !row.isConnected) {
+                if (state.tipTarget && row.contains(state.tipTarget)) hideTip();
                 row.remove();
                 state.buttons.delete(node);
                 state.rows.delete(node);
             }
         }
     };
+    // Odoo mutates the DOM constantly: scan at most once per frame.
     const schedule = () => {
         if (state.scheduled || state.destroyed) return;
         state.scheduled = true;
-        Promise.resolve().then(() => {
+        PAGE.requestAnimationFrame(() => {
             state.scheduled = false;
             scan();
         });
@@ -376,24 +442,29 @@
             state.destroyed = true;
             state.observer?.disconnect();
             PAGE.clearTimeout(state.toastTimer);
-            PAGE.clearTimeout(state.connectTimer);
-            PAGE.clearTimeout(state.linkTimer);
-            PAGE.removeEventListener('resize', state.onResize);
+            PAGE.removeEventListener('focus', onReturn);
+            PAGE.document.removeEventListener('visibilitychange', onReturn);
+            PAGE.removeEventListener('scroll', hideTip, true);
             state.rows.clear();
-            if (state.activeCall && !state.activeCall.ended) void cancelRequest(state.activeCall);
+            if (state.activeCall && !state.activeCall.ended) {
+                PAGE.clearInterval(state.activeCall.ticker);
+                void cancelRequest(state.activeCall);
+            }
             for (const [node, row] of state.buttons) {
                 row.parentNode?.insertBefore(node, row);
                 row.remove();
             }
             state.buttons.clear();
             state.toast?.remove();
+            state.tooltip?.remove();
             style.remove();
             if (registry[TOOL_ID] === instance) delete registry[TOOL_ID];
             return true;
         }
     };
-    state.onResize = () => PAGE.requestAnimationFrame(fitRows);
-    PAGE.addEventListener('resize', state.onResize);
+    PAGE.addEventListener('focus', onReturn);
+    PAGE.document.addEventListener('visibilitychange', onReturn);
+    PAGE.addEventListener('scroll', hideTip, true);
     registry[TOOL_ID] = instance;
     scan();
     void autoConnect();

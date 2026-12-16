@@ -308,7 +308,7 @@ const API = 'https://yodawy-dashboard.m-saleh-yodawy.workers.dev';
                 method: options.method || 'GET',
                 headers: { 'content-type': 'application/json', ...(options.token ? { authorization: 'Bearer ' + options.token } : {}) },
                 body: options.body === undefined ? undefined : JSON.stringify(options.body),
-                cache: 'no-store',
+                // No cache: 'no-store': it disables the browser's CORS preflight cache (an extra OPTIONS per call); API responses already send Cache-Control: no-store.
                 credentials: 'omit'
             });
         } catch (cause) {
