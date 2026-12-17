@@ -1249,7 +1249,7 @@
             const styleEl = document.getElementById('yd-fa-icons-style');
             const fontBase = styleEl?.dataset?.workerHref || styleEl?.href;
             if (!fontBase) return;
-            const fontUrl = new URL('./webfonts/material-symbols/yd-material-symbols.woff2', fontBase).toString();
+            const fontUrl = new URL('./webfonts/material-symbols/yd-material-symbols.woff2?v=2', fontBase).toString();
             const fetchAsset = page.YODAWY_CLOUD_CONTEXT?.fetch || page.fetch?.bind(page);
             if (typeof page.FontFace !== 'function' || typeof fetchAsset !== 'function') return;
             fetchAsset(fontUrl, { mode: 'cors', credentials: 'omit' })

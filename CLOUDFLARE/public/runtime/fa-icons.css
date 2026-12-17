@@ -3,7 +3,7 @@
  * to a Material Symbol ligature below. Only the icons the project uses are in the subset.
  * The typography rules use an :is() list with a never-matching id chain: :is() takes the specificity of its
  * most specific argument, so they win over panel-scoped "#panel * { font-family: ... !important }" rules. */
-@font-face{font-family:"YD Material Symbols";src:url("./webfonts/material-symbols/yd-material-symbols.woff2") format("woff2");font-style:normal;font-weight:400;font-display:block}
+@font-face{font-family:"YD Material Symbols";src:url("./webfonts/material-symbols/yd-material-symbols.woff2?v=2") format("woff2");font-style:normal;font-weight:400;font-display:block}
 :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far){display:inline-block;width:1em;height:1em;overflow:hidden;line-height:1;text-align:center;vertical-align:-.125em}
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift),html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift)::before{font-family:"YD Material Symbols"!important;font-weight:400!important;font-style:normal!important;font-variant:normal!important;letter-spacing:normal!important;text-transform:none!important;white-space:nowrap!important;word-wrap:normal!important;direction:ltr!important;font-feature-settings:"liga"!important;-webkit-font-feature-settings:"liga"!important;-webkit-font-smoothing:antialiased}
 :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far)::before{display:inline-block}
@@ -41,6 +41,7 @@ html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-i
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-file-medical::before{content:"medical_information"!important}
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-file-pdf::before{content:"picture_as_pdf"!important}
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-floppy-disk::before{content:"save"!important}
+html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-font::before{content:"format_color_text"!important}
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-gear::before{content:"settings"!important}
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-globe::before{content:"language"!important}
 html body :is(.yd-fa-icon,i.fa-solid,i.fas,i.fa-regular,i.far,#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift#yd-icon-lift).fa-heart-pulse::before{content:"monitor_heart"!important}
