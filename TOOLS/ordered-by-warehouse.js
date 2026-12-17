@@ -20,10 +20,31 @@
     if (registry[TOOL_ID]) delete registry[TOOL_ID];
 
     const QUOTATION_TEAM_ID = 69;
-    // Tickets wait in "New" (457); Ordered By WH is 458. Odoo's own stage change sets previous_state_id to
-    // the ticket's stage before the move, so the tool writes the stage it read from the ticket.
-    const SOURCE_STAGE_ID = 457;
+    // Ordered By WH is 458. Odoo's own stage change sets previous_state_id to the ticket's stage before
+    // the move, so the tool writes the stage it read from the ticket.
     const ORDERED_STAGE_ID = 458;
+    // The stages the user can run the tool on (Quotation Station ids, read from Odoo's stage list).
+    const PICKABLE_STAGES = Object.freeze([
+        [457, 'New'],
+        [549, 'On Hold'],
+        [458, 'Ordered By WH'],
+        [465, 'Parking Optional'],
+        [681, 'Edit Failures'],
+        [462, '1st Attempt'],
+        [463, '2nd Attempt'],
+        [464, '3rd Attempt'],
+        [467, "Can't reach Customer"],
+        [678, 'Searching for Items in Pharmacy'],
+        [679, 'Pending Pharmacy Reply'],
+        [469, 'Drugs available at Pharmacy'],
+        [680, 'Drugs NOT Available at Pharmacy'],
+        [539, 'Splitting'],
+        [509, 'Pending AM Action'],
+        [685, 'Confirmed Alternatives']
+    ]);
+    const PICKABLE_STAGE_IDS = new Set(PICKABLE_STAGES.map(([id]) => id));
+    const STAGE_STORAGE_KEY = 'yd-ordered-by-wh-stages';
+    let activeStageIds = new Set();
     const MAX_CONCURRENT = 10;
     // Failed to get alternatives, an error or any answer other than the limited items: 3 attempts in all.
     // A ticket waiting for its next attempt goes to the back of the queue, so it never holds up the others.
@@ -130,43 +151,44 @@
     }
 
     // ---- Ticket list -------------------------------------------------------------------------
-    // The tickets come from Odoo, never from the rows on screen: the list's own search (its filters,
-    // all pages and all groups, read from Odoo's list model) narrowed to Quotation Station tickets in
-    // New. When the list model is not reachable, every New ticket of Quotation Station.
+    // The tickets come from Odoo, never from the list on screen (which shows 80 per group): "My Tickets"
+    // alone, as Odoo builds it with every other filter removed (Quotation Station, assigned to the
+    // signed-in user), in the stages picked at Start. Every matching ticket, with no page limit.
     function m2oId(value) {
         return Number(Array.isArray(value) ? value[0] : value) || 0;
     }
 
-    function getListSearch() {
-        const values = value => Array.isArray(value) ? value : value instanceof Map || value instanceof Set ? [...value.values()] : value && typeof value === 'object' ? Object.values(value) : [];
-        const services = window.odoo?.__DEBUG__?.services || {};
-        const queue = [services['web.web_client'], ...values(services), window.odoo?.__DEBUG__?.root].filter(Boolean);
-        const visited = new WeakSet();
-        let budget = 4000;
-        while (queue.length && budget-- > 0) {
-            const candidate = queue.shift();
-            if (!candidate || typeof candidate !== 'object' || visited.has(candidate)) continue;
-            visited.add(candidate);
-            try {
-                if (candidate.modelName === 'helpdesk.ticket' && candidate.handle && typeof candidate.model?.get === 'function' && !candidate.isDestroyed?.()) {
-                    const state = candidate.model.get(candidate.handle, { raw: true });
-                    if (state && Array.isArray(state.domain) && (candidate.viewType === 'list' || state.groupedBy?.length || Array.isArray(state.res_ids))) {
-                        const order = (state.orderedBy || []).filter(item => item?.name).map(item => `${item.name} ${item.asc === false ? 'desc' : 'asc'}`).join(', ');
-                        return { domain: state.domain, order };
-                    }
-                }
-                queue.push(...values(candidate.__parentedChildren), candidate.action_manager, candidate.actionManager, candidate.currentController, candidate.controller, candidate.widget, typeof candidate.getCurrentController === 'function' ? candidate.getCurrentController() : null);
-            } catch {}
-        }
-        return null;
+    function currentUserId() {
+        return Number(window.odoo?.session_info?.uid || 0);
     }
 
-    async function loadTickets() {
-        const station = [['team_id', '=', QUOTATION_TEAM_ID], ['stage_id', '=', SOURCE_STAGE_ID]];
-        const view = getListSearch();
-        // Two complete domains side by side are joined with AND.
-        const domain = view?.domain?.length ? [...view.domain, ...station] : station;
-        const rows = await rpc('/web/dataset/call_kw/helpdesk.ticket/search_read', 'helpdesk.ticket', 'search_read', [domain], { fields: ['id', 'stage_id'], order: view?.order || 'id asc', context: getContext() });
+    function myTicketsDomain() {
+        return [['team_id', '=', QUOTATION_TEAM_ID], ['user_id', '=', currentUserId()]];
+    }
+
+    async function loadStageCounts() {
+        if (!currentUserId()) throw new Error('Odoo user not found');
+        const groups = await rpc('/web/dataset/call_kw/helpdesk.ticket/read_group', 'helpdesk.ticket', 'read_group', [], {
+            domain: [...myTicketsDomain(), ['stage_id', 'in', [...PICKABLE_STAGE_IDS]]],
+            fields: ['stage_id'],
+            groupby: ['stage_id'],
+            lazy: true,
+            context: getContext()
+        });
+        const counts = new Map();
+        const names = new Map();
+        for (const group of Array.isArray(groups) ? groups : []) {
+            const id = m2oId(group.stage_id);
+            counts.set(id, Number(group.stage_id_count ?? group.__count ?? 0) || 0);
+            if (Array.isArray(group.stage_id) && group.stage_id[1]) names.set(id, String(group.stage_id[1]));
+        }
+        return PICKABLE_STAGES.map(([id, name]) => ({ id, name: names.get(id) || name, count: counts.get(id) || 0 }));
+    }
+
+    async function loadTickets(stageIds) {
+        const stages = [...stageIds].filter(id => PICKABLE_STAGE_IDS.has(id));
+        if (!stages.length || !currentUserId()) return [];
+        const rows = await rpc('/web/dataset/call_kw/helpdesk.ticket/search_read', 'helpdesk.ticket', 'search_read', [[...myTicketsDomain(), ['stage_id', 'in', stages]]], { fields: ['id'], order: 'id asc', context: getContext() });
         const seen = new Set();
         const tickets = [];
         for (const row of Array.isArray(rows) ? rows : []) {
@@ -175,13 +197,14 @@
             seen.add(id);
             tickets.push(id);
         }
-        return { tickets, fromView: Boolean(view) };
+        return tickets;
     }
 
-    // The ticket as Odoo has it right before Fetch: still in Quotation Station and still New.
+    // The ticket as Odoo has it right before Fetch: still in Quotation Station, still the user's, and
+    // still in one of the picked stages.
     async function readTicketStage(ticketId) {
-        const row = (await rpc('/web/dataset/call_kw/helpdesk.ticket/read', 'helpdesk.ticket', 'read', [[ticketId], ['stage_id', 'team_id']], { context: getContext() }))?.[0];
-        return { stageId: m2oId(row?.stage_id), teamId: m2oId(row?.team_id) };
+        const row = (await rpc('/web/dataset/call_kw/helpdesk.ticket/read', 'helpdesk.ticket', 'read', [[ticketId], ['stage_id', 'team_id', 'user_id']], { context: getContext() }))?.[0];
+        return { stageId: m2oId(row?.stage_id), teamId: m2oId(row?.team_id), userId: m2oId(row?.user_id) };
     }
 
     // ---- Fetch and limited items ------------------------------------------------------------
@@ -495,7 +518,7 @@
     // Outcomes:
     //   'ordered' moved to Ordered By WH (Fetch messages kept, log note added)
     //   'clean'   no ordered item; the Fetch messages were removed
-    //   'skip'    No items need to check, or the ticket is no longer New in Quotation Station
+    //   'skip'    No items need to check, or the ticket left the picked stages, the station or the user
     //   'retry'   Failed to get alternatives, an error, or any answer other than the limited items
     // job.afterId is the ticket's newest message before its first Fetch, so messages left by an earlier
     // attempt are still the tool's to remove.
@@ -515,7 +538,7 @@
         if (!running || destroyed) return 'retry';
         const ticketId = job.id;
         const [ticket, newestId] = await Promise.all([readTicketStage(ticketId), getNewestMessageId(ticketId)]);
-        if (ticket.teamId !== QUOTATION_TEAM_ID || ticket.stageId !== SOURCE_STAGE_ID) return 'skip';
+        if (ticket.teamId !== QUOTATION_TEAM_ID || ticket.userId !== currentUserId() || !activeStageIds.has(ticket.stageId)) return 'skip';
         if (job.afterId === null) job.afterId = newestId;
         const afterId = job.afterId;
         let action;
@@ -543,7 +566,15 @@
         if (matches.length) {
             orderedFound++;
             updateStats();
-            // Move first, then the log note: an ordered ticket leaves New before anything else happens.
+            if (ticket.stageId === ORDERED_STAGE_ID) {
+                // Already in Ordered By WH: no second move (it would overwrite the previous stage) and
+                // no second log note. Its Fetch messages stay.
+                orderedProgress++;
+                addReportRows(ticketId, matches);
+                updateStats();
+                return 'ordered';
+            }
+            // Move first, then the log note: an ordered ticket leaves its stage before anything else.
             try {
                 await moveToOrderedByWH(ticketId, ticket.stageId);
             } catch (error) {
@@ -1257,6 +1288,28 @@
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-count{display:inline-flex!important;align-items:center!important;height:24px!important;padding:0 8px!important;border-radius:8px!important;background:#eee7ed!important;color:#68465f!important;font-size:13px!important;font-weight:500!important;font-variant-numeric:tabular-nums!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stats{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
             @media(max-width:600px){html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift){position:fixed!important;inset:0!important;z-index:2147483646!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:16px!important;box-sizing:border-box!important;background:rgba(29,27,30,.32)!important;font-family:inherit!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-card{display:flex!important;flex-direction:column!important;width:420px!important;max-width:100%!important;max-height:calc(100vh - 32px)!important;overflow:hidden!important;box-sizing:border-box!important;border-radius:16px!important;background:#fff!important;color:#1d1b1e!important;box-shadow:0 8px 24px rgba(0,0,0,.18)!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-head{padding:20px 24px 12px!important;margin:0!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stage-title{margin:0!important;color:#1d1b1e!important;font-size:20px!important;font-weight:500!important;line-height:28px!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-sub{margin:4px 0 0!important;color:#5c5560!important;font-size:13px!important;font-weight:400!important;line-height:20px!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-row{display:flex!important;align-items:center!important;gap:12px!important;min-height:40px!important;margin:0!important;padding:0 24px!important;box-sizing:border-box!important;cursor:pointer!important;color:#1d1b1e!important;font-size:14px!important;font-weight:400!important;line-height:20px!important;white-space:nowrap!important;background:transparent!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-row:hover{background:#f8f5f7!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-all{min-height:44px!important;border-bottom:1px solid #e8e2e7!important;font-weight:500!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-list{flex:1 1 auto!important;min-height:0!important;overflow:auto!important;padding:4px 0!important;margin:0!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) input[type=checkbox]{appearance:auto!important;-webkit-appearance:checkbox!important;flex:0 0 18px!important;width:18px!important;height:18px!important;margin:0!important;padding:0!important;accent-color:#875a7b!important;cursor:pointer!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-name{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-count{flex:0 0 auto!important;min-width:32px!important;padding:2px 8px!important;box-sizing:border-box!important;border-radius:8px!important;background:#eee7ed!important;color:#68465f!important;font-size:12px!important;font-weight:500!important;line-height:16px!important;text-align:center!important;font-variant-numeric:tabular-nums!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-all .ordered-stage-count{background:transparent!important;color:#5c5560!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-note{padding:12px 24px!important;color:#5c5560!important;font-size:13px!important;line-height:20px!important;white-space:normal!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-actions{display:flex!important;justify-content:flex-end!important;gap:8px!important;margin:0!important;padding:12px 24px 20px!important;border-top:1px solid #e8e2e7!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-btn{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:40px!important;min-width:88px!important;margin:0!important;padding:0 20px!important;box-sizing:border-box!important;border:1px solid #cfc6cd!important;border-radius:20px!important;background:#fff!important;color:#875a7b!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer!important;box-shadow:none!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-btn:hover:not(:disabled){background:#f8f5f7!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-primary{border-color:#875a7b!important;background:#875a7b!important;color:#fff!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-primary:hover:not(:disabled){border-color:#68465f!important;background:#68465f!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-btn:disabled{opacity:.38!important;cursor:default!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-btn:focus-visible{outline:2px solid #875a7b!important;outline-offset:2px!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) input[type=checkbox]:focus-visible{outline:2px solid #875a7b!important;outline-offset:2px!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;min-height:72px!important;padding:12px 16px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat-label{color:#5c5560!important;font-size:12px!important;font-weight:500!important;line-height:16px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat-value{margin:0!important;color:#1d1b1e!important;font-size:22px!important;font-weight:500!important;line-height:28px!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
@@ -1392,7 +1445,7 @@
             'ordered-start'
         )
             .onclick = () =>
-        startAutomation();
+        openStagePicker();
 
         document
             .getElementById(
@@ -1667,7 +1720,7 @@ async function runQueue() {
     let tickets = [];
 
     try {
-        ({ tickets } = await loadTickets());
+        tickets = await loadTickets(activeStageIds);
     } catch {
         updateStatus('ERROR');
         processing = false;
@@ -1761,13 +1814,114 @@ async function runQueue() {
     processing = false;
 }
 
-function startAutomation() {
+// ---- Stage picker ------------------------------------------------------------------------------
+// Start opens this dialog. It lists the stages the tool can run on with the number of the user's own
+// tickets in each (read from Odoo), remembers the last choice, and starts the run on the picked stages.
+function readSavedStages() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STAGE_STORAGE_KEY) || '[]');
+        const ids = Array.isArray(saved) ? saved.map(Number).filter(id => PICKABLE_STAGE_IDS.has(id)) : [];
+        return ids.length ? ids : [PICKABLE_STAGES[0][0]];
+    } catch {
+        return [PICKABLE_STAGES[0][0]];
+    }
+}
+
+function saveStages(ids) {
+    try { localStorage.setItem(STAGE_STORAGE_KEY, JSON.stringify(ids)); } catch {}
+}
+
+let stagePickerCleanup = null;
+
+function closeStagePicker() {
+    const cleanup = stagePickerCleanup;
+    stagePickerCleanup = null;
+    cleanup?.();
+    document.getElementById('ordered-stage-dialog')?.remove();
+}
+
+async function openStagePicker() {
+    if (processing || destroyed) return;
+    if (!ORDERED_CODES.size) {
+        updateStatus('UPLOAD EXCEL');
+        return;
+    }
+    closeStagePicker();
+    const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const dialog = document.createElement('div');
+    dialog.id = 'ordered-stage-dialog';
+    dialog.setAttribute('data-yd-screenshot-exclude', 'true');
+    dialog.innerHTML = `
+        <div class="ordered-stage-card" role="dialog" aria-modal="true" aria-labelledby="ordered-stage-title">
+            <div class="ordered-stage-head">
+                <div id="ordered-stage-title">Choose stages</div>
+                <div class="ordered-stage-sub">My Tickets in Quotation Station</div>
+            </div>
+            <label class="ordered-stage-row ordered-stage-all"><input type="checkbox" id="ordered-stage-all"><span class="ordered-stage-name">Select all</span><span class="ordered-stage-count" id="ordered-stage-all-count"></span></label>
+            <div class="ordered-stage-list" id="ordered-stage-list"><div class="ordered-stage-note">Loading stages…</div></div>
+            <div class="ordered-stage-actions">
+                <button type="button" class="ordered-stage-btn" id="ordered-stage-cancel">Cancel</button>
+                <button type="button" class="ordered-stage-btn ordered-stage-primary" id="ordered-stage-go" disabled>Start</button>
+            </div>
+        </div>`;
+    document.body.appendChild(dialog);
+    const list = dialog.querySelector('#ordered-stage-list');
+    const all = dialog.querySelector('#ordered-stage-all');
+    const go = dialog.querySelector('#ordered-stage-go');
+    let stages = [];
+    const picked = () => [...list.querySelectorAll('input[data-stage]:checked')].map(input => Number(input.dataset.stage));
+    const refresh = () => {
+        const ids = new Set(picked());
+        const tickets = stages.filter(stage => ids.has(stage.id)).reduce((sum, stage) => sum + stage.count, 0);
+        all.checked = Boolean(stages.length) && ids.size === stages.length;
+        all.indeterminate = ids.size > 0 && ids.size < stages.length;
+        go.disabled = !ids.size;
+        go.textContent = ids.size ? `Start · ${tickets} ticket${tickets === 1 ? '' : 's'}` : 'Start';
+    };
+    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); closeStagePicker(); } };
+    const close = () => closeStagePicker();
+    document.addEventListener('keydown', onKey, true);
+    stagePickerCleanup = () => document.removeEventListener('keydown', onKey, true);
+    dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
+    dialog.querySelector('#ordered-stage-cancel').addEventListener('click', close);
+    all.addEventListener('change', () => {
+        for (const input of list.querySelectorAll('input[data-stage]')) input.checked = all.checked;
+        refresh();
+    });
+    list.addEventListener('change', refresh);
+    go.addEventListener('click', () => {
+        const ids = picked();
+        if (!ids.length) return;
+        saveStages(ids);
+        close();
+        startAutomation(ids);
+    });
+    try {
+        stages = await loadStageCounts();
+    } catch {
+        if (!dialog.isConnected) return;
+        list.innerHTML = '<div class="ordered-stage-note">Could not load the stages from Odoo. Close and press Start again.</div>';
+        return;
+    }
+    if (!dialog.isConnected) return;
+    const saved = new Set(readSavedStages());
+    list.innerHTML = stages.map(stage => `<label class="ordered-stage-row"><input type="checkbox" data-stage="${stage.id}"${saved.has(stage.id) ? ' checked' : ''}><span class="ordered-stage-name">${escapeHtml(stage.name)}</span><span class="ordered-stage-count">${stage.count}</span></label>`).join('');
+    dialog.querySelector('#ordered-stage-all-count').textContent = String(stages.reduce((sum, stage) => sum + stage.count, 0));
+    refresh();
+    go.focus();
+}
+
+function startAutomation(stageIds) {
     if (
         processing ||
         destroyed
     ) {
         return;
     }
+
+    const stages = new Set([...(stageIds || [])].map(Number).filter(id => PICKABLE_STAGE_IDS.has(id)));
+    if (!stages.size) return;
+    activeStageIds = stages;
 
     if (!ORDERED_CODES.size) {
         updateStatus(
@@ -1845,6 +1999,7 @@ function destroy() {
     )
         ?.remove();
 
+    closeStagePicker();
     window.YODAWY_TOOLS_MANAGER?.systrayMenu?.unregister?.(TOOL_ID);
     if (window[INSTANCE_KEY] === api) delete window[INSTANCE_KEY];
     if (registry[TOOL_ID] === api) delete registry[TOOL_ID];
