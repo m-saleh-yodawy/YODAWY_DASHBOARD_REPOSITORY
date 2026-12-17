@@ -56,8 +56,15 @@
         upload: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M440-200h80v-167l64 64 56-57-160-160-160 160 57 56 63-63v167ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></svg>',
         start: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>',
         pause: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M520-200v-560h240v560H520Zm-320 0v-560h240v560H200Zm400-80h80v-400h-80v400Zm-320 0h80v-400h-80v400Zm0-400v400-400Zm320 0v400-400Z"/></svg>',
-        resume: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>'
+        resume: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>',
+        save: '<svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M840-680v480q0 33-23.5 56.5T760-120H200q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h480l160 160Zm-80 34L646-760H200v560h560v-446ZM480-240q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35ZM240-560h360v-160H240v160Zm-40-86v446-560 114Z"/></svg>',
+        check: '<svg viewBox="0 -960 960 960" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>'
     });
+    // Three stage presets per user, kept in the user's dashboard settings (Cloudflare D1) as
+    // preferences: each value is a JSON string {"name": "...", "stages": [ids]}.
+    const PRESET_COUNT = 3;
+    const PRESET_KEY_PREFIX = 'orderedByWh.preset';
+    const PRESET_NAME_MAX = 24;
 
     let ORDERED_CODES = new Set();
     let running = false;
@@ -1295,6 +1302,23 @@
             html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-sub{margin:4px 0 0!important;color:#5c5560!important;font-size:13px!important;font-weight:400!important;line-height:20px!important}
             html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-row{display:flex!important;align-items:center!important;gap:12px!important;min-height:40px!important;margin:0!important;padding:0 24px!important;box-sizing:border-box!important;cursor:pointer!important;color:#1d1b1e!important;font-size:14px!important;font-weight:400!important;line-height:20px!important;white-space:nowrap!important;background:transparent!important}
             html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-row:hover{background:#f8f5f7!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-presets{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:0!important;padding:4px 24px 12px!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset{display:flex!important;align-items:center!important;min-width:0!important;height:40px!important;margin:0!important;padding:0 4px 0 0!important;box-sizing:border-box!important;border:0!important;border-radius:20px!important;background:#875a7b!important;color:#fff!important;box-shadow:0 1px 2px rgba(0,0,0,.18)!important;overflow:hidden!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset.is-active{background:#68465f!important;box-shadow:0 0 0 2px #fff inset,0 1px 3px rgba(0,0,0,.24)!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-apply{display:inline-flex!important;align-items:center!important;gap:4px!important;flex:1 1 auto!important;min-width:0!important;height:40px!important;margin:0!important;padding:0 4px 0 16px!important;border:0!important;border-radius:20px 0 0 20px!important;background:transparent!important;color:#fff!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;text-transform:none!important;letter-spacing:0!important;text-align:left!important;cursor:pointer!important;box-shadow:none!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-apply svg{flex:0 0 18px!important;fill:#fff!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-label{flex:1 1 auto!important;min-width:0!important;overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important;color:#fff!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset.is-empty .ordered-preset-label{font-weight:400!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-save{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 32px!important;width:32px!important;height:32px!important;margin:0!important;padding:0!important;border:0!important;border-radius:16px!important;background:transparent!important;color:#fff!important;cursor:pointer!important;box-shadow:none!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-save svg{fill:#fff!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-apply:hover:not(:disabled),html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-save:hover:not(:disabled){background:rgba(255,255,255,.14)!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-apply:focus-visible,html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-save:focus-visible{outline:2px solid #fff!important;outline-offset:-4px!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset button:disabled{opacity:.6!important;cursor:default!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-input{flex:1 1 auto!important;min-width:0!important;height:32px!important;margin:0 4px 0 12px!important;padding:0 8px!important;box-sizing:border-box!important;border:0!important;border-bottom:2px solid #fff!important;border-radius:4px 4px 0 0!important;background:rgba(255,255,255,.14)!important;color:#fff!important;font:inherit!important;font-size:14px!important;font-weight:500!important;line-height:20px!important;outline:0!important;box-shadow:none!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-input::placeholder{color:rgba(255,255,255,.72)!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-note{margin:-4px 0 0!important;padding:0 24px 8px!important;color:#5c5560!important;font-size:12px!important;line-height:16px!important;white-space:normal!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-note:empty{display:none!important}
+            html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-preset-note.is-error{color:#b3261e!important}
             html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-all{min-height:44px!important;border-bottom:1px solid #e8e2e7!important;font-weight:500!important}
             html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stage-list{flex:1 1 auto!important;min-height:0!important;overflow:auto!important;padding:4px 0!important;margin:0!important}
             html body #ordered-stage-dialog:is(#ordered-stage-dialog,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) input[type=checkbox]{appearance:auto!important;-webkit-appearance:checkbox!important;flex:0 0 18px!important;width:18px!important;height:18px!important;margin:0!important;padding:0!important;accent-color:#875a7b!important;cursor:pointer!important}
@@ -1831,6 +1855,61 @@ function saveStages(ids) {
     try { localStorage.setItem(STAGE_STORAGE_KEY, JSON.stringify(ids)); } catch {}
 }
 
+// ---- Stage presets (per user, in the dashboard settings) ---------------------------------------
+function presetKey(index) {
+    return `${PRESET_KEY_PREFIX}${index + 1}`;
+}
+
+function settingsEngine() {
+    const engine = window.YODAWY_SETTINGS_ENGINE;
+    try {
+        return engine?.isLoaded?.() ? engine : null;
+    } catch {
+        return null;
+    }
+}
+
+function parsePreset(value) {
+    if (typeof value !== 'string' || !value) return null;
+    try {
+        const data = JSON.parse(value);
+        const stages = Array.isArray(data?.stages)
+            ? [...new Set(data.stages.map(Number).filter(id => PICKABLE_STAGE_IDS.has(id)))]
+            : [];
+        if (!stages.length) return null;
+        const name = String(data.name || '').trim().slice(0, PRESET_NAME_MAX);
+        return { name, stages };
+    } catch {
+        return null;
+    }
+}
+
+async function refreshPresets() {
+    try { await settingsEngine()?.load(); } catch {}
+    return readPresets();
+}
+
+function readPresets() {
+    const engine = settingsEngine();
+    let preferences = {};
+    try { preferences = engine?.getSettings()?.preferences || {}; } catch {}
+    return Array.from({ length: PRESET_COUNT }, (_, index) => parsePreset(preferences[presetKey(index)]));
+}
+
+async function writePreset(index, preset) {
+    const engine = settingsEngine();
+    if (!engine) throw new Error('Dashboard settings are not loaded');
+    // Read the newest settings first, so a change made in another tab is kept.
+    await engine.load();
+    const current = engine.getSettings();
+    const value = JSON.stringify({
+        name: String(preset.name || '').trim().slice(0, PRESET_NAME_MAX),
+        stages: [...new Set(preset.stages.map(Number).filter(id => PICKABLE_STAGE_IDS.has(id)))]
+    });
+    const saved = await engine.save({ ...current, preferences: { ...(current.preferences || {}), [presetKey(index)]: value } });
+    return parsePreset(saved?.preferences?.[presetKey(index)]);
+}
+
 let stagePickerCleanup = null;
 
 function closeStagePicker() {
@@ -1857,6 +1936,8 @@ async function openStagePicker() {
                 <div id="ordered-stage-title">Choose stages</div>
                 <div class="ordered-stage-sub">My Tickets in Quotation Station</div>
             </div>
+            <div class="ordered-presets" id="ordered-presets" role="group" aria-label="Presets"></div>
+            <div class="ordered-preset-note" id="ordered-preset-note" role="status" aria-live="polite"></div>
             <label class="ordered-stage-row ordered-stage-all"><input type="checkbox" id="ordered-stage-all"><span class="ordered-stage-name">Select all</span><span class="ordered-stage-count" id="ordered-stage-all-count"></span></label>
             <div class="ordered-stage-list" id="ordered-stage-list"><div class="ordered-stage-note">Loading stages…</div></div>
             <div class="ordered-stage-actions">
@@ -1870,6 +1951,118 @@ async function openStagePicker() {
     const go = dialog.querySelector('#ordered-stage-go');
     let stages = [];
     const picked = () => [...list.querySelectorAll('input[data-stage]:checked')].map(input => Number(input.dataset.stage));
+    const presetRow = dialog.querySelector('#ordered-presets');
+    const presetNote = dialog.querySelector('#ordered-preset-note');
+    let presets = readPresets();
+    let editingPreset = -1;
+    let savingPreset = false;
+    const stageName = id => stages.find(stage => stage.id === id)?.name || PICKABLE_STAGES.find(([stageId]) => stageId === id)?.[1] || String(id);
+    const defaultPresetName = (ids, index) => ids.length === 1 ? stageName(ids[0]) : `Preset ${index + 1}`;
+    const presetLabel = (preset, index) => preset ? (preset.name || defaultPresetName(preset.stages, index)) : `Preset ${index + 1}`;
+    const sameStages = (a, b) => a.length === b.length && a.every(id => b.includes(id));
+    const setPresetNote = (text, error = false) => {
+        presetNote.textContent = text || '';
+        presetNote.classList.toggle('is-error', Boolean(error));
+    };
+    const markActivePreset = () => {
+        const ids = picked();
+        for (const chip of presetRow.querySelectorAll('.ordered-preset[data-preset]')) {
+            const preset = presets[Number(chip.dataset.preset)];
+            const active = Boolean(preset && stages.length && ids.length && sameStages(preset.stages, ids));
+            chip.classList.toggle('is-active', active);
+            chip.querySelector('[data-preset-apply]')?.setAttribute('aria-pressed', String(active));
+        }
+    };
+    const renderPresets = () => {
+        const ready = stages.length > 0 && !savingPreset;
+        const canSave = ready && Boolean(settingsEngine());
+        presetRow.innerHTML = presets.map((preset, index) => {
+            if (index === editingPreset) {
+                return `<div class="ordered-preset is-editing" data-preset="${index}">`
+                    + `<input type="text" class="ordered-preset-input" data-preset-name="${index}" maxlength="${PRESET_NAME_MAX}" value="${escapeHtml(preset?.name || '')}" placeholder="${escapeHtml(defaultPresetName(picked(), index))}" aria-label="Preset ${index + 1} name"${savingPreset ? ' disabled' : ''}>`
+                    + `<button type="button" class="ordered-preset-save" data-preset-confirm="${index}" aria-label="Save preset ${index + 1}" title="Save"${savingPreset ? ' disabled' : ''}>${ICONS.check}</button></div>`;
+            }
+            const label = presetLabel(preset, index);
+            const title = preset ? preset.stages.map(stageName).join(', ') : 'Empty: pick stages, then save them here';
+            return `<div class="ordered-preset${preset ? '' : ' is-empty'}" data-preset="${index}">`
+                + `<button type="button" class="ordered-preset-apply" data-preset-apply="${index}" aria-pressed="false" title="${escapeHtml(title)}"${ready ? '' : ' disabled'}><span class="ordered-preset-label">${escapeHtml(label)}</span></button>`
+                + `<button type="button" class="ordered-preset-save" data-preset-save="${index}" aria-label="Save the selected stages as ${escapeHtml(label)}" title="${canSave ? 'Save the selected stages here' : 'Dashboard settings are not available'}"${canSave ? '' : ' disabled'}>${ICONS.save}</button></div>`;
+        }).join('');
+        markActivePreset();
+    };
+    const editPreset = index => {
+        if (!picked().length) {
+            setPresetNote('Pick at least one stage, then save it as a preset.', true);
+            return;
+        }
+        if (!settingsEngine()) {
+            setPresetNote('Dashboard settings are not available. Reload the page and try again.', true);
+            return;
+        }
+        editingPreset = index;
+        setPresetNote('Name the preset, then press Enter to save it.');
+        renderPresets();
+        const input = presetRow.querySelector('.ordered-preset-input');
+        input?.focus();
+        input?.select();
+    };
+    const cancelPresetEdit = () => {
+        editingPreset = -1;
+        setPresetNote('');
+        renderPresets();
+    };
+    const confirmPreset = async index => {
+        if (savingPreset || index !== editingPreset) return;
+        const ids = picked();
+        if (!ids.length) {
+            setPresetNote('Pick at least one stage, then save it as a preset.', true);
+            return;
+        }
+        const name = String(presetRow.querySelector('.ordered-preset-input')?.value || '').trim();
+        savingPreset = true;
+        setPresetNote('Saving…');
+        renderPresets();
+        try {
+            const saved = await writePreset(index, { name, stages: ids });
+            if (!dialog.isConnected) return;
+            if (!saved) throw new Error('Preset was not saved');
+            presets[index] = saved;
+            editingPreset = -1;
+            setPresetNote(`Saved ${presetLabel(saved, index)} to your dashboard settings.`);
+        } catch {
+            if (!dialog.isConnected) return;
+            setPresetNote('Could not save the preset. Check your connection and try again.', true);
+        } finally {
+            savingPreset = false;
+            if (dialog.isConnected) renderPresets();
+        }
+        presetRow.querySelector(`[data-preset-apply="${index}"]`)?.focus();
+    };
+    const applyPreset = index => {
+        const preset = presets[index];
+        if (!preset) {
+            editPreset(index);
+            return;
+        }
+        const ids = new Set(preset.stages);
+        for (const input of list.querySelectorAll('input[data-stage]')) input.checked = ids.has(Number(input.dataset.stage));
+        setPresetNote('');
+        refresh();
+    };
+    presetRow.addEventListener('click', event => {
+        const button = event.target.closest?.('button');
+        if (!button || button.disabled) return;
+        if (button.dataset.presetConfirm !== undefined) { confirmPreset(Number(button.dataset.presetConfirm)); return; }
+        if (editingPreset >= 0) cancelPresetEdit();
+        if (button.dataset.presetApply !== undefined) applyPreset(Number(button.dataset.presetApply));
+        else if (button.dataset.presetSave !== undefined) editPreset(Number(button.dataset.presetSave));
+    });
+    presetRow.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.target.matches?.('.ordered-preset-input')) {
+            event.preventDefault();
+            confirmPreset(Number(event.target.dataset.presetName));
+        }
+    });
     const refresh = () => {
         const ids = new Set(picked());
         const tickets = stages.filter(stage => ids.has(stage.id)).reduce((sum, stage) => sum + stage.count, 0);
@@ -1877,8 +2070,18 @@ async function openStagePicker() {
         all.indeterminate = ids.size > 0 && ids.size < stages.length;
         go.disabled = !ids.size;
         go.textContent = ids.size ? `Start · ${tickets} ticket${tickets === 1 ? '' : 's'}` : 'Start';
+        markActivePreset();
     };
-    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); closeStagePicker(); } };
+    const onKey = event => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        if (editingPreset >= 0) {
+            if (!savingPreset) cancelPresetEdit();
+            return;
+        }
+        closeStagePicker();
+    };
+    renderPresets();
     const close = () => closeStagePicker();
     document.addEventListener('keydown', onKey, true);
     stagePickerCleanup = () => document.removeEventListener('keydown', onKey, true);
@@ -1907,6 +2110,9 @@ async function openStagePicker() {
     const saved = new Set(readSavedStages());
     list.innerHTML = stages.map(stage => `<label class="ordered-stage-row"><input type="checkbox" data-stage="${stage.id}"${saved.has(stage.id) ? ' checked' : ''}><span class="ordered-stage-name">${escapeHtml(stage.name)}</span><span class="ordered-stage-count">${stage.count}</span></label>`).join('');
     dialog.querySelector('#ordered-stage-all-count').textContent = String(stages.reduce((sum, stage) => sum + stage.count, 0));
+    presets = await refreshPresets();
+    if (!dialog.isConnected) return;
+    renderPresets();
     refresh();
     go.focus();
 }
