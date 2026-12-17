@@ -6083,3 +6083,14 @@ html body :is(button, [role="button"], .btn):active:not(:focus-visible) {
     box-shadow: none !important;
 }
 
+/* Confirmation Type buttons: compact, about 70% of the shared 40px Material button.
+   Width cap of 64px so "WO - WO" still fits on one line at the 12px text floor. */
+html body #tm-confirmation-buttons .tm-confirm-btn,
+html body #yd-ticket-action-bar .tm-confirm-btn {
+    min-height: 28px !important;
+    height: 28px !important;
+    max-width: 64px !important;
+    padding: 0 4px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+}
