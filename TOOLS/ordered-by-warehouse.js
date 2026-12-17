@@ -45,16 +45,19 @@
     const PICKABLE_STAGE_IDS = new Set(PICKABLE_STAGES.map(([id]) => id));
     const STAGE_STORAGE_KEY = 'yd-ordered-by-wh-stages';
     let activeStageIds = new Set();
-    // Tickets worked on at the same time. Every one runs Fetch Suitable Alternatives on the Odoo server,
-    // which is heavy: more than a few at once from one user can leave Odoo answering none of them.
-    const MAX_CONCURRENT = 4;
-    // Fetch Suitable Alternatives runs one at a time, as when an agent clicks it: sent in parallel, some
-    // of them never get an answer from Odoo. The light steps (reads, clean-up, move) still run in parallel.
-    const MAX_PARALLEL_FETCHES = 1;
-    // An Odoo request that gets no answer in time is abandoned and the ticket gets its next attempt,
-    // so one stuck request can never freeze the run. A Fetch normally answers in about 5 s.
-    const RPC_TIMEOUT_MS = 60000;
-    const FETCH_TIMEOUT_MS = 45000;
+    // Tickets worked on at the same time, and how many of them may be inside Fetch Suitable Alternatives
+    // (the heavy server call) at once.
+    const MAX_CONCURRENT = 6;
+    const MAX_PARALLEL_FETCHES = 3;
+    // Odoo is served over HTTP/1.1, so Chrome opens at most 6 connections to it, shared by every Odoo tab
+    // and its live updates. The tool never holds more than 4 of them: a few stuck requests can then not
+    // starve everything else (Odoo's own requests included) into "pending".
+    const MAX_PARALLEL_REQUESTS = 4;
+    // An Odoo request that gets no answer in time is abandoned, which frees its connection, and the ticket
+    // gets its next attempt later, so a stuck request never freezes the run. Reads answer in about 0.1 s
+    // and a Fetch in 1-5 s.
+    const RPC_TIMEOUT_MS = 20000;
+    const FETCH_TIMEOUT_MS = 30000;
     // Failed to get alternatives, an error or any answer other than the limited items: 3 attempts in all.
     // A ticket waiting for its next attempt goes to the back of the queue, so it never holds up the others.
     const MAX_ATTEMPTS = 3;
@@ -145,7 +148,36 @@
         };
     }
 
+    let freeRequestSlots = MAX_PARALLEL_REQUESTS;
+    const requestSlotWaiters = [];
+    let noAnswerCount = 0;
+
     async function rpc(url, model, method, args, kwargs = {}, timeoutMs = RPC_TIMEOUT_MS) {
+        while (freeRequestSlots <= 0) await new Promise(resolve => requestSlotWaiters.push(resolve));
+        freeRequestSlots--;
+        try {
+            return await sendRpc(url, model, method, args, kwargs, timeoutMs);
+        } finally {
+            freeRequestSlots++;
+            requestSlotWaiters.shift()?.();
+        }
+    }
+
+    function noAnswer(method, timeoutMs) {
+        if (running) {
+            noAnswerCount++;
+            if (!paused && !stopRequested) updateStatus(runningText());
+        }
+        return new Error(`Odoo did not answer ${method} within ${Math.round(timeoutMs / 1000)} s`);
+    }
+
+    // While running, the status also says how many Odoo requests got no answer in time (each ticket was
+    // retried), so a slow Odoo is visible instead of looking like a frozen tool.
+    function runningText() {
+        return noAnswerCount ? `RUNNING • ${noAnswerCount} ODOO TIMEOUTS` : 'RUNNING';
+    }
+
+    async function sendRpc(url, model, method, args, kwargs, timeoutMs) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         let response;
@@ -160,12 +192,12 @@
             });
             data = await response.json().catch(() => null);
         } catch (error) {
-            if (controller.signal.aborted) throw new Error(`Odoo did not answer ${method} within ${Math.round(timeoutMs / 1000)} s`);
+            if (controller.signal.aborted) throw noAnswer(method, timeoutMs);
             throw error;
         } finally {
             clearTimeout(timer);
         }
-        if (controller.signal.aborted) throw new Error(`Odoo did not answer ${method} within ${Math.round(timeoutMs / 1000)} s`);
+        if (controller.signal.aborted) throw noAnswer(method, timeoutMs);
         if (!response.ok || !data) throw new Error(`Odoo RPC request failed (${response.status})`);
         if (data.error) {
             const details = data.error.data || {};
@@ -711,7 +743,7 @@
 
         if (dot) {
             dot.style.background =
-                text === 'RUNNING' || String(text).startsWith('FETCH') || String(text).startsWith('FINISHED')
+                String(text).startsWith('RUNNING') || String(text).startsWith('FETCH') || String(text).startsWith('FINISHED')
                 ? '#1e7e34'
             : text === 'PAUSED' || text === 'STOPPING'
                 ? '#b26b00'
@@ -1540,7 +1572,7 @@
             paused = false;
 
             updateStatus(
-                'RUNNING'
+                runningText()
             );
 
             updateControls();
@@ -1752,7 +1784,7 @@ async function runWorker(queue) {
         completed++;
         updateProgress();
         updateStats();
-        if (completed < total) updateStatus('RUNNING');
+        if (completed < total) updateStatus(runningText());
     }
 }
 
@@ -1823,7 +1855,8 @@ async function runQueue() {
     updateStats();
     updateProgress();
 
-    updateStatus('RUNNING');
+    noAnswerCount = 0;
+    updateStatus(runningText());
 
     const queue =
           tickets.map(id => ({ id, attempts: 0, afterId: null, notBefore: 0 }));
@@ -2177,7 +2210,7 @@ const api = {
             document.getElementById('ordered-panel')?.style.removeProperty('display');
             document.getElementById('ordered-systray-item')?.style.removeProperty('display');
             updateControls();
-            updateStatus('RUNNING');
+            updateStatus(runningText());
         }
         return activeWorkers === 0;
     },
@@ -2190,7 +2223,7 @@ const api = {
         if (running && paused) {
             paused = false;
             updateControls();
-            updateStatus('RUNNING');
+            updateStatus(runningText());
         }
         document.getElementById('ordered-panel')?.style.removeProperty('display');
         document.getElementById('ordered-systray-item')?.style.removeProperty('display');
