@@ -48,10 +48,13 @@
     // Tickets worked on at the same time. Every one runs Fetch Suitable Alternatives on the Odoo server,
     // which is heavy: more than a few at once from one user can leave Odoo answering none of them.
     const MAX_CONCURRENT = 4;
+    // Fetch Suitable Alternatives runs one at a time, as when an agent clicks it: sent in parallel, some
+    // of them never get an answer from Odoo. The light steps (reads, clean-up, move) still run in parallel.
+    const MAX_PARALLEL_FETCHES = 1;
     // An Odoo request that gets no answer in time is abandoned and the ticket gets its next attempt,
-    // so one stuck request can never freeze the run. Fetch Suitable Alternatives gets longer.
+    // so one stuck request can never freeze the run. A Fetch normally answers in about 5 s.
     const RPC_TIMEOUT_MS = 60000;
-    const FETCH_TIMEOUT_MS = 120000;
+    const FETCH_TIMEOUT_MS = 45000;
     // Failed to get alternatives, an error or any answer other than the limited items: 3 attempts in all.
     // A ticket waiting for its next attempt goes to the back of the queue, so it never holds up the others.
     const MAX_ATTEMPTS = 3;
@@ -264,6 +267,20 @@
         const lastPart = limitedDrug.split(',').pop();
         const hzb = normalizeHzb(lastPart) || normalizeHzb(limitedDrug.match(/\b\d+\b/g)?.pop());
         return hzb ? { hzb, limitedDrug } : null;
+    }
+
+    const FETCH_STOPPED = Symbol('fetch-stopped');
+    let freeFetchSlots = MAX_PARALLEL_FETCHES;
+    const fetchSlotWaiters = [];
+    async function withFetchSlot(task) {
+        while (freeFetchSlots <= 0) await new Promise(resolve => fetchSlotWaiters.push(resolve));
+        freeFetchSlots--;
+        try {
+            return await task();
+        } finally {
+            freeFetchSlots++;
+            fetchSlotWaiters.shift()?.();
+        }
     }
 
     async function fetchSuitableAlternatives(ticketId) {
@@ -567,10 +584,16 @@
         const afterId = job.afterId;
         let action;
         try {
-            action = await fetchSuitableAlternatives(ticketId);
+            action = await withFetchSlot(async () => {
+                // The run may have been paused or stopped while this ticket waited for its turn.
+                while (paused && running && !destroyed && !stopRequested) await sleep(100);
+                if (!running || destroyed || stopRequested) return FETCH_STOPPED;
+                return fetchSuitableAlternatives(ticketId);
+            });
         } catch (error) {
             return NO_ITEMS_TEXT.test(errorText(error)) ? 'skip' : 'retry';
         }
+        if (action === FETCH_STOPPED) return 'retry';
         markStep(ticketId, 1);
         if (NO_ITEMS_TEXT.test(answerText(action))) return 'skip';
         const wizardId = action && typeof action === 'object' && action.res_model === WIZARD_MODEL ? Number(action.res_id) || 0 : 0;
