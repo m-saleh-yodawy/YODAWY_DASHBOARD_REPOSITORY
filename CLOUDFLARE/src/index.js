@@ -63,8 +63,12 @@ const verifyAccess = async (token, secret) => {
     return payload.exp > Math.floor(Date.now() / 1000) ? payload : null;
   } catch { return null; }
 };
+// The Qtopia (QCC) page talks only to the CTOPIA call bridge routes. It is allowed there in every
+// environment, so the bookmarklet works on QCC in Production without adding QCC to site access.
+const QCC_ORIGIN = "https://192.168.192.232";
 const allowedOrigin = (request, env) => {
   const origin = request.headers.get("origin") || "";
+  if (origin === QCC_ORIGIN && new URL(request.url).pathname.startsWith("/api/ctopia/")) return origin;
   const origins = new Set(getSiteConfigs(env).map(site => "https://" + site.host));
   return origins.has(origin) ? origin : "";
 };
@@ -759,7 +763,7 @@ const normalizeCtopiaExtension = value => {
 const ctopiaRoutes = async (request, env, path) => {
   const now = Math.floor(Date.now() / 1000);
   const origin = request.headers.get("origin") || "";
-  const qccOrigin = origin === "https://192.168.192.232";
+  const qccOrigin = origin === QCC_ORIGIN;
   const odooOrigin = origin === "https://odoo.yodawy.com";
   const forbidden = () => respond(request, env, { success: false, error: "FORBIDDEN" }, 403);
   const deviceFromRequest = async () => {
