@@ -55,10 +55,15 @@
         const tables=[...sheet.querySelectorAll('table.o_inner_group')];
         const quotation=tables.find(table=>normalize(table.querySelector('strong')?.textContent)==='quotation criteria:');
         const reference=tables.find(table=>normalize(table.querySelector('strong')?.textContent)==='reference:');
-        const mobile=sheet.querySelector('span[name="mobile"]');
-        const mobile2=sheet.querySelector('span[name="ticket_mobile2"]');
-        const phone=sheet.querySelector('span[name="ticket_phone"]');
-        const communication=mobile?.closest('table');
+        // Some ticket views also carry hidden copies of these fields (for example under "Communication
+        // Channels"): use the "Communication:" table, and otherwise only fields that are actually shown.
+        const shown=element=>Boolean(element)&&!element.closest('.o_invisible_modifier')&&(element.closest('.yd-mc-layer')||element.getClientRects().length>0);
+        const titled=tables.find(table=>normalize(table.querySelector('strong')?.textContent)==='communication:'&&table.querySelector('span[name="mobile"]'));
+        const pick=name=>titled?.querySelector(`span[name="${name}"]`)||[...sheet.querySelectorAll(`span[name="${name}"]`)].find(shown)||null;
+        const mobile=pick('mobile');
+        const mobile2=pick('ticket_mobile2');
+        const phone=pick('ticket_phone');
+        const communication=titled||mobile?.closest('table');
         if(!quotation||!reference||!communication)return null;
         return{sheet,quotation,reference,communication,mobile,mobile2,phone};
     };
@@ -84,7 +89,7 @@
         if(state.style?.isConnected)return;
         state.style=document.createElement('style');
         state.style.id='yd-move-communication-style';
-        state.style.textContent=".yd-mc-layer{position:absolute!important;display:block!important;z-index:3!important;box-sizing:border-box!important;overflow:visible!important;pointer-events:auto!important;margin:0!important;padding:0!important;background:transparent!important;height:auto!important;min-height:0!important;max-height:none!important}.yd-mc-layer>table{display:table!important;width:100%!important;max-width:100%!important;height:auto!important;margin:0!important;padding:0!important;border-collapse:collapse!important;table-layout:auto!important}.yd-mc-layer>table>tbody>tr{height:auto!important;max-height:none!important}.yd-mc-layer>table>tbody>tr>td{height:auto!important;max-height:none!important;padding:2px 5px!important;vertical-align:top!important;line-height:1.5!important;overflow:visible!important;min-width:0!important;box-sizing:border-box!important}.yd-mc-layer>table>tbody>tr:first-child>td{width:50%!important;padding:0 0 3px!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td.o_td_label{width:var(--yd-mc-label-width,165px)!important;min-width:var(--yd-mc-label-width,165px)!important;max-width:var(--yd-mc-label-width,165px)!important;padding:0 15px 0 0!important;box-sizing:border-box!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td:not(.o_td_label){width:auto!important;min-width:0!important;max-width:100%!important;padding:0!important}.yd-mc-layer .oe_title{margin:0!important;padding:0!important;line-height:1.5!important}.yd-mc-layer .oe_title strong{font-size:1.08333333rem!important;font-weight:bold!important;line-height:1.5!important}.yd-mc-layer .o_horizontal_separator{height:1px!important;min-height:1px!important;margin:2px 0 0!important;padding:0!important}.yd-mc-layer .o_form_label{display:inline-block!important;max-width:100%!important;margin:0 5px 0 0!important;font-size:1.08333333rem!important;line-height:1.5!important;font-weight:bold!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}.yd-mc-layer .o_field_widget{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;line-height:1.5!important;overflow:visible!important;text-overflow:clip!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;vertical-align:top!important;box-sizing:border-box!important}.yd-mc-layer .o_field_widget *{white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;min-width:0!important;max-width:100%!important}.yd-mc-layer span[name=\"mobile\"],.yd-mc-layer span[name=\"ticket_mobile2\"],.yd-mc-layer span[name=\"ticket_phone\"]{color:#212529!important;font-weight:700!important;cursor:pointer!important;user-select:text!important}.yd-mc-layer span[name=\"ticket_phone\"]{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;vertical-align:top!important;line-height:1.45!important;box-sizing:border-box!important;direction:ltr!important;text-align:left!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td.o_td_label{padding:5px 15px 5px 0!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td:not(.o_td_label){padding:5px 0!important}";
+        state.style.textContent=".yd-mc-layer{position:absolute!important;display:block!important;z-index:3!important;box-sizing:border-box!important;overflow:visible!important;pointer-events:auto!important;margin:0!important;padding:0!important;background:transparent!important;height:auto!important;min-height:0!important;max-height:none!important}.yd-mc-layer>table{display:table!important;width:100%!important;max-width:100%!important;height:auto!important;margin:0!important;padding:0!important;border-collapse:collapse!important;table-layout:auto!important}.yd-mc-layer>table>tbody>tr{height:auto!important;max-height:none!important}.yd-mc-layer>table>tbody>tr>td{height:auto!important;max-height:none!important;padding:2px 5px!important;vertical-align:top!important;line-height:1.5!important;overflow:visible!important;min-width:0!important;box-sizing:border-box!important}.yd-mc-layer>table>tbody>tr:first-child>td{width:50%!important;padding:0 0 3px!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td.o_td_label{width:var(--yd-mc-label-width,165px)!important;min-width:var(--yd-mc-label-width,165px)!important;max-width:var(--yd-mc-label-width,165px)!important;padding:0 15px 0 0!important;box-sizing:border-box!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td:not(.o_td_label){width:auto!important;min-width:0!important;max-width:100%!important;padding:0!important}.yd-mc-layer .oe_title{margin:0!important;padding:0!important;line-height:1.5!important}.yd-mc-layer .oe_title strong{font-size:1.08333333rem!important;font-weight:bold!important;line-height:1.5!important}.yd-mc-layer .o_horizontal_separator{height:1px!important;min-height:1px!important;margin:2px 0 0!important;padding:0!important}.yd-mc-layer .o_form_label{display:inline-block!important;max-width:100%!important;margin:0 5px 0 0!important;font-size:1.08333333rem!important;line-height:1.5!important;font-weight:bold!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}.yd-mc-layer .o_field_widget{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;line-height:1.5!important;overflow:visible!important;text-overflow:clip!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;vertical-align:top!important;box-sizing:border-box!important}.yd-mc-layer .o_field_widget *{white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;min-width:0!important;max-width:100%!important}.yd-mc-layer span[name=\"mobile\"],.yd-mc-layer span[name=\"ticket_mobile2\"],.yd-mc-layer span[name=\"ticket_phone\"]{color:#212529!important;font-weight:700!important;cursor:pointer!important;user-select:text!important}.yd-mc-layer span[name=\"ticket_phone\"]{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:break-word!important;text-overflow:clip!important;vertical-align:top!important;line-height:1.45!important;box-sizing:border-box!important;direction:ltr!important;text-align:left!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td.o_td_label{padding:5px 15px 5px 0!important}.yd-mc-layer>table>tbody>tr:not(:first-child)>td:not(.o_td_label){padding:5px 0!important}.yd-mc-layer span[data-yd-mc-nowrap],.yd-mc-layer span[data-yd-mc-nowrap] *{width:max-content!important;min-width:max-content!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important}";
         (document.head||document.documentElement).appendChild(state.style);
     };
 
@@ -134,6 +139,16 @@
         element.style.setProperty('user-select','text','important');
         element.addEventListener('click',handler);
         state.copyHandlers.set(element,{handler,original});
+    };
+
+    // Mobile, Mobile2 and Phone stay on one line while they hold only numbers; a Phone note with words wraps.
+    const isNumberText=text=>{const value=String(text||'').replace(/\s+/g,' ').trim();return value.length>0&&value.length<=40&&!/\p{L}/u.test(value);};
+    const markNoWrap=elements=>{
+        for(const field of [elements.mobile,elements.mobile2,elements.phone]){
+            if(!field)continue;
+            const noWrap=isNumberText(field.textContent);
+            if(noWrap!==field.hasAttribute('data-yd-mc-nowrap'))field.toggleAttribute('data-yd-mc-nowrap',noWrap);
+        }
     };
 
     const setupCopyFields=elements=>{
@@ -241,12 +256,11 @@
         const labelWidth=sourceLabel?.getBoundingClientRect().width||165;
         const width=Math.min(referenceRect.width-8,Math.max(180,referenceRect.width*.76));
         if(width<=0)return;
-        state.layer.style.setProperty('--yd-mc-label-width',Math.ceil(labelWidth)+'px');
-        state.layer.style.display='block';
-        state.layer.style.width=width+'px';
-        state.layer.style.height='auto';
-        state.layer.style.left=referenceRect.left-sheetRect.left-elements.sheet.clientLeft+'px';
-        state.layer.style.top=quotationRect.bottom-sheetRect.top-elements.sheet.clientTop+'px';
+        setStyle(state.layer,'--yd-mc-label-width',Math.ceil(labelWidth)+'px');
+        setStyle(state.layer,'display','block');
+        setStyle(state.layer,'width',width+'px');
+        setStyle(state.layer,'height','auto');
+        setStyle(state.layer,'left',referenceRect.left-sheetRect.left-elements.sheet.clientLeft+'px');
         const table=state.layer.querySelector(':scope > table');
         if(!table)return;
         const contentHeight=Math.ceil(table.getBoundingClientRect().height);
@@ -269,7 +283,7 @@
             finalGap=finalReferenceRect.top-quotationRect.bottom;
         }
         const top=quotationRect.bottom-sheetRect.top+Math.max(8,(finalGap-contentHeight)/2)-elements.sheet.clientTop;
-        state.layer.style.top=top+'px';
+        setStyle(state.layer,'top',top+'px');
     };
 
     const place=elements=>{
@@ -307,6 +321,7 @@
         state.layer.appendChild(communication);
         if(state.resizeObserver)state.resizeObserver.observe(state.layer);
         injectStyle();
+        markNoWrap(elements);
         setupCopyFields(elements);
         updatePosition(elements);
     };
@@ -322,18 +337,25 @@
         if(!state.communication)place(elements);
         else{
             if(state.communication.parentNode!==state.layer)state.layer?.appendChild(state.communication);
+            markNoWrap(elements);
             setupCopyFields(elements);
             updatePosition(elements);
         }
     };
 
+    // Layout runs in the next animation frame, never inside a ResizeObserver delivery: changing the
+    // observed sheet there makes Chrome report "ResizeObserver loop completed with undelivered
+    // notifications", which Odoo shows as an error dialog.
     const schedule=()=>{
         if(state.scheduled||state.suspended||state.destroyed)return;
         state.scheduled=true;
-        Promise.resolve().then(()=>{
+        requestAnimationFrame(()=>{
             state.scheduled=false;
-            run();
+            if(!state.suspended&&!state.destroyed)run();
         });
+    };
+    const setStyle=(element,property,value)=>{
+        if(element.style.getPropertyValue(property)!==value)element.style.setProperty(property,value);
     };
 
     const suspend=()=>{

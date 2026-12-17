@@ -573,7 +573,6 @@ panel.innerHTML=`
 <button id="noitems-resume" class="noitems-btn" type="button">▶ RESUME</button>
 </div>
 </div>
-<div id="noitems-footer">YODAWY • NO ITEMS</div>
 `;
 
 document.body.appendChild(panel);
@@ -727,7 +726,6 @@ style.textContent=`
 #noitems-pause{background:#fff;color:#875A7B}
 .noitems-btn:hover{opacity:.9}
 .noitems-btn:disabled{background:#aaa!important;border-color:#aaa!important;color:#fff!important;opacity:1;cursor:not-allowed}
-#noitems-footer{height:26px;display:flex;align-items:center;justify-content:center;border-top:1px solid #e6e6e6;background:#fafafa;color:#5c636a;font-size:12px}
 #noitems-systray-item{display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;flex:0 0 42px!important;order:-999!important}
 #noitems-systray-button{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:42px!important;height:46px!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important}
 #noitems-systray-button .yd-tool-icon-svg{width:18px!important;height:18px!important}

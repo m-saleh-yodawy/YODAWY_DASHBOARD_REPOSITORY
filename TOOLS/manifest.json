@@ -55,7 +55,7 @@
       "icon": "fa-solid fa-list-check",
       "description": "Find tickets with no items to check, capture evidence, and add log notes.",
       "enabled": true,
-      "sha256": "e9b0d95ef4b024eb42114a7cf08ee2468ba087952f10c1247be0c2364b03811e",
+      "sha256": "5cfc480562596a3a51fae0a222808500f6ac24b14a54804bca36dc7faad35ec7",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -78,7 +78,7 @@
       "name": "Move Communication",
       "description": "Move the Communication section above Reference with aligned fields and phone copy.",
       "enabled": true,
-      "sha256": "e34c3551be76bf7ce18700253b42577eb49fc729051887e2d392e8b7dd46a7dd",
+      "sha256": "9d4bdf46952e8ae1f93d9e735afc37f4a9acc9d809a203a3dd965ddbfa15b3f7",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
@@ -91,7 +91,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "ae45a6c709a9e970a10c8a178603c3c608e129f882740de8fc869ac190076019",
+      "sha256": "aa313fd54a415b98a6365ba6d5b8eb4f4210b9b48c7007394778ff7525b95e3b",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -99,11 +99,11 @@
     {
       "id": "TOOL-014",
       "file": "stock-checker.js",
-      "name": "Stock Checker",
+      "name": "Stock",
       "icon": "fa-solid fa-cubes",
       "description": "Search product stock across Abu Rawash and Engy warehouses.",
       "enabled": true,
-      "sha256": "cdaf9812c2c235359cfae733b8d550f781b1a90a933bb56136d5afcbb4a0bdd6",
+      "sha256": "ce69b8e8b3caabb4b6bec52f744e1c68f421f524b51982e3a70494941f768ce7",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]
@@ -198,10 +198,10 @@
     {
       "id": "TOOL-025",
       "file": "ctopia-call.js",
-      "name": "CTOPIA Call",
-      "description": "Call Odoo customer phone numbers through the active CTOPIA QCC session.",
+      "name": "Qtopia Call",
+      "description": "Call Odoo customer phone numbers through the agent's own Qtopia tab (matched by extension).",
       "enabled": true,
-      "sha256": "18957462e4c499973e53b4dfbd6a3b9eb89f3ba438dc7146db22bfb1fd096038",
+      "sha256": "df756046b312feac5d5adba359d4ae36ef1f1896fe9452dbe4d9b01b048c8c85",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ],
