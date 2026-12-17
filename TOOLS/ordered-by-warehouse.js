@@ -45,6 +45,8 @@
     let orderedFound = 0;
     let orderedProgress = 0;
     let deletedLogs = 0;
+    let skippedTickets = 0;
+    let failedTickets = 0;
     // Whole-run progress: every ticket has three steps (fetch, match, note and move), so the bar moves
     // across the entire automation instead of jumping once per finished ticket.
     const STEPS_PER_TICKET = 3;
@@ -142,152 +144,72 @@
         return ids;
     }
 
+    // ---- Fetch and limited items ------------------------------------------------------------
+    // Per ticket the tool presses Fetch (action_fetch_suitable_alternatives) and acts only when Odoo
+    // answers with the limited items modal (alternative.wizard) or writes the limited items table to the
+    // chatter. Any other answer (No items need to check, Failed to get alternatives, an Odoo error or any
+    // other message) skips the ticket: Odoo logs nothing for those, so nothing is deleted either.
+    const WIZARD_MODEL = 'alternative.wizard';
+    const DEFAULT_WIZARD_LINE_MODEL = 'alternative.lines.wizard';
+    // Odoo writes two chatter messages during Fetch: the JSON request and the limited items table. The
+    // tool deletes them only when no limited item is ordered, and never once they are older than this.
+    const FETCH_LOG_MAX_AGE_MS = 10 * 60 * 1000;
+    const FETCH_LOG_CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+    function normalizeHzb(value) {
+        const text = String(value ?? '').trim().replace(/\.0+$/, '');
+        return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, '') : '';
+    }
+
+    function ticketContext(ticketId) {
+        return { ...getContext(), active_id: ticketId, active_ids: [ticketId], active_model: 'helpdesk.ticket' };
+    }
+
+    function htmlText(html) {
+        const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
+        return String(parsed.body?.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // "NAME ( pack ), 2.0 strip of 10.00 tablet, 12345": the HZB is the last comma part.
+    function limitedItem(text) {
+        const limitedDrug = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').replace(/^\s*\*?\s*limited\s+drug\s*:\s*/i, '').trim();
+        if (!limitedDrug) return null;
+        const lastPart = limitedDrug.split(',').pop();
+        const hzb = normalizeHzb(lastPart) || normalizeHzb(limitedDrug.match(/\b\d+\b/g)?.pop());
+        return hzb ? { hzb, limitedDrug } : null;
+    }
+
     async function fetchSuitableAlternatives(ticketId) {
-        const context = {
-            ...getContext(),
-            active_id: ticketId,
-            active_ids: [ticketId],
-            active_model: 'helpdesk.ticket'
-        };
-
-        return await rpc(
-            '/web/dataset/call_button',
-            'helpdesk.ticket',
-            'action_fetch_suitable_alternatives',
-            [[ticketId]],
-            { context }
-        );
+        return rpc('/web/dataset/call_button', 'helpdesk.ticket', 'action_fetch_suitable_alternatives', [[ticketId]], { context: ticketContext(ticketId) });
     }
 
-    async function readWizard(wizardId) {
-        const result = await rpc(
-            '/web/dataset/call_kw/alternative.wizard/read',
-            'alternative.wizard',
-            'read',
-            [[wizardId]],
-            {
-                fields: [
-                    'alternatives',
-                    'non_selected_drugs',
-                    'alternative_lines_ids',
-                    'available_lines_ids',
-                    'display_name'
-                ],
-                context: getContext()
-            }
-        );
-
-        return result?.[0] || null;
-    }
-
-    async function getAlternativeLineModel() {
-        if (alternativeLineModel) {
+    async function getWizardLineModel() {
+        if (alternativeLineModel) return alternativeLineModel;
+        try {
+            const fields = await rpc('/web/dataset/call_kw/alternative.wizard/fields_get', WIZARD_MODEL, 'fields_get', [['alternative_lines_ids']], { attributes: ['relation'], context: getContext() });
+            alternativeLineModel = fields?.alternative_lines_ids?.relation || DEFAULT_WIZARD_LINE_MODEL;
             return alternativeLineModel;
+        } catch {
+            return DEFAULT_WIZARD_LINE_MODEL;
         }
-
-        const fields = await rpc(
-            '/web/dataset/call_kw/alternative.wizard/fields_get',
-            'alternative.wizard',
-            'fields_get',
-            [],
-            {
-                attributes: [
-                    'type',
-                    'relation'
-                ],
-                context: getContext()
-            }
-        );
-
-        alternativeLineModel =
-            fields?.alternative_lines_ids?.relation ||
-            'alternative.wizard.line';
-
-        return alternativeLineModel;
     }
 
-    async function readAlternativeLines(ids) {
-        if (!ids?.length) {
-            return [];
+    // The modal's limited items: every header line of the alternatives table (all of them, not only the
+    // 40 the Odoo screen loads) and the "no selected alternatives" list.
+    async function readWizardLimitedItems(wizardId, ticketId) {
+        const context = ticketContext(ticketId);
+        const wizard = (await rpc('/web/dataset/call_kw/alternative.wizard/read', WIZARD_MODEL, 'read', [[wizardId], ['non_selected_drugs', 'alternative_lines_ids']], { context }))?.[0];
+        if (!wizard) throw new Error('Limited items modal not found');
+        const items = [];
+        const lineIds = Array.isArray(wizard.alternative_lines_ids) ? wizard.alternative_lines_ids : [];
+        if (lineIds.length) {
+            const model = await getWizardLineModel();
+            const lines = await rpc(`/web/dataset/call_kw/${model}/read`, model, 'read', [lineIds, ['is_header', 'limited_drug']], { context });
+            for (const line of lines || []) if (line.is_header) items.push(limitedItem(line.limited_drug));
         }
-
-        const model =
-              await getAlternativeLineModel();
-
-        return await rpc(
-            `/web/dataset/call_kw/${model}/read`,
-            model,
-            'read',
-            [ids],
-            {
-                fields: [
-                    'is_header',
-                    'limited_drug',
-                    'replace_or_delete_line',
-                    'select_alternative',
-                    'alternative_drug_id',
-                    'alternative_uom',
-                    'alternative_hzb',
-                    'alternative_qty',
-                    'stock_available',
-                    'label'
-                ],
-                context: getContext()
-            }
-        );
-    }
-
-    function extractHZB(value) {
-        if (!value) {
-            return null;
-        }
-
-        const matches =
-              String(value).match(/\b\d+\b/g);
-
-        if (!matches?.length) {
-            return null;
-        }
-
-        return matches[matches.length - 1];
-    }
-
-    function getMatchedLimitedDrugs(lines) {
-        const matches = [];
-        const seen = new Set();
-
-        for (const line of lines || []) {
-            if (!line.is_header) {
-                continue;
-            }
-
-            const limitedDrug =
-                  String(line.limited_drug || '').trim();
-
-            if (!limitedDrug) {
-                continue;
-            }
-
-            const hzb =
-                  extractHZB(limitedDrug);
-
-            if (
-                !hzb ||
-                !ORDERED_CODES.has(hzb) ||
-                seen.has(hzb)
-            ) {
-                continue;
-            }
-
-            seen.add(hzb);
-
-            matches.push({
-                hzb,
-                limitedDrug
-            });
-        }
-
-        return matches;
+        const list = new DOMParser().parseFromString(String(wizard.non_selected_drugs || ''), 'text/html');
+        for (const entry of list.querySelectorAll('li')) items.push(limitedItem(entry.textContent));
+        return items.filter(Boolean);
     }
 
     function cleanDrugName(value) {
@@ -439,198 +361,142 @@
         return true;
     }
 
-    async function getFetchMessages(ticketId, baseline) {
-        const domain = [['model', '=', 'helpdesk.ticket'], ['res_id', '=', ticketId]];
-        if (baseline && Number.isSafeInteger(baseline.id)) domain.push(['id', '>', baseline.id]);
-        if (baseline?.partnerId) domain.push(['author_id', '=', baseline.partnerId]);
-        const messages = await rpc('/web/dataset/call_kw/mail.message/search_read', 'mail.message', 'search_read', [domain], {
-            fields: ['id', 'body', 'date', 'author_id'],
-            order: 'id desc',
-            limit: 500,
-            context: getContext()
-        });
-        return Array.isArray(messages) ? messages : [];
+    // ---- Chatter messages written by Fetch --------------------------------------------------
+    function currentPartnerId() {
+        return Number(window.odoo?.session_info?.partner_id || 0);
     }
 
-    async function getMessageBaseline(ticketId) {
-        const partnerId = Number(window.odoo?.session_info?.partner_id || 0);
-        if (!partnerId) return null;
-        const messages = await getFetchMessages(ticketId);
-        return { id: Math.max(0, ...messages.map(message => Number(message.id) || 0)), partnerId, startedAt: Date.now() };
-    }
-
-    function isFetchTable(body) {
-        return /<table[\s>]/i.test(String(body || '')) && !/No items need to check/i.test(String(body || ''));
-    }
-
-    function isFetchPayload(body, ticketId) {
-        const text = String(body || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-        return text.includes(`ticket:${ticketId}`) && ['payer', 'corporate', 'identifier', 'drugs'].every(key => text.includes(`'${key}'`) || text.includes(`"${key}"`));
+    async function getNewestMessageId(ticketId) {
+        const rows = await rpc('/web/dataset/call_kw/mail.message/search_read', 'mail.message', 'search_read', [[['model', '=', 'helpdesk.ticket'], ['res_id', '=', ticketId]]], { fields: ['id'], order: 'id desc', limit: 1, context: getContext() });
+        return Number(rows?.[0]?.id) || 0;
     }
 
     function messageTimestamp(message) {
         const value = String(message?.date || '').trim();
         if (!value) return NaN;
-        const normalized = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
-        const timestamp = Date.parse(normalized);
+        const timestamp = Date.parse(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
         return Number.isFinite(timestamp) ? timestamp : NaN;
     }
 
-    function isFreshFetchMessage(message, baseline, now = Date.now()) {
+    function isFetchTable(body) {
+        return /<table[\s>]/i.test(String(body || '')) && /limited\s+drug\s*:/i.test(htmlText(body));
+    }
+
+    function isFetchPayload(body, ticketId) {
+        const text = htmlText(body).toLowerCase();
+        return text.includes(`ticket:${ticketId}`) && ['payer', 'corporate', 'identifier', 'drugs'].every(key => text.includes(`'${key}'`) || text.includes(`"${key}"`));
+    }
+
+    function tableLimitedItems(body) {
+        const items = [];
+        const html = String(body || '');
+        for (const match of html.matchAll(/limited\s+drug\s*:([\s\S]*?)(?=<br\b|<\/p>|<table\b|<\/div>)/gi)) items.push(limitedItem(htmlText(match[1])));
+        return items.filter(Boolean);
+    }
+
+    function payloadHzbs(body) {
+        const text = htmlText(body);
+        const drugs = text.slice(text.search(/['"]drugs['"]/));
+        return [...drugs.matchAll(/['"]id['"]\s*:\s*['"]?(\d+)/g)].map(match => normalizeHzb(match[1])).filter(Boolean);
+    }
+
+    // A message is the tool's to delete only when all of these hold: it is on this ticket, newer than the
+    // newest message the ticket had right before Fetch, written by the signed-in user as an Odoo
+    // notification (never a note or a message someone typed), it is the limited items table or the JSON
+    // request of this ticket, and it is at most 10 minutes old.
+    function isFetchLog(message, ticketId, afterId, partnerId, now = Date.now()) {
         const id = Number(message?.id);
+        const authorId = Number(Array.isArray(message?.author_id) ? message.author_id[0] : message?.author_id) || 0;
         const timestamp = messageTimestamp(message);
-        if (!Number.isSafeInteger(id) || id <= baseline.id || !Number.isFinite(timestamp)) return false;
+        if (!Number.isSafeInteger(id) || id <= afterId) return false;
+        if (message.model !== 'helpdesk.ticket' || Number(message.res_id) !== ticketId) return false;
+        if (!partnerId || authorId !== partnerId || message.message_type !== 'notification') return false;
+        if (!Number.isFinite(timestamp)) return false;
         const age = now - timestamp;
-        return timestamp >= baseline.startedAt - 10000 && age >= -10000 && age <= 5 * 60 * 1000;
+        if (age > FETCH_LOG_MAX_AGE_MS || age < -FETCH_LOG_CLOCK_SKEW_MS) return false;
+        return isFetchTable(message.body) || isFetchPayload(message.body, ticketId);
     }
 
-    function getMessageAuthorId(message) {
-        return Number(Array.isArray(message?.author_id) ? message.author_id[0] : message?.author_id) || 0;
+    async function readFetchLogs(ticketId, afterId) {
+        const partnerId = currentPartnerId();
+        if (!partnerId) return { tables: [], payloads: [] };
+        const rows = await rpc('/web/dataset/call_kw/mail.message/search_read', 'mail.message', 'search_read', [[
+            ['model', '=', 'helpdesk.ticket'],
+            ['res_id', '=', ticketId],
+            ['id', '>', afterId],
+            ['author_id', '=', partnerId],
+            ['message_type', '=', 'notification']
+        ]], { fields: ['id', 'body', 'date', 'author_id', 'message_type', 'model', 'res_id'], order: 'id asc', limit: 20, context: getContext() });
+        const logs = (Array.isArray(rows) ? rows : []).filter(message => isFetchLog(message, ticketId, afterId, partnerId));
+        return {
+            tables: logs.filter(message => isFetchTable(message.body)),
+            payloads: logs.filter(message => !isFetchTable(message.body) && isFetchPayload(message.body, ticketId))
+        };
     }
 
-    function getFetchTableHeaders(body) {
-        const parsed = new DOMParser().parseFromString(String(body || ''), 'text/html');
-        const headers = [];
-        for (const table of parsed.querySelectorAll('table')) {
-            let node = table.previousSibling;
-            let limitedDrug = '';
-            while (node) {
-                if (node.nodeType === 1 && node.tagName === 'BR') {
-                    node = node.previousSibling;
-                    continue;
-                }
-                limitedDrug = String(node.textContent || '').replace(/\s+/g, ' ').trim();
-                if (limitedDrug) break;
-                node = node.previousSibling;
-            }
-            if (!limitedDrug) continue;
-            const hzb = extractHZB(limitedDrug);
-            if (hzb) headers.push({ hzb, limitedDrug });
-        }
-        return headers;
-    }
-
-    function getFetchPayloadDrugIds(body) {
-        return [...String(body || '').matchAll(/['"]id['"]\s*:\s*(\d+)/g)].map(match => match[1]);
-    }
-
-    async function getFetchChatter(ticketId, baseline) {
-        if (!baseline?.partnerId || !Number.isSafeInteger(baseline.id)) return null;
-        const rows = await getFetchMessages(ticketId, baseline);
-        const fresh = rows.filter(message => isFreshFetchMessage(message, baseline) && getMessageAuthorId(message) === baseline.partnerId);
-        const tables = fresh.filter(message => isFetchTable(message.body)).sort((a, b) => Number(b.id) - Number(a.id));
-        if (!tables.length) return null;
-        const payloads = fresh.filter(message => isFetchPayload(message.body, ticketId));
-        const pairs = [];
-        for (const table of tables) {
-            const tableHeaders = new Set(getFetchTableHeaders(table.body).map(item => item.hzb));
-            const tableId = Number(table.id), tableTime = messageTimestamp(table);
-            const payload = payloads
-                .filter(item => Number(item.id) < tableId && Math.abs(tableTime - messageTimestamp(item)) <= 5 * 60 * 1000)
-                .filter(item => getFetchPayloadDrugIds(item.body).some(id => tableHeaders.has(id)))
-                .sort((a, b) => Math.abs(tableTime - messageTimestamp(a)) - Math.abs(tableTime - messageTimestamp(b)))[0];
-            if (payload) pairs.push({ payload, table });
-        }
-        return { table: tables[0], pairs };
-    }
-
-    async function deleteGeneratedLogs(ticketId, baseline) {
-        const chatter = await getFetchChatter(ticketId, baseline);
-        if (!chatter?.pairs?.length) return false;
+    async function deleteFetchLogs(ticketId, afterId, logs) {
+        const partnerId = currentPartnerId();
         const now = Date.now();
-        const ids = [...new Set(chatter.pairs.filter(pair => isFreshFetchMessage(pair.payload, baseline, now) && isFreshFetchMessage(pair.table, baseline, now)).flatMap(pair => [Number(pair.payload.id), Number(pair.table.id)]))];
-        if (!ids.length || ids.some(id => !Number.isSafeInteger(id) || id <= baseline.id)) return false;
+        const ids = [...new Set([...(logs?.tables || []), ...(logs?.payloads || [])]
+            .filter(message => isFetchLog(message, ticketId, afterId, partnerId, now))
+            .map(message => Number(message.id)))];
+        if (!ids.length) return 0;
         const result = await rpc('/web/dataset/call_kw/mail.message/unlink', 'mail.message', 'unlink', [ids], { context: getContext() });
-        return result === true;
+        return result === true ? ids.length : 0;
     }
 
-    function getMatchedLimitedDrugsFromTable(body) {
-        const matches = [], seen = new Set();
-        for (const item of getFetchTableHeaders(body)) {
-            if (!ORDERED_CODES.has(item.hzb) || seen.has(item.hzb)) continue;
-            seen.add(item.hzb);
-            matches.push({ hzb: item.hzb, limitedDrug: item.limitedDrug });
-        }
-        return matches;
+    function uniqueByHzb(items) {
+        const seen = new Map();
+        for (const item of items) if (item?.hzb && !seen.has(item.hzb)) seen.set(item.hzb, item);
+        return [...seen.values()];
     }
 
-    function getFetchOutcomeText(value) {
-        if (typeof value === 'string') return value;
-        try { return JSON.stringify(value ?? {}); } catch { return String(value || ''); }
-    }
-
-    function getFetchErrorText(error) {
-        const details = error?.data || error?.odooError?.data || {};
-        return [error?.message, details.message, details.debug, error?.odooError?.message].filter(Boolean).join(' ');
-    }
-
-    async function fetchWithRetry(ticketId) {
-        const baseline = await getMessageBaseline(ticketId);
-        if (!baseline) return null;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-            if (!running || destroyed) return null;
-            const existing = await getFetchChatter(ticketId, baseline).catch(() => null);
-            if (existing?.table) return { kind: 'CHATTER', chatter: existing, baseline };
-            try {
-                const action = await fetchSuitableAlternatives(ticketId);
-                if (action?.res_id) return { kind: 'WIZARD', action, baseline };
-                const chatter = await getFetchChatter(ticketId, baseline).catch(() => null);
-                if (chatter?.table) return { kind: 'CHATTER', chatter, baseline };
-                const text = getFetchOutcomeText(action);
-                if (/No items need to check/i.test(text)) return null;
-                if (!/Failed to get alternative|Odoo Error|Odoo Server Error/i.test(text)) return null;
-                if (attempt === 3) return null;
-            } catch (error) {
-                const chatter = await getFetchChatter(ticketId, baseline).catch(() => null);
-                if (chatter?.table) return { kind: 'CHATTER', chatter, baseline };
-                if (/No items need to check/i.test(getFetchErrorText(error))) return null;
-                if (attempt === 3) return null;
-            }
-            await sleep(10000);
-            const delayed = await getFetchChatter(ticketId, baseline).catch(() => null);
-            if (delayed?.table) return { kind: 'CHATTER', chatter: delayed, baseline };
-        }
-        return null;
-    }
-
+    // ---- One ticket ---------------------------------------------------------------------------
+    // Outcomes: 'ordered' (moved to Ordered By WH, Fetch messages kept, log note added), 'clean' (no
+    // ordered item, the Fetch messages removed), 'skipped' (any other Fetch answer, nothing touched).
     async function processTicket(ticketId) {
-        if (!running || destroyed) return;
-        const outcome = await fetchWithRetry(ticketId);
+        if (!running || destroyed) return 'skipped';
+        let afterId;
+        try {
+            afterId = await getNewestMessageId(ticketId);
+        } catch {
+            return 'skipped';
+        }
+        let action;
+        try {
+            action = await fetchSuitableAlternatives(ticketId);
+        } catch {
+            return 'skipped';
+        }
         markStep(ticketId, 1);
-        if (!outcome) return false;
-        let matches = [];
-        if (outcome.kind === 'WIZARD') {
-            try {
-                const wizard = await readWizard(Number(outcome.action.res_id));
-                const lineIds = wizard?.alternative_lines_ids || [];
-                if (lineIds.length) {
-                    const lines = await readAlternativeLines(lineIds);
-                    matches = getMatchedLimitedDrugs(lines);
-                }
-            } catch {}
-            if (!matches.length) {
-                const chatter = await getFetchChatter(ticketId, outcome.baseline).catch(() => null);
-                if (chatter?.table) matches = getMatchedLimitedDrugsFromTable(chatter.table.body);
-            }
-        } else if (outcome.kind === 'CHATTER') {
-            matches = getMatchedLimitedDrugsFromTable(outcome.chatter.table.body);
-        }
+        const wizardId = action && typeof action === 'object' && action.res_model === WIZARD_MODEL ? Number(action.res_id) || 0 : 0;
+        const [wizardItems, logs] = await Promise.all([
+            wizardId ? readWizardLimitedItems(wizardId, ticketId).catch(() => null) : Promise.resolve(null),
+            readFetchLogs(ticketId, afterId).catch(() => null)
+        ]);
+        const tableItems = (logs?.tables || []).flatMap(message => tableLimitedItems(message.body));
+        // Neither the modal nor the table: any other answer skips the ticket.
+        if (!wizardId && !tableItems.length) return 'skipped';
+        const payloadItems = (logs?.payloads || []).flatMap(message => payloadHzbs(message.body)).map(hzb => ({ hzb, limitedDrug: hzb }));
+        // The limited items could not be read from anywhere: decide nothing.
+        if (wizardItems === null && !tableItems.length && !payloadItems.length) return 'skipped';
+        const limited = uniqueByHzb([...(wizardItems || []), ...tableItems, ...payloadItems]);
+        const matches = limited.filter(item => ORDERED_CODES.has(item.hzb));
         markStep(ticketId, 2);
-        if (!matches.length) {
-            const deleted = await deleteGeneratedLogs(ticketId, outcome.baseline).catch(() => false);
-            if (deleted) {
-                deletedLogs++;
-                updateStats();
-            }
-            return false;
+        if (matches.length) {
+            orderedFound++;
+            updateStats();
+            // Move first, then the log note: an ordered ticket leaves the queue before anything else.
+            await moveToOrderedByWH(ticketId);
+            orderedProgress++;
+            addReportRows(ticketId, matches);
+            updateStats();
+            await postLogNote(ticketId, matches).catch(() => {});
+            return 'ordered';
         }
-        await postLogNote(ticketId, matches);
-        await moveToOrderedByWH(ticketId);
-        addReportRows(ticketId, matches);
-        orderedFound++;
-        orderedProgress++;
-        updateStats();
-        return true;
+        const removed = await deleteFetchLogs(ticketId, afterId, logs || await readFetchLogs(ticketId, afterId).catch(() => null)).catch(() => 0);
+        if (removed) deletedLogs += removed;
+        return 'clean';
     }
 
     function updateStats() {
@@ -862,18 +728,20 @@
                     continue;
                 }
 
+                // A number cell (12345 or 12345.0) is one HZB; a text cell may list several.
                 const text =
-                      String(value).trim();
+                      typeof value === 'number' ? String(Math.trunc(value)) : String(value).trim();
 
                 const matches =
-                      text.match(/\b\d+\b/g);
+                      text.replace(/(\d)\.0+\b/g, '$1').match(/\b\d+\b/g);
 
                 if (!matches) {
                     continue;
                 }
 
                 for (const code of matches) {
-                    codes.add(code);
+                    const hzb = normalizeHzb(code);
+                    if (hzb) codes.add(hzb);
                 }
             }
 
@@ -1663,8 +1531,12 @@ async function runWorker(queue) {
         const ticketId = queue.shift();
         activeWorkers++;
         try {
-            await processTicket(ticketId);
-        } catch {}
+            const outcome = await processTicket(ticketId);
+            if (outcome === 'skipped') skippedTickets++;
+        } catch {
+            // A failed stage move or chatter call: count it and go on with the next ticket.
+            failedTickets++;
+        }
         finally {
             activeWorkers--;
         }
@@ -1719,6 +1591,8 @@ async function runQueue() {
     orderedFound = 0;
     orderedProgress = 0;
     deletedLogs = 0;
+    skippedTickets = 0;
+    failedTickets = 0;
     ticketSteps = new Map();
     report = [];
     lastLogFormat = 0;
@@ -1762,7 +1636,7 @@ async function runQueue() {
         updateProgress();
 
         updateStatus(
-            `FINISHED • ${orderedFound} ORDERED`
+            `FINISHED • ${orderedProgress} ORDERED • ${skippedTickets} SKIPPED${failedTickets ? ` • ${failedTickets} FAILED` : ''}`
             );
 
         running = false;
@@ -1802,6 +1676,8 @@ function startAutomation() {
     orderedFound = 0;
     orderedProgress = 0;
     deletedLogs = 0;
+    skippedTickets = 0;
+    failedTickets = 0;
     ticketSteps = new Map();
     report = [];
 
