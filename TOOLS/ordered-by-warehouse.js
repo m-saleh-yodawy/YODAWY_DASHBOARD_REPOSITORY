@@ -177,7 +177,71 @@
         return noAnswerCount ? `RUNNING • ${noAnswerCount} ODOO TIMEOUTS` : 'RUNNING';
     }
 
+    // ---- Diagnostics -------------------------------------------------------------------------
+    // Every Odoo request the tool sends: method, ticket, how long Odoo took and how it ended. Ticket ids
+    // and timings only, no ticket content. Read it from the console with copy(window.__ydOrderedByWhLog).
+    const DEBUG_LOG_MAX = 2000;
+    const SLOW_REQUEST_MS = 5000;
+    const inFlight = new Set();
+    const debugLog = [];
+    let runStartedAt = 0;
+    let watchTimer = null;
+    window.__ydOrderedByWhLog = debugLog;
+
+    function requestTicket(args, kwargs) {
+        const first = Array.isArray(args) && Array.isArray(args[0]) ? Number(args[0][0]) : 0;
+        return Number(kwargs?.context?.active_model === 'helpdesk.ticket' ? kwargs.context.active_id : 0) || (Number.isSafeInteger(first) ? first : 0);
+    }
+
+    function logRequest(entry, result) {
+        const ms = Date.now() - entry.started;
+        debugLog.push({ t: Math.round((entry.started - runStartedAt) / 100) / 10, method: entry.method, ticket: entry.ticket, ms, result });
+        if (debugLog.length > DEBUG_LOG_MAX) debugLog.splice(0, debugLog.length - DEBUG_LOG_MAX);
+        if (result !== 'ok' || ms >= SLOW_REQUEST_MS) console.info(`[Ordered By WH] ${entry.method} ticket ${entry.ticket || '-'}: ${result} after ${(ms / 1000).toFixed(1)} s`);
+    }
+
+    // Once a second while running: when an Odoo request has waited more than 5 s, the status names it and
+    // counts the seconds. A counter that keeps moving means the page is alive and waiting for Odoo; a
+    // counter that stops means the page itself is frozen.
+    function watchText() {
+        let oldest = null;
+        for (const entry of inFlight) if (!oldest || entry.started < oldest.started) oldest = entry;
+        const waited = oldest ? Date.now() - oldest.started : 0;
+        if (!oldest || waited < SLOW_REQUEST_MS) return runningText();
+        const name = oldest.method === 'action_fetch_suitable_alternatives' ? 'FETCH' : oldest.method.toUpperCase();
+        return `WAITING FOR ODOO • ${name} #${oldest.ticket || '-'} • ${Math.floor(waited / 1000)} S${noAnswerCount ? ` • ${noAnswerCount} TIMEOUTS` : ''}`;
+    }
+
+    function startWatch() {
+        stopWatch();
+        watchTimer = setInterval(() => {
+            if (running && !paused && !stopRequested && !destroyed) updateStatus(watchText());
+        }, 1000);
+    }
+
+    function stopWatch() {
+        if (watchTimer) clearInterval(watchTimer);
+        watchTimer = null;
+    }
+
     async function sendRpc(url, model, method, args, kwargs, timeoutMs) {
+        const entry = { method, ticket: requestTicket(args, kwargs), started: Date.now() };
+        inFlight.add(entry);
+        let result = 'error';
+        try {
+            const value = await sendRpcOnce(url, model, method, args, kwargs, timeoutMs);
+            result = 'ok';
+            return value;
+        } catch (error) {
+            if (/did not answer/.test(error?.message || '')) result = 'timeout';
+            throw error;
+        } finally {
+            inFlight.delete(entry);
+            logRequest(entry, result);
+        }
+    }
+
+    async function sendRpcOnce(url, model, method, args, kwargs, timeoutMs) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         let response;
@@ -745,7 +809,7 @@
             dot.style.background =
                 String(text).startsWith('RUNNING') || String(text).startsWith('FETCH') || String(text).startsWith('FINISHED')
                 ? '#1e7e34'
-            : text === 'PAUSED' || text === 'STOPPING'
+            : text === 'PAUSED' || text === 'STOPPING' || String(text).startsWith('WAITING')
                 ? '#b26b00'
             : text === 'ERROR'
                 ? '#b3261e'
@@ -1856,7 +1920,10 @@ async function runQueue() {
     updateProgress();
 
     noAnswerCount = 0;
+    runStartedAt = Date.now();
+    debugLog.length = 0;
     updateStatus(runningText());
+    startWatch();
 
     const queue =
           tickets.map(id => ({ id, attempts: 0, afterId: null, notBefore: 0 }));
@@ -1878,6 +1945,7 @@ async function runQueue() {
     }
 
     await Promise.all(workers);
+    stopWatch();
 
     if (stopRequested) {
         running = false;
@@ -2153,6 +2221,7 @@ function destroy() {
     destroyed = true;
     running = false;
     paused = false;
+    stopWatch();
     domController.abort();
 
     if (systrayTimer) {
