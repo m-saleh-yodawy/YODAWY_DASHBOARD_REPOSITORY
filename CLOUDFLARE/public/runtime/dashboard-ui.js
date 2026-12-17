@@ -57,6 +57,36 @@
     let profileOpen = false;
     const expandedUsers = new Set();
     const expandedTools = new Set();
+    // Ordered By Warehouse (TOOL-012) stage presets. The tool's Start window only applies them; they are
+    // edited here and kept in the user's settings as preferences orderedByWh.preset1-3, each a JSON
+    // string {"name": "...", "stages": [ids]}. Same stages, ids and order as PICKABLE_STAGES in
+    // TOOLS/ordered-by-warehouse.js.
+    const ORDERED_PRESET_COUNT = 3;
+    const ORDERED_PRESET_KEY_PREFIX = 'orderedByWh.preset';
+    const ORDERED_PRESET_NAME_MAX = 24;
+    const ORDERED_PRESET_STAGES = Object.freeze([
+        [457, 'New'],
+        [549, 'On Hold'],
+        [458, 'Ordered By WH'],
+        [465, 'Parking Optional'],
+        [681, 'Edit Failures'],
+        [462, '1st Attempt'],
+        [463, '2nd Attempt'],
+        [464, '3rd Attempt'],
+        [467, "Can't reach Customer"],
+        [678, 'Searching for Items in Pharmacy'],
+        [679, 'Pending Pharmacy Reply'],
+        [469, 'Drugs available at Pharmacy'],
+        [680, 'Drugs NOT Available at Pharmacy'],
+        [539, 'Splitting'],
+        [509, 'Pending AM Action'],
+        [685, 'Confirmed Alternatives']
+    ]);
+    const ORDERED_PRESET_STAGE_IDS = new Set(ORDERED_PRESET_STAGES.map(([id]) => id));
+    let orderedPresetDraft = null;
+    let orderedPresetTab = 0;
+    let orderedPresetSaving = false;
+    let orderedPresetStatus = '';
     let visibilityDraft = null;
     let openVisibilityToolId = null;
     let visibilityMode = 'USERS';
@@ -2151,6 +2181,37 @@ body > .yd-modal-backdrop .yd-message-icon.success, #yd-dashboard-root .yd-messa
 #yd-dashboard-root .yd-tool-settings-placeholder > span:last-child { display: flex; flex-direction: column; gap: 1px; }
 #yd-dashboard-root .yd-tool-settings-placeholder strong { color: var(--text); font-size: 12px; }
 #yd-dashboard-root .yd-tool-settings-placeholder small { color: var(--muted); font-size: 12px; }
+#yd-dashboard-root .yd-ordered-presets { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#yd-dashboard-root .yd-ordered-presets-head { display: flex; flex-direction: column; gap: 4px; }
+#yd-dashboard-root .yd-ordered-presets-head strong { color: var(--text); font-size: 14px; font-weight: 600; }
+#yd-dashboard-root .yd-ordered-presets-head small { color: var(--muted); font-size: 12px; }
+#yd-dashboard-root .yd-ordered-preset-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#yd-dashboard-root .yd-ordered-preset-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 40px; margin: 0; padding: 0 16px; border: 1px solid var(--brand); border-radius: 20px; background: #fff; color: var(--brand-dark); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: none; }
+#yd-dashboard-root .yd-ordered-preset-tab span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#yd-dashboard-root .yd-ordered-preset-tab small { flex: 0 0 auto; min-width: 20px; padding: 0 4px; border-radius: 8px; background: #eee7ed; color: var(--brand-dark); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+#yd-dashboard-root .yd-ordered-preset-tab:hover { background: #f8f5f7; }
+#yd-dashboard-root .yd-ordered-preset-tab.is-selected { border-color: var(--brand); background: var(--brand); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+#yd-dashboard-root .yd-ordered-preset-tab.is-selected small { background: rgba(255, 255, 255, .2); color: #fff; }
+#yd-dashboard-root .yd-ordered-preset-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+#yd-dashboard-root .yd-ordered-preset-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+#yd-dashboard-root .yd-ordered-preset-panel .yd-field { max-width: 320px; }
+#yd-dashboard-root .yd-ordered-preset-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+#yd-dashboard-root .yd-ordered-preset-stages legend { margin: 0 0 4px; padding: 0; color: var(--text); font-size: 12px; font-weight: 600; }
+#yd-dashboard-root .yd-ordered-preset-stage { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; color: var(--text); font-size: 13px; cursor: pointer; }
+#yd-dashboard-root .yd-ordered-preset-stage span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#yd-dashboard-root .yd-ordered-preset-stage input { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+#yd-dashboard-root .yd-ordered-preset-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+#yd-dashboard-root .yd-ordered-preset-actions .yd-field-hint { flex: 1 1 auto; color: var(--muted); font-size: 12px; }
+#yd-dashboard-root .yd-ordered-preset-actions .yd-field-hint.is-saved { color: #1e6b3a; font-weight: 600; }
+/* The dashboard layer forces control radius and small-text colour with !important; presets keep the pill shape. */
+html body #yd-dashboard-root .yd-ordered-preset-tab { border-radius: 20px !important; }
+html body #yd-dashboard-root .yd-ordered-preset-tab small { border-radius: 8px !important; background: #eee7ed !important; color: var(--brand-dark) !important; font-size: 12px !important; }
+html body #yd-dashboard-root .yd-ordered-preset-tab.is-selected small { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+html body #yd-dashboard-root .yd-ordered-preset-actions .yd-field-hint.is-saved { color: #1e6b3a !important; }
+@media (max-width: 600px) {
+    #yd-dashboard-root .yd-ordered-preset-tab { padding: 0 8px; }
+    #yd-dashboard-root .yd-ordered-preset-tab small { display: none; }
+}
 #yd-dashboard-root .yd-tool-summary { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 #yd-dashboard-root .yd-tool-summary span { padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff; }
 
@@ -3641,6 +3702,90 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         return '<div class="yd-field"><label for="yd-metlife-split-account">MetLife Split Account</label><select id="yd-metlife-split-account" data-action="split-account-preference" class="yd-input" aria-label="MetLife Split Account"><option value="">Choose an account</option>' + options.map(option => '<option value="' + option.value + '"' + (value === option.value ? ' selected' : '') + '>' + option.label + '</option>').join('') + '</select><small class="yd-field-hint">This choice is saved to your personal Dashboard settings.</small></div>';
     };
 
+    const parseOrderedPreset = value => {
+        if (typeof value !== 'string' || !value) return { name: '', stages: [] };
+        try {
+            const data = JSON.parse(value);
+            const stages = Array.isArray(data?.stages) ? [...new Set(data.stages.map(Number).filter(id => ORDERED_PRESET_STAGE_IDS.has(id)))] : [];
+            return { name: stages.length ? String(data.name || '').trim().slice(0, ORDERED_PRESET_NAME_MAX) : '', stages };
+        } catch {
+            return { name: '', stages: [] };
+        }
+    };
+
+    const readOrderedPresets = settings => Array.from({ length: ORDERED_PRESET_COUNT }, (_, index) => parseOrderedPreset(settings?.preferences?.[ORDERED_PRESET_KEY_PREFIX + (index + 1)]));
+
+    const orderedPresetTabLabel = (preset, index) => String(preset?.name || '').trim() || 'Preset ' + (index + 1);
+
+    const renderOrderedPresetSettings = settings => {
+        if (!orderedPresetDraft) orderedPresetDraft = readOrderedPresets(settings);
+        const tab = Math.min(Math.max(orderedPresetTab, 0), ORDERED_PRESET_COUNT - 1);
+        const preset = orderedPresetDraft[tab];
+        const selected = new Set(preset.stages);
+        const disabled = orderedPresetSaving ? ' disabled' : '';
+        const tabs = orderedPresetDraft.map((item, index) => '<button type="button" class="yd-ordered-preset-tab' + (index === tab ? ' is-selected' : '') + '" data-action="ordered-preset-tab" data-index="' + index + '" role="tab" id="yd-ordered-preset-tab-' + index + '" aria-selected="' + String(index === tab) + '" aria-controls="yd-ordered-preset-panel"><span>' + escapeHTML(orderedPresetTabLabel(item, index)) + '</span><small>' + item.stages.length + '</small></button>').join('');
+        const stages = ORDERED_PRESET_STAGES.map(([id, name]) => '<label class="yd-ordered-preset-stage"><input type="checkbox" data-ordered-preset-stage="' + id + '"' + (selected.has(id) ? ' checked' : '') + disabled + '><span>' + escapeHTML(name) + '</span></label>').join('');
+        return '<div class="yd-ordered-presets">' +
+            '<div class="yd-ordered-presets-head"><strong>Stage presets</strong><small>The three buttons in the Start window. Pick the stages for each one, then save.</small></div>' +
+            '<div class="yd-ordered-preset-tabs" role="tablist" aria-label="Presets">' + tabs + '</div>' +
+            '<div class="yd-ordered-preset-panel" id="yd-ordered-preset-panel" role="tabpanel" aria-labelledby="yd-ordered-preset-tab-' + tab + '">' +
+            '<div class="yd-field"><label for="yd-ordered-preset-name">Name</label><input id="yd-ordered-preset-name" class="yd-input" type="text" data-ordered-preset-name maxlength="' + ORDERED_PRESET_NAME_MAX + '" value="' + escapeHTML(preset.name) + '" placeholder="Preset ' + (tab + 1) + '" autocomplete="off"' + disabled + '></div>' +
+            '<fieldset class="yd-ordered-preset-stages"' + disabled + '><legend>Stages</legend>' + stages + '</fieldset>' +
+            '</div>' +
+            '<div class="yd-ordered-preset-actions"><small class="yd-field-hint' + (orderedPresetStatus ? ' is-saved' : '') + '" id="yd-ordered-preset-status" role="status" aria-live="polite">' + escapeHTML(orderedPresetStatus || 'Saved to your personal Dashboard settings.') + '</small>' +
+            '<button type="button" class="yd-secondary" data-action="clear-ordered-preset"' + disabled + '>Clear preset</button>' +
+            '<button type="button" class="yd-primary" data-action="save-ordered-presets"' + disabled + (orderedPresetSaving ? ' aria-busy="true"' : '') + '>' + (orderedPresetSaving ? 'Saving…' : 'Save presets') + '</button></div>' +
+            '</div>';
+    };
+
+    const saveOrderedPresets = async () => {
+        if (orderedPresetSaving || !orderedPresetDraft || !context?.settings) return;
+        const named = orderedPresetDraft.findIndex(preset => preset.name.trim() && !preset.stages.length);
+        if (named >= 0) {
+            orderedPresetTab = named;
+            render();
+            showMessageDialog('Preset Not Saved', orderedPresetTabLabel(orderedPresetDraft[named], named) + ' has a name but no stages. Pick at least one stage, or clear the preset.');
+            return;
+        }
+        orderedPresetSaving = true;
+        orderedPresetStatus = '';
+        render();
+        try {
+            // Start from the newest settings, so a change made in another tab is kept.
+            if (typeof context.settings.load === 'function') await context.settings.load();
+            const updated = context.settings.getSettings();
+            const preferences = { ...(updated.preferences || {}) };
+            orderedPresetDraft.forEach((preset, index) => {
+                const key = ORDERED_PRESET_KEY_PREFIX + (index + 1);
+                const stages = ORDERED_PRESET_STAGES.map(([id]) => id).filter(id => preset.stages.includes(id));
+                if (stages.length) preferences[key] = JSON.stringify({ name: preset.name.trim().slice(0, ORDERED_PRESET_NAME_MAX), stages });
+                else delete preferences[key];
+            });
+            updated.preferences = preferences;
+            await context.settings.save(updated);
+            orderedPresetDraft = null;
+            orderedPresetStatus = 'Presets saved.';
+            showNotice('Ordered By Warehouse presets saved.');
+        } catch (error) {
+            showMessageDialog('Presets Not Saved', error?.message || 'Unable to save your presets.');
+        } finally {
+            orderedPresetSaving = false;
+            render();
+        }
+    };
+
+    const renderToolSettings = id => {
+        if (id === 'TOOL-003') return renderSplitAccountSettings(context.settings?.getSettings?.() || {});
+        if (id === 'TOOL-012' && context.settings?.isLoaded?.() !== false) {
+            try {
+                return renderOrderedPresetSettings(context.settings?.getSettings?.() || {});
+            } catch {
+                orderedPresetDraft = null;
+            }
+        }
+        return '<div class="yd-tool-settings-placeholder"><span class="yd-settings-placeholder-icon"><i class="yd-fa-icon fa-solid fa-sliders"></i></span><span><strong>User Settings</strong><small>No additional settings are available.</small></span></div>';
+    };
+
     const renderTools = () => {
         const allTools = getTools();
         const isSuperAdmin = context.userRole === 'SUPER_ADMIN';
@@ -3660,7 +3805,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             return '<details class="yd-tool-accordion-item" data-tool-accordion data-tool="' + escapeHTML(id) + '"' + expanded + '>' +
                 '<summary><span class="yd-tool-accordion-main">' + iconMarkup + '<span class="yd-tool-accordion-copy"><strong><span>' + escapeHTML(tool.name) + '</span></strong><small>' + escapeHTML(id) + '</small></span></span>' +
                 '<span class="yd-tool-accordion-actions">' + status + '<button type="button" class="yd-switch ' + (enabled ? 'on' : '') + (pending ? ' is-loading' : '') + '" data-action="toggle-my-tool" data-tool="' + escapeHTML(id) + '" data-enabled="' + String(enabled) + '" ' + (allowed && !pending ? '' : 'disabled') + ' role="switch" aria-checked="' + String(enabled) + '" aria-label="Toggle ' + escapeHTML(tool.name) + '"><span class="yd-switch-knob"></span></button></span></summary>' +
-                '<div class="yd-tool-accordion-body">' + (id === 'TOOL-003' ? renderSplitAccountSettings(context.settings?.getSettings?.() || {}) : '<div class="yd-tool-settings-placeholder"><span class="yd-settings-placeholder-icon"><i class="yd-fa-icon fa-solid fa-sliders"></i></span><span><strong>User Settings</strong><small>No additional settings are available.</small></span></div>') + '</div></details>';
+                '<div class="yd-tool-accordion-body">' + renderToolSettings(id) + '</div></details>';
         };
         const grouped = new Map();
         visibleTools.forEach(tool => {
@@ -5667,6 +5812,17 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const bindEvents = root => {
         root.addEventListener('change', async event => {
+            if (event.target.matches?.('[data-ordered-preset-stage]')) {
+                if (!orderedPresetDraft || orderedPresetSaving) return;
+                const preset = orderedPresetDraft[orderedPresetTab];
+                const stageId = Number(event.target.dataset.orderedPresetStage);
+                preset.stages = event.target.checked ? [...new Set([...preset.stages, stageId])] : preset.stages.filter(id => id !== stageId);
+                const count = root.querySelector('#yd-ordered-preset-tab-' + orderedPresetTab + ' small');
+                if (count) count.textContent = String(preset.stages.length);
+                const status = root.querySelector('#yd-ordered-preset-status');
+                if (orderedPresetStatus && status) { orderedPresetStatus = ''; status.classList.remove('is-saved'); status.textContent = 'Saved to your personal Dashboard settings.'; }
+                return;
+            }
             if (event.target.id === 'yd-logs-user-select') {
                 selectedLogUserId = String(event.target.value || '').trim().toUpperCase();
                 userLogsPage = 1;
@@ -5806,6 +5962,26 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             }
             const actionButton = event.target.closest('[data-action]');
             const dropdown = event.target.closest('.yd-dropdown');
+            if (actionButton?.dataset.action === 'ordered-preset-tab') {
+                event.preventDefault();
+                orderedPresetTab = Math.min(Math.max(Number(actionButton.dataset.index) || 0, 0), ORDERED_PRESET_COUNT - 1);
+                render();
+                root.querySelector('#yd-ordered-preset-tab-' + orderedPresetTab)?.focus();
+                return;
+            }
+            if (actionButton?.dataset.action === 'clear-ordered-preset') {
+                event.preventDefault();
+                if (!orderedPresetDraft || orderedPresetSaving) return;
+                orderedPresetDraft[orderedPresetTab] = { name: '', stages: [] };
+                orderedPresetStatus = '';
+                render();
+                return;
+            }
+            if (actionButton?.dataset.action === 'save-ordered-presets') {
+                event.preventDefault();
+                await saveOrderedPresets();
+                return;
+            }
             if (actionButton?.dataset.action === 'copy-portal-value') {
                 event.preventDefault();
                 event.stopPropagation();
@@ -5974,6 +6150,16 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         });
 
         root.addEventListener('input', event => {
+            if (event.target.matches('[data-ordered-preset-name]')) {
+                if (!orderedPresetDraft) return;
+                const preset = orderedPresetDraft[orderedPresetTab];
+                preset.name = String(event.target.value || '').slice(0, ORDERED_PRESET_NAME_MAX);
+                const label = root.querySelector('#yd-ordered-preset-tab-' + orderedPresetTab + ' span');
+                if (label) label.textContent = orderedPresetTabLabel(preset, orderedPresetTab);
+                const status = root.querySelector('#yd-ordered-preset-status');
+                if (orderedPresetStatus && status) { orderedPresetStatus = ''; status.classList.remove('is-saved'); status.textContent = 'Saved to your personal Dashboard settings.'; }
+                return;
+            }
             if (event.target.matches('[data-insurance-field][data-provider]')) {
                 const provider = String(event.target.dataset.provider || '');
                 const field = String(event.target.dataset.insuranceField || '');
