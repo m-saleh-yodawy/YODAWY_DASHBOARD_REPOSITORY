@@ -130,7 +130,7 @@ jobs:
           const noItemsSource = fs.readFileSync("TOOLS/no-items-automation.js", "utf8");
           if (!settingsEngine.includes("const enqueueMutation") || !settingsEngine.includes("const mergeSettings") || !settingsEngine.includes("const resolveUserToolState")) failures.push("USER ENABLED: settings mutation queue or shared state resolver is missing.");
           if (!dashboardUI.includes("resolveUserToolState?.(context.userSettings, userId, tool.id)")) failures.push("USER ENABLED: dashboard permissions view does not use the settings resolver.");
-          const userSettingsFallback = /userToolSettings\\[tool\\.id\\]\\s*\\|\\|\\s*\\(\\['TOOL-019',\\s*'TOOL-025'\\]\\.includes\\(tool\\.id\\)\\s*\\?\\s*'ENABLED'\\s*:\\s*'DISABLED'\\)/.test(dashboardUI);
+          const userSettingsFallback = /userToolSettings\[tool\.id\]\s*\|\|\s*\(\['TOOL-019',\s*'TOOL-025'\]\.includes\(tool\.id\)\s*\?\s*'ENABLED'\s*:\s*'DISABLED'\)/.test(dashboardUI);
           if (!userSettingsFallback) failures.push("USER ENABLED: live-update compatibility fallback is missing.");
           if (!dashboardUI.includes("await context.api.refresh();")) failures.push("USER ENABLED: SUPER ADMIN tool changes do not refresh the displayed user settings.");
           const confirmationSource = fs.readFileSync(path.join(root, "confirmation-type.js"), "utf8");
