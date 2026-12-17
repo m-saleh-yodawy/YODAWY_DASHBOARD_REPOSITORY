@@ -19,9 +19,16 @@
     if (registry[TOOL_ID]?.destroy?.() === false || window[INSTANCE_KEY]?.destroy?.() === false) return;
     if (registry[TOOL_ID]) delete registry[TOOL_ID];
 
+    const QUOTATION_TEAM_ID = 69;
+    // Tickets wait in "New" (457); Ordered By WH is 458. Odoo's own stage change sets previous_state_id to
+    // the ticket's stage before the move, so the tool writes the stage it read from the ticket.
+    const SOURCE_STAGE_ID = 457;
     const ORDERED_STAGE_ID = 458;
-    const PREVIOUS_STATE_ID = 467;
     const MAX_CONCURRENT = 10;
+    // Failed to get alternatives, an error or any answer other than the limited items: 3 attempts in all.
+    // A ticket waiting for its next attempt goes to the back of the queue, so it never holds up the others.
+    const MAX_ATTEMPTS = 3;
+    const RETRY_DELAY_MS = 5000;
     // Google Material Symbols (Outlined, Apache 2.0) as inline SVG.
     const ICONS = Object.freeze({
         close: '<svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>',
@@ -46,7 +53,6 @@
     let orderedProgress = 0;
     let deletedLogs = 0;
     let skippedTickets = 0;
-    let failedTickets = 0;
     // Whole-run progress: every ticket has three steps (fetch, match, note and move), so the bar moves
     // across the entire automation instead of jumping once per finished ticket.
     const STEPS_PER_TICKET = 3;
@@ -123,25 +129,59 @@
         return data.result;
     }
 
-    function getVisibleTickets() {
-        const ids = [];
+    // ---- Ticket list -------------------------------------------------------------------------
+    // The tickets come from Odoo, never from the rows on screen: the list's own search (its filters,
+    // all pages and all groups, read from Odoo's list model) narrowed to Quotation Station tickets in
+    // New. When the list model is not reachable, every New ticket of Quotation Station.
+    function m2oId(value) {
+        return Number(Array.isArray(value) ? value[0] : value) || 0;
+    }
 
-        document.querySelectorAll('tr.o_data_row').forEach(row => {
-            const match =
-                  (row.textContent || '').match(/#(\d+)/);
+    function getListSearch() {
+        const values = value => Array.isArray(value) ? value : value instanceof Map || value instanceof Set ? [...value.values()] : value && typeof value === 'object' ? Object.values(value) : [];
+        const services = window.odoo?.__DEBUG__?.services || {};
+        const queue = [services['web.web_client'], ...values(services), window.odoo?.__DEBUG__?.root].filter(Boolean);
+        const visited = new WeakSet();
+        let budget = 4000;
+        while (queue.length && budget-- > 0) {
+            const candidate = queue.shift();
+            if (!candidate || typeof candidate !== 'object' || visited.has(candidate)) continue;
+            visited.add(candidate);
+            try {
+                if (candidate.modelName === 'helpdesk.ticket' && candidate.handle && typeof candidate.model?.get === 'function' && !candidate.isDestroyed?.()) {
+                    const state = candidate.model.get(candidate.handle, { raw: true });
+                    if (state && Array.isArray(state.domain) && (candidate.viewType === 'list' || state.groupedBy?.length || Array.isArray(state.res_ids))) {
+                        const order = (state.orderedBy || []).filter(item => item?.name).map(item => `${item.name} ${item.asc === false ? 'desc' : 'asc'}`).join(', ');
+                        return { domain: state.domain, order };
+                    }
+                }
+                queue.push(...values(candidate.__parentedChildren), candidate.action_manager, candidate.actionManager, candidate.currentController, candidate.controller, candidate.widget, typeof candidate.getCurrentController === 'function' ? candidate.getCurrentController() : null);
+            } catch {}
+        }
+        return null;
+    }
 
-            if (!match) {
-                return;
-            }
+    async function loadTickets() {
+        const station = [['team_id', '=', QUOTATION_TEAM_ID], ['stage_id', '=', SOURCE_STAGE_ID]];
+        const view = getListSearch();
+        // Two complete domains side by side are joined with AND.
+        const domain = view?.domain?.length ? [...view.domain, ...station] : station;
+        const rows = await rpc('/web/dataset/call_kw/helpdesk.ticket/search_read', 'helpdesk.ticket', 'search_read', [domain], { fields: ['id', 'stage_id'], order: view?.order || 'id asc', context: getContext() });
+        const seen = new Set();
+        const tickets = [];
+        for (const row of Array.isArray(rows) ? rows : []) {
+            const id = Number(row.id);
+            if (!Number.isSafeInteger(id) || seen.has(id)) continue;
+            seen.add(id);
+            tickets.push(id);
+        }
+        return { tickets, fromView: Boolean(view) };
+    }
 
-            const id = Number(match[1]);
-
-            if (id && !ids.includes(id)) {
-                ids.push(id);
-            }
-        });
-
-        return ids;
+    // The ticket as Odoo has it right before Fetch: still in Quotation Station and still New.
+    async function readTicketStage(ticketId) {
+        const row = (await rpc('/web/dataset/call_kw/helpdesk.ticket/read', 'helpdesk.ticket', 'read', [[ticketId], ['stage_id', 'team_id']], { context: getContext() }))?.[0];
+        return { stageId: m2oId(row?.stage_id), teamId: m2oId(row?.team_id) };
     }
 
     // ---- Fetch and limited items ------------------------------------------------------------
@@ -330,7 +370,7 @@
         await rpc('/web/dataset/call_kw/helpdesk.ticket/message_post', 'helpdesk.ticket', 'message_post', [[ticketId]], { body, message_type: 'comment', subtype_xmlid: 'mail.mt_note', context });
     }
 
-    async function moveToOrderedByWH(ticketId) {
+    async function moveToOrderedByWH(ticketId, previousStageId) {
         const context = {
             ...getContext(),
             active_id: ticketId,
@@ -346,7 +386,7 @@
                 [ticketId],
                 {
                     stage_id: ORDERED_STAGE_ID,
-                    previous_state_id: PREVIOUS_STATE_ID
+                    previous_state_id: previousStageId
                 }
             ],
             { context }
@@ -451,43 +491,66 @@
         return [...seen.values()];
     }
 
-    // ---- One ticket ---------------------------------------------------------------------------
-    // Outcomes: 'ordered' (moved to Ordered By WH, Fetch messages kept, log note added), 'clean' (no
-    // ordered item, the Fetch messages removed), 'skipped' (any other Fetch answer, nothing touched).
-    async function processTicket(ticketId) {
-        if (!running || destroyed) return 'skipped';
-        let afterId;
-        try {
-            afterId = await getNewestMessageId(ticketId);
-        } catch {
-            return 'skipped';
-        }
+    // ---- One attempt on one ticket ----------------------------------------------------------
+    // Outcomes:
+    //   'ordered' moved to Ordered By WH (Fetch messages kept, log note added)
+    //   'clean'   no ordered item; the Fetch messages were removed
+    //   'skip'    No items need to check, or the ticket is no longer New in Quotation Station
+    //   'retry'   Failed to get alternatives, an error, or any answer other than the limited items
+    // job.afterId is the ticket's newest message before its first Fetch, so messages left by an earlier
+    // attempt are still the tool's to remove.
+    const NO_ITEMS_TEXT = /no\s+items?\s+(?:need|needs)\s+to\s+(?:be\s+)?check/i;
+
+    function answerText(value) {
+        if (typeof value === 'string') return value;
+        try { return JSON.stringify(value ?? ''); } catch { return String(value || ''); }
+    }
+
+    function errorText(error) {
+        const details = error?.data || error?.odooError?.data || {};
+        return [error?.message, details.message, details.name, error?.odooError?.message].filter(Boolean).join(' ');
+    }
+
+    async function processTicket(job) {
+        if (!running || destroyed) return 'retry';
+        const ticketId = job.id;
+        const [ticket, newestId] = await Promise.all([readTicketStage(ticketId), getNewestMessageId(ticketId)]);
+        if (ticket.teamId !== QUOTATION_TEAM_ID || ticket.stageId !== SOURCE_STAGE_ID) return 'skip';
+        if (job.afterId === null) job.afterId = newestId;
+        const afterId = job.afterId;
         let action;
         try {
             action = await fetchSuitableAlternatives(ticketId);
-        } catch {
-            return 'skipped';
+        } catch (error) {
+            return NO_ITEMS_TEXT.test(errorText(error)) ? 'skip' : 'retry';
         }
         markStep(ticketId, 1);
+        if (NO_ITEMS_TEXT.test(answerText(action))) return 'skip';
         const wizardId = action && typeof action === 'object' && action.res_model === WIZARD_MODEL ? Number(action.res_id) || 0 : 0;
         const [wizardItems, logs] = await Promise.all([
             wizardId ? readWizardLimitedItems(wizardId, ticketId).catch(() => null) : Promise.resolve(null),
             readFetchLogs(ticketId, afterId).catch(() => null)
         ]);
         const tableItems = (logs?.tables || []).flatMap(message => tableLimitedItems(message.body));
-        // Neither the modal nor the table: any other answer skips the ticket.
-        if (!wizardId && !tableItems.length) return 'skipped';
+        // Neither the modal nor the table: any other answer.
+        if (!wizardId && !tableItems.length) return 'retry';
         const payloadItems = (logs?.payloads || []).flatMap(message => payloadHzbs(message.body)).map(hzb => ({ hzb, limitedDrug: hzb }));
-        // The limited items could not be read from anywhere: decide nothing.
-        if (wizardItems === null && !tableItems.length && !payloadItems.length) return 'skipped';
+        // The limited items could not be read from anywhere: decide nothing yet.
+        if (wizardItems === null && !tableItems.length && !payloadItems.length) return 'retry';
         const limited = uniqueByHzb([...(wizardItems || []), ...tableItems, ...payloadItems]);
         const matches = limited.filter(item => ORDERED_CODES.has(item.hzb));
         markStep(ticketId, 2);
         if (matches.length) {
             orderedFound++;
             updateStats();
-            // Move first, then the log note: an ordered ticket leaves the queue before anything else.
-            await moveToOrderedByWH(ticketId);
+            // Move first, then the log note: an ordered ticket leaves New before anything else happens.
+            try {
+                await moveToOrderedByWH(ticketId, ticket.stageId);
+            } catch (error) {
+                orderedFound--;
+                updateStats();
+                throw error;
+            }
             orderedProgress++;
             addReportRows(ticketId, matches);
             updateStats();
@@ -536,6 +599,9 @@
             progressEl.textContent =
                 `${orderedProgress}/${orderedFound}`;
         }
+
+        const skippedEl = document.getElementById('ordered-skipped');
+        if (skippedEl) skippedEl.textContent = skippedTickets;
 
         if (codeEl) {
             codeEl.textContent =
@@ -1189,7 +1255,8 @@
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-info{display:inline-flex!important;align-items:center!important;gap:8px!important;flex:0 0 auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;white-space:nowrap!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-label{color:#5c5560!important;font-size:12px!important;font-weight:500!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-code-count{display:inline-flex!important;align-items:center!important;height:24px!important;padding:0 8px!important;border-radius:8px!important;background:#eee7ed!important;color:#68465f!important;font-size:13px!important;font-weight:500!important;font-variant-numeric:tabular-nums!important}
-            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+            html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stats{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0!important}
+            @media(max-width:600px){html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) #ordered-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;min-height:72px!important;padding:12px 16px!important;border:1px solid #e8e2e7!important;border-radius:12px!important;background:#fff!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat-label{color:#5c5560!important;font-size:12px!important;font-weight:500!important;line-height:16px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
             html body #ordered-panel:is(#ordered-panel,#yd-lift#yd-lift#yd-lift#yd-lift#yd-lift) .ordered-stat-value{margin:0!important;color:#1d1b1e!important;font-size:22px!important;font-weight:500!important;line-height:28px!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}
@@ -1261,6 +1328,10 @@
                     <div class="ordered-stat">
                         <div class="ordered-stat-label">Ordered moved</div>
                         <div id="ordered-progress-count" class="ordered-stat-value">0/0</div>
+                    </div>
+                    <div class="ordered-stat">
+                        <div class="ordered-stat-label">Skipped tickets</div>
+                        <div id="ordered-skipped" class="ordered-stat-value">0</div>
                     </div>
                 </div>
 
@@ -1524,24 +1595,48 @@ function updateProgress() {
     if (count) count.textContent = `${percent}% · ${completed}/${total} tickets`;
 }
 
+// Workers take the next ticket that is due. A ticket that needs another attempt goes to the back of the
+// queue with a short wait, so the other tickets keep moving in the meantime.
+function nextDueJob(queue) {
+    const now = Date.now();
+    const index = queue.findIndex(job => job.notBefore <= now);
+    return index === -1 ? null : queue.splice(index, 1)[0];
+}
+
 async function runWorker(queue) {
-    while (queue.length && running && !destroyed && !stopRequested) {
+    while (running && !destroyed && !stopRequested) {
         while (paused && running && !destroyed && !stopRequested) await sleep(100);
         if (!running || destroyed || stopRequested) return;
-        const ticketId = queue.shift();
-        activeWorkers++;
-        try {
-            const outcome = await processTicket(ticketId);
-            if (outcome === 'skipped') skippedTickets++;
-        } catch {
-            // A failed stage move or chatter call: count it and go on with the next ticket.
-            failedTickets++;
+        if (!queue.length) {
+            // Another worker may still put a ticket back for a retry.
+            if (!activeWorkers) return;
+            await sleep(200);
+            continue;
         }
-        finally {
+        const job = nextDueJob(queue);
+        if (!job) {
+            const wait = Math.min(...queue.map(item => item.notBefore)) - Date.now();
+            await sleep(Math.max(50, Math.min(500, wait)));
+            continue;
+        }
+        activeWorkers++;
+        let outcome;
+        try {
+            job.attempts++;
+            outcome = await processTicket(job);
+        } catch {
+            outcome = 'retry';
+        } finally {
             activeWorkers--;
         }
         if (destroyed || stopRequested) return;
-        markStep(ticketId, STEPS_PER_TICKET);
+        if (outcome === 'retry' && job.attempts < MAX_ATTEMPTS && running) {
+            job.notBefore = Date.now() + RETRY_DELAY_MS;
+            queue.push(job);
+            continue;
+        }
+        if (outcome === 'retry' || outcome === 'skip') skippedTickets++;
+        markStep(job.id, STEPS_PER_TICKET);
         completed++;
         updateProgress();
         updateStats();
@@ -1567,8 +1662,25 @@ async function runQueue() {
 
     processing = true;
 
-    const tickets =
-          getVisibleTickets();
+    updateStatus('LOADING TICKETS');
+
+    let tickets = [];
+
+    try {
+        ({ tickets } = await loadTickets());
+    } catch {
+        updateStatus('ERROR');
+        processing = false;
+        running = false;
+        paused = false;
+        updateControls();
+        return;
+    }
+
+    if (destroyed || stopRequested || !running) {
+        processing = false;
+        return;
+    }
 
     if (!tickets.length) {
         updateStatus(
@@ -1592,7 +1704,6 @@ async function runQueue() {
     orderedProgress = 0;
     deletedLogs = 0;
     skippedTickets = 0;
-    failedTickets = 0;
     ticketSteps = new Map();
     report = [];
     lastLogFormat = 0;
@@ -1603,7 +1714,7 @@ async function runQueue() {
     updateStatus('RUNNING');
 
     const queue =
-          [...tickets];
+          tickets.map(id => ({ id, attempts: 0, afterId: null, notBefore: 0 }));
 
     const workers = [];
 
@@ -1636,7 +1747,7 @@ async function runQueue() {
         updateProgress();
 
         updateStatus(
-            `FINISHED • ${orderedProgress} ORDERED • ${skippedTickets} SKIPPED${failedTickets ? ` • ${failedTickets} FAILED` : ''}`
+            `FINISHED • ${orderedProgress} ORDERED • ${skippedTickets} SKIPPED`
             );
 
         running = false;
@@ -1677,7 +1788,6 @@ function startAutomation() {
     orderedProgress = 0;
     deletedLogs = 0;
     skippedTickets = 0;
-    failedTickets = 0;
     ticketSteps = new Map();
     report = [];
 
