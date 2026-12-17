@@ -91,7 +91,7 @@
       "icon": "fa-solid fa-cart-shopping",
       "description": "Automate ordered-by-warehouse workflows.",
       "enabled": true,
-      "sha256": "aa313fd54a415b98a6365ba6d5b8eb4f4210b9b48c7007394778ff7525b95e3b",
+      "sha256": "b34de617db2f8ad9a9006da2892e9fd4ab2dbb04e235189a2cbda62bab735576",
       "matches": [
         "https://odoo.yodawy.com/web*"
       ]

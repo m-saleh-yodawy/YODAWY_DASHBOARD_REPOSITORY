@@ -45,7 +45,13 @@
     const PICKABLE_STAGE_IDS = new Set(PICKABLE_STAGES.map(([id]) => id));
     const STAGE_STORAGE_KEY = 'yd-ordered-by-wh-stages';
     let activeStageIds = new Set();
-    const MAX_CONCURRENT = 10;
+    // Tickets worked on at the same time. Every one runs Fetch Suitable Alternatives on the Odoo server,
+    // which is heavy: more than a few at once from one user can leave Odoo answering none of them.
+    const MAX_CONCURRENT = 4;
+    // An Odoo request that gets no answer in time is abandoned and the ticket gets its next attempt,
+    // so one stuck request can never freeze the run. Fetch Suitable Alternatives gets longer.
+    const RPC_TIMEOUT_MS = 60000;
+    const FETCH_TIMEOUT_MS = 120000;
     // Failed to get alternatives, an error or any answer other than the limited items: 3 attempts in all.
     // A ticket waiting for its next attempt goes to the back of the queue, so it never holds up the others.
     const MAX_ATTEMPTS = 3;
@@ -136,14 +142,27 @@
         };
     }
 
-    async function rpc(url, model, method, args, kwargs = {}) {
-        const response = await fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { model, method, args, kwargs }, id: Date.now() + Math.random() })
-        });
-        const data = await response.json().catch(() => null);
+    async function rpc(url, model, method, args, kwargs = {}, timeoutMs = RPC_TIMEOUT_MS) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let response;
+        let data;
+        try {
+            response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { model, method, args, kwargs }, id: Date.now() + Math.random() }),
+                signal: controller.signal
+            });
+            data = await response.json().catch(() => null);
+        } catch (error) {
+            if (controller.signal.aborted) throw new Error(`Odoo did not answer ${method} within ${Math.round(timeoutMs / 1000)} s`);
+            throw error;
+        } finally {
+            clearTimeout(timer);
+        }
+        if (controller.signal.aborted) throw new Error(`Odoo did not answer ${method} within ${Math.round(timeoutMs / 1000)} s`);
         if (!response.ok || !data) throw new Error(`Odoo RPC request failed (${response.status})`);
         if (data.error) {
             const details = data.error.data || {};
@@ -248,7 +267,7 @@
     }
 
     async function fetchSuitableAlternatives(ticketId) {
-        return rpc('/web/dataset/call_button', 'helpdesk.ticket', 'action_fetch_suitable_alternatives', [[ticketId]], { context: ticketContext(ticketId) });
+        return rpc('/web/dataset/call_button', 'helpdesk.ticket', 'action_fetch_suitable_alternatives', [[ticketId]], { context: ticketContext(ticketId) }, FETCH_TIMEOUT_MS);
     }
 
     async function getWizardLineModel() {
@@ -565,6 +584,9 @@
         const payloadItems = (logs?.payloads || []).flatMap(message => payloadHzbs(message.body)).map(hzb => ({ hzb, limitedDrug: hzb }));
         // The limited items could not be read from anywhere: decide nothing yet.
         if (wizardItems === null && !tableItems.length && !payloadItems.length) return 'retry';
+        // Odoo opened the modal but it could not be read (an error or no answer in time). Its "no selected
+        // alternatives" list is not in the table, so deciding without it could miss an ordered item.
+        if (wizardId && wizardItems === null) return 'retry';
         const limited = uniqueByHzb([...(wizardItems || []), ...tableItems, ...payloadItems]);
         const matches = limited.filter(item => ORDERED_CODES.has(item.hzb));
         markStep(ticketId, 2);
