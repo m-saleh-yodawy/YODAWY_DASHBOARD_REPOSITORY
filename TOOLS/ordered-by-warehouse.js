@@ -60,10 +60,9 @@
     });
     // Three stage presets per user. They are set in the dashboard (My tools > Ordered By Warehouse)
     // and kept in the user's dashboard settings (Cloudflare D1) as preferences: each value is a JSON
-    // string {"name": "...", "stages": [ids]}. The Start window only applies them.
+    // string {"stages": [ids]}. Their names are fixed (Preset 1-3). The Start window only applies them.
     const PRESET_COUNT = 3;
     const PRESET_KEY_PREFIX = 'orderedByWh.preset';
-    const PRESET_NAME_MAX = 24;
 
     let ORDERED_CODES = new Set();
     let running = false;
@@ -1867,16 +1866,23 @@ function parsePreset(value) {
         const stages = Array.isArray(data?.stages)
             ? [...new Set(data.stages.map(Number).filter(id => PICKABLE_STAGE_IDS.has(id)))]
             : [];
-        if (!stages.length) return null;
-        const name = String(data.name || '').trim().slice(0, PRESET_NAME_MAX);
-        return { name, stages };
+        return stages.length ? { stages } : null;
     } catch {
         return null;
     }
 }
 
 async function refreshPresets() {
-    try { await settingsEngine()?.load(); } catch {}
+    // load() reads the dashboard's bootstrap snapshot, so refresh that from the server first. If the
+    // refresh fails, keep the settings already in memory rather than load an older snapshot.
+    const engine = settingsEngine();
+    const api = window.YODAWY_API_ENGINE;
+    if (engine && typeof api?.refresh === 'function') {
+        try {
+            await api.refresh();
+            await engine.load();
+        } catch {}
+    }
     return readPresets();
 }
 
@@ -1933,7 +1939,7 @@ async function openStagePicker() {
     const presetNote = dialog.querySelector('#ordered-preset-note');
     let presets = readPresets();
     const stageName = id => stages.find(stage => stage.id === id)?.name || PICKABLE_STAGES.find(([stageId]) => stageId === id)?.[1] || String(id);
-    const presetLabel = (preset, index) => preset ? (preset.name || (preset.stages.length === 1 ? stageName(preset.stages[0]) : `Preset ${index + 1}`)) : `Preset ${index + 1}`;
+    const presetLabel = index => `Preset ${index + 1}`;
     const sameStages = (a, b) => a.length === b.length && a.every(id => b.includes(id));
     const markActivePreset = () => {
         const ids = picked();
@@ -1947,7 +1953,7 @@ async function openStagePicker() {
     const renderPresets = () => {
         const ready = stages.length > 0;
         presetRow.innerHTML = presets.map((preset, index) => {
-            const label = presetLabel(preset, index);
+            const label = presetLabel(index);
             const title = preset ? preset.stages.map(stageName).join(', ') : 'Not set. Set it in the dashboard: My tools > Ordered By Warehouse.';
             return `<button type="button" class="ordered-preset${preset ? '' : ' is-empty'}" data-preset-apply="${index}" aria-pressed="false" title="${escapeHtml(title)}"${ready && preset ? '' : ' disabled'}><span class="ordered-preset-label">${escapeHtml(label)}</span></button>`;
         }).join('');
