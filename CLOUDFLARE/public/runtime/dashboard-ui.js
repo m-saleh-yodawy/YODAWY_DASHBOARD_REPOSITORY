@@ -57,6 +57,36 @@
     let profileOpen = false;
     const expandedUsers = new Set();
     const expandedTools = new Set();
+    // Ordered By Warehouse (TOOL-012) stage presets. The tool's Start window only applies them; they are
+    // edited here and kept in the user's settings as preferences orderedByWh.preset1-3, each a JSON
+    // string {"stages": [ids]}. Names are fixed (Preset 1-3); all three start empty. Same stages,
+    // ids and order as PICKABLE_STAGES in
+    // TOOLS/ordered-by-warehouse.js.
+    const ORDERED_PRESET_COUNT = 3;
+    const ORDERED_PRESET_KEY_PREFIX = 'orderedByWh.preset';
+    const ORDERED_PRESET_STAGES = Object.freeze([
+        [457, 'New'],
+        [549, 'On Hold'],
+        [458, 'Ordered By WH'],
+        [465, 'Parking Optional'],
+        [681, 'Edit Failures'],
+        [462, '1st Attempt'],
+        [463, '2nd Attempt'],
+        [464, '3rd Attempt'],
+        [467, "Can't reach Customer"],
+        [678, 'Searching for Items in Pharmacy'],
+        [679, 'Pending Pharmacy Reply'],
+        [469, 'Drugs available at Pharmacy'],
+        [680, 'Drugs NOT Available at Pharmacy'],
+        [539, 'Splitting'],
+        [509, 'Pending AM Action'],
+        [685, 'Confirmed Alternatives']
+    ]);
+    const ORDERED_PRESET_STAGE_IDS = new Set(ORDERED_PRESET_STAGES.map(([id]) => id));
+    let orderedPresetDraft = null;
+    let orderedPresetTab = 0;
+    let orderedPresetSaving = false;
+    let orderedPresetStatus = '';
     let visibilityDraft = null;
     let openVisibilityToolId = null;
     let visibilityMode = 'USERS';
@@ -1503,6 +1533,14 @@ body > .yd-modal-backdrop .yd-user-password-value input:focus {
     border-color: var(--brand);
     box-shadow: 0 0 0 2px var(--brand-ring);
 }
+body > .yd-modal-backdrop .yd-modal-note {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+#yd-dashboard-root .yd-ctopia-extension-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+#yd-dashboard-root .yd-ctopia-extension-cell .yd-id-badge[data-empty="true"] { color: var(--muted); font-style: italic; }
 body > .yd-modal-backdrop .yd-user-password-message {
     margin: 0;
     color: var(--muted);
@@ -2113,9 +2151,9 @@ body > .yd-modal-backdrop .yd-message-icon.success, #yd-dashboard-root .yd-messa
 #yd-dashboard-root .yd-tool-accordion-copy strong { display: inline-flex; align-items: center; gap: 8px; overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 #yd-dashboard-root .yd-tool-inline-icon { display: grid !important; place-items: center !important; width: 22px !important; height: 22px !important; flex: 0 0 22px !important; border: 1px solid #eadfe8 !important; border-radius: 8px !important; background: #f4eff2 !important; color: #875a7b !important; overflow: visible !important; }
 #yd-dashboard-root .yd-tool-inline-icon svg { display: block !important; width: 15px !important; height: 15px !important; max-width: none !important; max-height: none !important; stroke: currentColor !important; }
-#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid { display: inline-block !important; width: 15px !important; height: 15px !important; font-family: "YD Font Awesome 6 Free" !important; font-weight: 900 !important; font-size: 15px !important; font-style: normal !important; line-height: 1 !important; }
-#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid.fa-cubes::before { content: "\\f1b3"; }
-#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid.fa-cart-shopping::before { content: "\\f07a"; }
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid { display: inline-block !important; width: 15px !important; height: 15px !important; font-family: "YD Material Symbols" !important; font-weight: 400 !important; font-size: 15px !important; font-style: normal !important; line-height: 1 !important; }
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid.fa-cubes::before { content: "inventory_2"; }
+#yd-dashboard-root .yd-tool-inline-icon > i.fa-solid.fa-cart-shopping::before { content: "shopping_cart"; }
 #yd-dashboard-root .yd-tool-accordion-copy small { color: var(--muted); font-size: 12px; }
 #yd-dashboard-root .yd-tool-accordion-actions { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
 #yd-dashboard-root .yd-tool-settings-placeholder {
@@ -2143,6 +2181,36 @@ body > .yd-modal-backdrop .yd-message-icon.success, #yd-dashboard-root .yd-messa
 #yd-dashboard-root .yd-tool-settings-placeholder > span:last-child { display: flex; flex-direction: column; gap: 1px; }
 #yd-dashboard-root .yd-tool-settings-placeholder strong { color: var(--text); font-size: 12px; }
 #yd-dashboard-root .yd-tool-settings-placeholder small { color: var(--muted); font-size: 12px; }
+#yd-dashboard-root .yd-ordered-presets { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#yd-dashboard-root .yd-ordered-presets-head { display: flex; flex-direction: column; gap: 4px; }
+#yd-dashboard-root .yd-ordered-presets-head strong { color: var(--text); font-size: 14px; font-weight: 600; }
+#yd-dashboard-root .yd-ordered-presets-head small { color: var(--muted); font-size: 12px; }
+#yd-dashboard-root .yd-ordered-preset-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#yd-dashboard-root .yd-ordered-preset-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 40px; margin: 0; padding: 0 16px; border: 1px solid var(--brand); border-radius: 20px; background: #fff; color: var(--brand-dark); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: none; }
+#yd-dashboard-root .yd-ordered-preset-tab span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#yd-dashboard-root .yd-ordered-preset-tab small { flex: 0 0 auto; min-width: 20px; padding: 0 4px; border-radius: 8px; background: #eee7ed; color: var(--brand-dark); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+#yd-dashboard-root .yd-ordered-preset-tab:hover { background: #f8f5f7; }
+#yd-dashboard-root .yd-ordered-preset-tab.is-selected { border-color: var(--brand); background: var(--brand); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+#yd-dashboard-root .yd-ordered-preset-tab.is-selected small { background: rgba(255, 255, 255, .2); color: #fff; }
+#yd-dashboard-root .yd-ordered-preset-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+#yd-dashboard-root .yd-ordered-preset-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+#yd-dashboard-root .yd-ordered-preset-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+#yd-dashboard-root .yd-ordered-preset-stages legend { margin: 0 0 4px; padding: 0; color: var(--text); font-size: 12px; font-weight: 600; }
+#yd-dashboard-root .yd-ordered-preset-stage { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; color: var(--text); font-size: 13px; cursor: pointer; }
+#yd-dashboard-root .yd-ordered-preset-stage span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#yd-dashboard-root .yd-ordered-preset-stage input { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+#yd-dashboard-root .yd-ordered-preset-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+#yd-dashboard-root .yd-ordered-preset-actions .yd-field-hint { flex: 1 1 auto; color: var(--muted); font-size: 12px; }
+#yd-dashboard-root .yd-ordered-preset-actions .yd-field-hint.is-saved { color: #1e6b3a; font-weight: 600; }
+/* The dashboard layer forces control radius and small-text colour with !important; presets keep the pill shape. */
+html body #yd-dashboard-root .yd-ordered-preset-tab { border-radius: 20px !important; }
+html body #yd-dashboard-root .yd-ordered-preset-tab small { border-radius: 8px !important; background: #eee7ed !important; color: var(--brand-dark) !important; font-size: 12px !important; }
+html body #yd-dashboard-root .yd-ordered-preset-tab.is-selected small { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+html body #yd-dashboard-root .yd-ordered-preset-actions .yd-field-hint.is-saved { color: #1e6b3a !important; }
+@media (max-width: 600px) {
+    #yd-dashboard-root .yd-ordered-preset-tab { padding: 0 8px; }
+    #yd-dashboard-root .yd-ordered-preset-tab small { display: none; }
+}
 #yd-dashboard-root .yd-tool-summary { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 #yd-dashboard-root .yd-tool-summary span { padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff; }
 
@@ -3633,6 +3701,87 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         return '<div class="yd-field"><label for="yd-metlife-split-account">MetLife Split Account</label><select id="yd-metlife-split-account" data-action="split-account-preference" class="yd-input" aria-label="MetLife Split Account"><option value="">Choose an account</option>' + options.map(option => '<option value="' + option.value + '"' + (value === option.value ? ' selected' : '') + '>' + option.label + '</option>').join('') + '</select><small class="yd-field-hint">This choice is saved to your personal Dashboard settings.</small></div>';
     };
 
+    const parseOrderedPreset = value => {
+        if (typeof value !== 'string' || !value) return { stages: [] };
+        try {
+            const data = JSON.parse(value);
+            const stages = Array.isArray(data?.stages) ? [...new Set(data.stages.map(Number).filter(id => ORDERED_PRESET_STAGE_IDS.has(id)))] : [];
+            return { stages };
+        } catch {
+            return { stages: [] };
+        }
+    };
+
+    const readOrderedPresets = settings => Array.from({ length: ORDERED_PRESET_COUNT }, (_, index) => parseOrderedPreset(settings?.preferences?.[ORDERED_PRESET_KEY_PREFIX + (index + 1)]));
+
+    const orderedPresetTabLabel = index => 'Preset ' + (index + 1);
+
+    const renderOrderedPresetSettings = settings => {
+        if (!orderedPresetDraft) orderedPresetDraft = readOrderedPresets(settings);
+        const tab = Math.min(Math.max(orderedPresetTab, 0), ORDERED_PRESET_COUNT - 1);
+        const preset = orderedPresetDraft[tab];
+        const selected = new Set(preset.stages);
+        const disabled = orderedPresetSaving ? ' disabled' : '';
+        const tabs = orderedPresetDraft.map((item, index) => '<button type="button" class="yd-ordered-preset-tab' + (index === tab ? ' is-selected' : '') + '" data-action="ordered-preset-tab" data-index="' + index + '" role="tab" id="yd-ordered-preset-tab-' + index + '" aria-selected="' + String(index === tab) + '" aria-controls="yd-ordered-preset-panel"><span>' + escapeHTML(orderedPresetTabLabel(index)) + '</span><small>' + item.stages.length + '</small></button>').join('');
+        const stages = ORDERED_PRESET_STAGES.map(([id, name]) => '<label class="yd-ordered-preset-stage"><input type="checkbox" data-ordered-preset-stage="' + id + '"' + (selected.has(id) ? ' checked' : '') + disabled + '><span>' + escapeHTML(name) + '</span></label>').join('');
+        return '<div class="yd-ordered-presets">' +
+            '<div class="yd-ordered-presets-head"><strong>Stage presets</strong><small>The three buttons in the Start window. Pick the stages for each preset, then save.</small></div>' +
+            '<div class="yd-ordered-preset-tabs" role="tablist" aria-label="Presets">' + tabs + '</div>' +
+            '<div class="yd-ordered-preset-panel" id="yd-ordered-preset-panel" role="tabpanel" aria-labelledby="yd-ordered-preset-tab-' + tab + '">' +
+            '<fieldset class="yd-ordered-preset-stages"' + disabled + '><legend>Stages</legend>' + stages + '</fieldset>' +
+            '</div>' +
+            '<div class="yd-ordered-preset-actions"><small class="yd-field-hint' + (orderedPresetStatus ? ' is-saved' : '') + '" id="yd-ordered-preset-status" role="status" aria-live="polite">' + escapeHTML(orderedPresetStatus || 'Saved to your personal Dashboard settings.') + '</small>' +
+            '<button type="button" class="yd-secondary" data-action="clear-ordered-preset"' + disabled + '>Clear preset</button>' +
+            '<button type="button" class="yd-primary" data-action="save-ordered-presets"' + disabled + (orderedPresetSaving ? ' aria-busy="true"' : '') + '>' + (orderedPresetSaving ? 'Saving…' : 'Save presets') + '</button></div>' +
+            '</div>';
+    };
+
+    const saveOrderedPresets = async () => {
+        if (orderedPresetSaving || !orderedPresetDraft || !context?.settings) return;
+        orderedPresetSaving = true;
+        orderedPresetStatus = '';
+        render();
+        try {
+            // Start from the newest settings on the server, so a change made elsewhere is kept. load() reads the
+            // bootstrap snapshot, so refresh it first; without a fresh snapshot keep the settings in memory.
+            let fresh = false;
+            if (typeof context.api?.refresh === 'function') {
+                try { await context.api.refresh(); fresh = true; } catch {}
+            }
+            if (fresh && typeof context.settings.load === 'function') await context.settings.load();
+            const updated = context.settings.getSettings();
+            const preferences = { ...(updated.preferences || {}) };
+            orderedPresetDraft.forEach((preset, index) => {
+                const key = ORDERED_PRESET_KEY_PREFIX + (index + 1);
+                const stages = ORDERED_PRESET_STAGES.map(([id]) => id).filter(id => preset.stages.includes(id));
+                if (stages.length) preferences[key] = JSON.stringify({ stages });
+                else delete preferences[key];
+            });
+            updated.preferences = preferences;
+            await context.settings.save(updated);
+            orderedPresetDraft = null;
+            orderedPresetStatus = 'Presets saved.';
+            showNotice('Ordered By Warehouse presets saved.');
+        } catch (error) {
+            showMessageDialog('Presets Not Saved', error?.message || 'Unable to save your presets.');
+        } finally {
+            orderedPresetSaving = false;
+            render();
+        }
+    };
+
+    const renderToolSettings = id => {
+        if (id === 'TOOL-003') return renderSplitAccountSettings(context.settings?.getSettings?.() || {});
+        if (id === 'TOOL-012' && context.settings?.isLoaded?.() !== false) {
+            try {
+                return renderOrderedPresetSettings(context.settings?.getSettings?.() || {});
+            } catch {
+                orderedPresetDraft = null;
+            }
+        }
+        return '<div class="yd-tool-settings-placeholder"><span class="yd-settings-placeholder-icon"><i class="yd-fa-icon fa-solid fa-sliders"></i></span><span><strong>User Settings</strong><small>No additional settings are available.</small></span></div>';
+    };
+
     const renderTools = () => {
         const allTools = getTools();
         const isSuperAdmin = context.userRole === 'SUPER_ADMIN';
@@ -3652,7 +3801,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             return '<details class="yd-tool-accordion-item" data-tool-accordion data-tool="' + escapeHTML(id) + '"' + expanded + '>' +
                 '<summary><span class="yd-tool-accordion-main">' + iconMarkup + '<span class="yd-tool-accordion-copy"><strong><span>' + escapeHTML(tool.name) + '</span></strong><small>' + escapeHTML(id) + '</small></span></span>' +
                 '<span class="yd-tool-accordion-actions">' + status + '<button type="button" class="yd-switch ' + (enabled ? 'on' : '') + (pending ? ' is-loading' : '') + '" data-action="toggle-my-tool" data-tool="' + escapeHTML(id) + '" data-enabled="' + String(enabled) + '" ' + (allowed && !pending ? '' : 'disabled') + ' role="switch" aria-checked="' + String(enabled) + '" aria-label="Toggle ' + escapeHTML(tool.name) + '"><span class="yd-switch-knob"></span></button></span></summary>' +
-                '<div class="yd-tool-accordion-body">' + (id === 'TOOL-003' ? renderSplitAccountSettings(context.settings?.getSettings?.() || {}) : '<div class="yd-tool-settings-placeholder"><span class="yd-settings-placeholder-icon"><i class="yd-fa-icon fa-solid fa-sliders"></i></span><span><strong>User Settings</strong><small>No additional settings are available.</small></span></div>') + '</div></details>';
+                '<div class="yd-tool-accordion-body">' + renderToolSettings(id) + '</div></details>';
         };
         const grouped = new Map();
         visibleTools.forEach(tool => {
@@ -3695,7 +3844,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const pendingAction = String(pending?.action || '').toUpperCase();
             const pendingLabel = pendingAction === 'ADD_USER' ? 'Adding' : pendingAction === 'DELETE_USER' ? 'Deleting' : 'Updating';
             const canDelete = getRoleAccess().canDeleteUsers && !isSelf && !user._pending && (!isAdmin || String(user.role || 'USER').toUpperCase() === 'USER');
-            const canEdit = getRoleAccess().canEditUsers && !user._pending && !(context.userRole === 'SUPER_ADMIN' && isSelf) && (!isAdmin || String(user.role || '').toUpperCase() === 'USER');
+            const canEdit = getRoleAccess().canEditUsers && !user._pending && (!isAdmin || String(user.role || '').toUpperCase() === 'USER');
             const editButton = canEdit
                 ? '<button type="button" class="yd-icon-btn" data-action="edit-user" data-id="' + escapeHTML(id) + '" title="Edit user" aria-label="Edit user"' + (pending ? ' disabled' : '') + '>' + editActionIcon + '</button>'
                 : '';
@@ -3708,12 +3857,14 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const status = pending ? renderPendingBadge(pendingLabel) : '<span class="yd-pill ' + (String(user.status).toLowerCase() === 'active' ? 'green' : 'red') + '">' + escapeHTML(user.status) + '</span>';
             const repository = user._pending ? 'QUEUED' : String(user.repository || 'Provisioning').toUpperCase();
             const roleMarkup = isAdmin && String(user.role || '').toUpperCase() === 'SUPER_ADMIN' ? '' : renderRolePill(user.role);
-            return '<tr' + (pending ? ' class="yd-pending-row"' : '') + '><td><strong>' + escapeHTML(formatName(user.name)) + '</strong></td><td><span class="yd-id-badge">' + escapeHTML(user._pending ? 'ASSIGNING ID' : id) + '</span></td><td>' + roleMarkup + '</td><td>' + status + '</td><td><span class="yd-repository-name">' + escapeHTML(repository) + '</span></td><td><div class="yd-user-actions">' + editButton + deleteButton + viewPasswordButton + '</div></td></tr>';
+            const ctopiaExtension = String(user.ctopiaExtension || '').trim();
+            const ctopiaMarkup = '<div class="yd-ctopia-extension-cell" data-yd-ctopia-extension="' + escapeHTML(ctopiaExtension) + '"><span class="yd-id-badge"' + (ctopiaExtension ? '' : ' data-empty="true"') + '>' + escapeHTML(ctopiaExtension || 'Not set') + '</span></div>';
+            return '<tr' + (pending ? ' class="yd-pending-row"' : '') + '><td><strong>' + escapeHTML(formatName(user.name)) + '</strong></td><td><span class="yd-id-badge">' + escapeHTML(user._pending ? 'ASSIGNING ID' : id) + '</span></td><td>' + roleMarkup + '</td><td>' + status + '</td><td>' + ctopiaMarkup + '</td><td><span class="yd-repository-name">' + escapeHTML(repository) + '</span></td><td><div class="yd-user-actions">' + editButton + deleteButton + viewPasswordButton + '</div></td></tr>';
         }).join('');
         return '<section class="yd-welcome"><div><h1>Users Directory</h1><p>' + roleDescription + '</p></div>' + (getRoleAccess().canManageUsers ? '<button class="yd-primary" data-action="add-user"><i class="yd-fa-icon fa-solid fa-plus"></i><span>Add User</span></button>' : '') + '</section>' +
             '<div class="yd-toolbar"><input class="yd-search" id="yd-user-search" placeholder="Search by ID, name, role or repository"><span class="yd-pill">' + users.length + ' users</span></div>' +
-            '<div class="yd-table-wrap yd-users-table"><table><thead><tr><th>User</th><th>User ID</th><th>Role</th><th>Status</th><th>Personal Repository</th><th>Actions</th></tr></thead><tbody>' +
-            (rows || '<tr><td colspan="6" class="yd-empty">No users found.</td></tr>') + '</tbody></table></div>';
+            '<div class="yd-table-wrap yd-users-table"><table><thead><tr><th>User</th><th>User ID</th><th>Role</th><th>Status</th><th>Qtopia Ext.</th><th>Personal Repository</th><th>Actions</th></tr></thead><tbody>' +
+            (rows || '<tr><td colspan="7" class="yd-empty">No users found.</td></tr>') + '</tbody></table></div>';
     };
 
     const renderPermissions = () => {
@@ -4704,9 +4855,17 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const openUserModal = user => {
         const editing = Boolean(user);
+        const superAdmin = context.userRole === 'SUPER_ADMIN';
+        // A SUPER ADMIN can only change their own Qtopia extension here (the server refuses self role/status edits).
+        const selfEdit = editing && String(user.id || '').trim().toUpperCase() === String(context.userId || context.user?.id || '').trim().toUpperCase();
+        if (selfEdit && !superAdmin) return;
+        const currentExtension = String(user?.ctopiaExtension || '').trim();
+        const extensionField = superAdmin && editing && context.api?.setUserCtopiaExtension
+            ? '<div class="yd-field"><label for="yd-user-ctopia-extension">Qtopia Extension</label><input id="yd-user-ctopia-extension" name="ctopiaExtension" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="8" value="' + escapeHTML(currentExtension) + '" placeholder="e.g. 1234"></div>'
+            : '';
         const overlay = document.createElement('div');
         overlay.className = 'yd-modal-backdrop';
-        const roleOptions = context.userRole === 'SUPER_ADMIN'
+        const roleOptions = selfEdit ? [] : context.userRole === 'SUPER_ADMIN'
             ? [{ value: 'USER', label: 'USER' }, { value: 'ADMIN', label: 'ADMIN' }, { value: 'SUPER_ADMIN', label: 'SUPER ADMIN' }]
             : context.userRole === 'ADMIN' && !editing
                 ? [{ value: 'USER', label: 'USER' }, { value: 'ADMIN', label: 'ADMIN' }]
@@ -4714,14 +4873,14 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         const roleDropdown = roleOptions.length
             ? '<div class="yd-field"><label>Role</label>' + renderDropdown('role', user?.role || 'USER', roleOptions, { 'data-label': 'Roles' }) + '</div>'
             : '';
-        const statusDropdown = '<div class="yd-field"><label>Status</label>' + renderDropdown('status', user?.status || 'Active', [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }], { 'data-label': 'Status' }) + '</div>';
+        const statusDropdown = selfEdit ? '' : '<div class="yd-field"><label>Status</label>' + renderDropdown('status', user?.status || 'Active', [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }], { 'data-label': 'Status' }) + '</div>';
         overlay.innerHTML = '<form class="yd-modal" id="yd-user-form">' +
             '<h3>' + (editing ? 'Edit User' : 'Add User') + '</h3>' +
             '<div class="yd-form-grid">' +
-                '<div class="yd-field"><label>Full Name</label><input name="name" required value="' + escapeHTML(formatName(user?.name || '')) + '" placeholder="Employee full name"></div>' +
-                (editing ? '<div class="yd-field"><label>Reset Password (Optional)</label><input name="password" type="password"  autocomplete="new-password" placeholder="Leave blank to keep current password"></div>' : '<div class="yd-field"><label>Initial Password</label><input name="password" type="password"  autocomplete="new-password" required placeholder="Enter any password"></div>') +
-                roleDropdown + statusDropdown +
-            '</div><div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">' + (editing ? 'Save Changes' : 'Create User') + '</button></div></form>';
+                '<div class="yd-field"><label>Full Name</label><input name="name" required' + (selfEdit ? ' readonly tabindex="-1"' : '') + ' value="' + escapeHTML(formatName(user?.name || '')) + '" placeholder="Employee full name"></div>' +
+                (selfEdit ? '' : editing ? '<div class="yd-field"><label>Reset Password (Optional)</label><input name="password" type="password"  autocomplete="new-password" placeholder="Leave blank to keep current password"></div>' : '<div class="yd-field"><label>Initial Password</label><input name="password" type="password"  autocomplete="new-password" required placeholder="Enter any password"></div>') +
+                roleDropdown + statusDropdown + extensionField +
+            '</div>' + (extensionField ? '<p class="yd-modal-note" data-ctopia-extension-message role="status">Qtopia Call in Odoo connects this account only to a Qtopia tab signed in with this extension. Leave it empty to remove it.</p>' : '') + '<div class="yd-modal-actions"><button type="button" class="yd-secondary" data-modal-close>Cancel</button><button type="submit" class="yd-primary">' + (editing ? 'Save Changes' : 'Create User') + '</button></div></form>';
         mountModalOverlay(overlay);
         syncInputSurfaceBackgrounds(overlay);
         const close = () => {
@@ -4731,9 +4890,38 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
         overlay.addEventListener('click', event => {
             if (event.target === overlay || event.target.closest('[data-modal-close]')) close();
         });
+        const extensionInput = overlay.querySelector('input[name="ctopiaExtension"]');
+        extensionInput?.addEventListener('input', () => { extensionInput.value = extensionInput.value.replace(/\D/g, '').slice(0, 8); });
         overlay.querySelector('form').addEventListener('submit', async event => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
+            const nextExtension = extensionInput ? extensionInput.value.trim() : currentExtension;
+            const extensionChanged = Boolean(extensionInput) && nextExtension !== currentExtension;
+            if (extensionInput && nextExtension && !/^[0-9]{2,8}$/.test(nextExtension)) {
+                showMessageDialog('Invalid Qtopia Extension', 'The Qtopia extension must be 2 to 8 digits.');
+                return;
+            }
+            const saveExtension = async () => {
+                if (!extensionChanged) return;
+                const result = await context.api.setUserCtopiaExtension(user.id, nextExtension);
+                if (result?.success !== true) throw new Error(result?.message || result?.error || 'Unable to save the Qtopia extension.');
+                trackBackground(refresh().catch(() => {}));
+            };
+            if (selfEdit) {
+                const submitButton = event.currentTarget.querySelector('[type="submit"]');
+                setButtonLoading(submitButton, 'Saving');
+                try {
+                    await saveExtension();
+                    close();
+                } catch (error) {
+                    submitButton.disabled = false;
+                    submitButton.removeAttribute('aria-busy');
+                    submitButton.classList.remove('yd-button-loading');
+                    submitButton.textContent = 'Save Changes';
+                    showMessageDialog('Unable to save Qtopia extension', error?.data?.message || error?.message || 'The request could not be submitted.');
+                }
+                return;
+            }
             const payload = {
                 name: String(form.get('name') || '').trim(),
                 status: form.get('status') || 'Active',
@@ -4760,6 +4948,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             const submitButton = event.currentTarget.querySelector('[type="submit"]');
             setButtonLoading(submitButton, 'Submitting');
             try {
+                await saveExtension();
                 await runNetworkOperation(editing ? 'Updating user' : 'Creating user', async () => {
                     if (!editing) return engine.addUser(payload);
                     const result = await engine.editUser(user.id, payload);
@@ -4772,7 +4961,7 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
                 submitButton.removeAttribute('aria-busy');
                 submitButton.classList.remove('yd-button-loading');
                 submitButton.textContent = editing ? 'Save Changes' : 'Create User';
-                showMessageDialog('Unable to submit user request', error?.message || 'The request could not be submitted.');
+                showMessageDialog('Unable to submit user request', error?.data?.message || error?.message || 'The request could not be submitted.');
             }
         });
     };
@@ -5619,6 +5808,17 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
 
     const bindEvents = root => {
         root.addEventListener('change', async event => {
+            if (event.target.matches?.('[data-ordered-preset-stage]')) {
+                if (!orderedPresetDraft || orderedPresetSaving) return;
+                const preset = orderedPresetDraft[orderedPresetTab];
+                const stageId = Number(event.target.dataset.orderedPresetStage);
+                preset.stages = event.target.checked ? [...new Set([...preset.stages, stageId])] : preset.stages.filter(id => id !== stageId);
+                const count = root.querySelector('#yd-ordered-preset-tab-' + orderedPresetTab + ' small');
+                if (count) count.textContent = String(preset.stages.length);
+                const status = root.querySelector('#yd-ordered-preset-status');
+                if (orderedPresetStatus && status) { orderedPresetStatus = ''; status.classList.remove('is-saved'); status.textContent = 'Saved to your personal Dashboard settings.'; }
+                return;
+            }
             if (event.target.id === 'yd-logs-user-select') {
                 selectedLogUserId = String(event.target.value || '').trim().toUpperCase();
                 userLogsPage = 1;
@@ -5736,11 +5936,20 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             }
             if (toolItem) {
                 if (toolItem.open) {
+                    // A redraw recreates an open panel and fires toggle again; only a closed-to-open change counts.
+                    const openedByUser = !expandedTools.has(toolItem.dataset.tool);
                     root.querySelectorAll('details[data-tool-accordion]').forEach(other => {
                         if (other !== toolItem && other.open) other.open = false;
                     });
                     expandedTools.clear();
                     expandedTools.add(toolItem.dataset.tool);
+                    // Open the presets from the current settings, not from an earlier draft.
+                    if (toolItem.dataset.tool === 'TOOL-012' && openedByUser && event.target === toolItem && !orderedPresetSaving) {
+                        orderedPresetDraft = null;
+                        orderedPresetStatus = '';
+                        const body = toolItem.querySelector('.yd-tool-accordion-body');
+                        if (body) body.innerHTML = renderToolSettings('TOOL-012');
+                    }
                 } else expandedTools.delete(toolItem.dataset.tool);
             }
         }, true);
@@ -5758,6 +5967,26 @@ body > .ui-select-menu.yd-select-portal-menu[data-portal="true"] :is(button,a,in
             }
             const actionButton = event.target.closest('[data-action]');
             const dropdown = event.target.closest('.yd-dropdown');
+            if (actionButton?.dataset.action === 'ordered-preset-tab') {
+                event.preventDefault();
+                orderedPresetTab = Math.min(Math.max(Number(actionButton.dataset.index) || 0, 0), ORDERED_PRESET_COUNT - 1);
+                render();
+                root.querySelector('#yd-ordered-preset-tab-' + orderedPresetTab)?.focus();
+                return;
+            }
+            if (actionButton?.dataset.action === 'clear-ordered-preset') {
+                event.preventDefault();
+                if (!orderedPresetDraft || orderedPresetSaving) return;
+                orderedPresetDraft[orderedPresetTab] = { stages: [] };
+                orderedPresetStatus = '';
+                render();
+                return;
+            }
+            if (actionButton?.dataset.action === 'save-ordered-presets') {
+                event.preventDefault();
+                await saveOrderedPresets();
+                return;
+            }
             if (actionButton?.dataset.action === 'copy-portal-value') {
                 event.preventDefault();
                 event.stopPropagation();

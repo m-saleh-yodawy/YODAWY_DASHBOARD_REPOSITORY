@@ -12,10 +12,13 @@ CREATE TABLE users (
   password_changed_at INTEGER,
   failed_login_count INTEGER NOT NULL DEFAULT 0,
   locked_until INTEGER NOT NULL DEFAULT 0,
+  ctopia_extension TEXT,
   source_updated_at TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX idx_users_ctopia_extension ON users(ctopia_extension) WHERE ctopia_extension IS NOT NULL;
 
 CREATE TABLE sessions (
   session_id_hash TEXT PRIMARY KEY,
@@ -108,9 +111,11 @@ CREATE TABLE ctopia_devices (
   status TEXT NOT NULL DEFAULT 'PAIRING' CHECK (status IN ('PAIRING', 'PAIRED', 'REVOKED')),
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
-  last_seen_at INTEGER NOT NULL DEFAULT 0
+  last_seen_at INTEGER NOT NULL DEFAULT 0,
+  extension TEXT
 );
 
+CREATE INDEX idx_ctopia_devices_extension_status ON ctopia_devices(extension, status);
 CREATE INDEX idx_ctopia_devices_owner_status ON ctopia_devices(owner_user_id, status);
 CREATE INDEX idx_ctopia_devices_pairing_expiry ON ctopia_devices(status, expires_at);
 
