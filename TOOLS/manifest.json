@@ -207,6 +207,18 @@
       ],
       "icon": "fa-solid fa-phone",
       "category": "CALL CENTER TOOLS"
+    },
+    {
+      "id": "TOOL-026",
+      "file": "text-condenser.js",
+      "name": "Text Condenser",
+      "description": "Turns grey text on Odoo pages black so tickets are easier to read.",
+      "enabled": true,
+      "sha256": "ed4ec0bea1044e75b6b5941a01b1dda64a2a009fce944cf12cdc30f395d00ad8",
+      "matches": [
+        "https://odoo.yodawy.com/web*"
+      ],
+      "icon": "fa-solid fa-font"
     }
   ]
 }
